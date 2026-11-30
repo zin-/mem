@@ -5,6 +5,7 @@ import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
@@ -81,6 +82,25 @@ void main() {
               start: Value(start),
               end: Value(end),
               actKind: const Value('finished'),
+            ),
+          );
+    }
+
+    Future<void> insertRate({
+      required int memId,
+      required int amount,
+      required int n,
+      required PeriodUnit periodUnit,
+    }) async {
+      await db.into(db.rates).insert(
+            RatesCompanion.insert(
+              memId: memId,
+              type: TargetType.equalTo.name,
+              unit: TargetUnit.count.name,
+              amount: amount,
+              periodUnitCount: Value(n),
+              periodUnit: Value(periodUnit.name),
+              createdAt: DateTime.now(),
             ),
           );
     }
@@ -198,6 +218,86 @@ void main() {
       );
 
       expect(await shouldNotifyRepeat(memId), isFalse);
+    });
+
+    test('registerMemNotifications keeps an unmet count from rates', () async {
+      final memId = await insertMem();
+      final now = DateTime.now();
+      final noon = DateTime(now.year, now.month, now.day, 12);
+      // 回。1日4回のうち1回だけ終わっている
+      const fourTimes = 4;
+      // 時間。終了の2時間後が次の時刻
+      const twoHours = 2;
+      await insertRate(
+        memId: memId,
+        amount: fourTimes,
+        n: 1,
+        periodUnit: PeriodUnit.day,
+      );
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: twoHours,
+        periodUnit: PeriodUnit.hour,
+      );
+      await insertAct(
+        memId: memId,
+        start: noon,
+        end: noon.add(const Duration(minutes: 10)),
+      );
+      await insertRepeat(memId);
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain());
+
+      final interval = DateTime(noon.year, noon.month, noon.day, 14, 10);
+      final expected = DateTime.now().isAfter(interval)
+          ? interval.add(const Duration(days: 1))
+          : interval;
+      expect(registered, expected);
+    });
+
+    test('shouldNotifyRepeat stays true while a rate count is unmet', () async {
+      final memId = await insertMem();
+      final end = DateTime.now().subtract(const Duration(minutes: 30));
+      await insertRate(
+        memId: memId,
+        amount: 4,
+        n: 1,
+        periodUnit: PeriodUnit.day,
+      );
+      await insertAct(
+        memId: memId,
+        start: end.subtract(const Duration(minutes: 10)),
+        end: end,
+      );
+
+      expect(await shouldNotifyRepeat(memId), isTrue);
+    });
+
+    test('shouldNotifyRepeat suppresses inside the day span of a rate',
+        () async {
+      final memId = await insertMem();
+      // 30時間前。1日なら過ぎているが、2日にはまだ届かない
+      final now = DateTime(2026, 6, 15, 15);
+      final end = now.subtract(const Duration(hours: 30));
+      // 日。2日に1回のあいだは知らせない
+      const twoDays = 2;
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: twoDays,
+        periodUnit: PeriodUnit.day,
+      );
+      await insertAct(
+        memId: memId,
+        start: end.subtract(const Duration(minutes: 10)),
+        end: end,
+      );
+
+      expect(await shouldNotifyRepeat(memId, now: now), isFalse);
     });
 
     test('shouldNotifyRepeat is false when today is not a selected weekday',

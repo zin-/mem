@@ -48,7 +48,7 @@ class TargetRepository extends DriftRepository {
 
   Future<List<TargetEntity>> shipByMemIds(Iterable<int> memIds) => v(
         () async {
-          if (memIds.isEmpty) return [];
+          if (memIds.isEmpty || !await _hasTargetsTable()) return [];
           final rows = await (driftDb.select(driftDb.targets)
                 ..where((t) => t.memId.isIn(memIds)))
               .get();
@@ -59,6 +59,7 @@ class TargetRepository extends DriftRepository {
 
   Future<List<TargetEntity>> shipByMemId(int memId) => v(
         () async {
+          if (!await _hasTargetsTable()) return [];
           final rows = await (driftDb.select(driftDb.targets)
                 ..where((t) => t.memId.equals(memId)))
               .get();

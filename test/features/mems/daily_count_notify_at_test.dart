@@ -4,6 +4,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/notifications/mem_notifications.dart';
@@ -60,7 +61,8 @@ void main() {
 
   DateTime? listAt(
     Act latest, {
-    required Target target,
+    Target? target,
+    Iterable<Rate> rates = const [],
     required int todayCount,
     Act? anchor,
     List<MemNotification>? notifications,
@@ -70,6 +72,7 @@ void main() {
             startOfToday,
             notifications ?? dailyAtNine,
             target: target,
+            rates: rates,
             periodCount: todayCount,
           )
           ?.at;
@@ -77,7 +80,8 @@ void main() {
   DateTime? fireAt(
     Act latest,
     DateTime now, {
-    required Target target,
+    Target? target,
+    Iterable<Rate> rates = const [],
     required int todayCount,
     Act? anchor,
     List<MemNotification>? notifications,
@@ -89,6 +93,7 @@ void main() {
         anchor ?? latest,
         now,
         target: target,
+        rates: rates,
         todayCount: todayCount,
       );
 
@@ -336,6 +341,148 @@ void main() {
           now,
         ),
         DateTime(2026, 11, 11, dayStart.hour, dayStart.minute),
+      );
+    });
+  });
+
+  group('rates stand in for the daily count and the day span', () {
+    // 回。1日4回は、未達のあいだ当日に留まる
+    const fourTimes = 4;
+    // 時間。2時間ごと。10:00 の終了なら 12:00
+    const twoHours = 2;
+    // 日。2日に1回。skip の当日を、その日数で越える
+    const twoDays = 2;
+
+    Rate countPer({
+      required int n,
+      required int amount,
+      required PeriodUnit periodUnit,
+    }) =>
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: n,
+          unit: TargetUnit.count,
+          amount: amount,
+          periodUnit: periodUnit,
+        );
+
+    final fourADay = countPer(
+      n: 1,
+      amount: fourTimes,
+      periodUnit: PeriodUnit.day,
+    );
+    final everyTwoHours = countPer(
+      n: twoHours,
+      amount: 1,
+      periodUnit: PeriodUnit.hour,
+    );
+    final everyTwoDays = countPer(
+      n: twoDays,
+      amount: 1,
+      periodUnit: PeriodUnit.day,
+    );
+
+    test('an unmet daily count stays on today without an interval', () {
+      expect(
+        listAt(
+          doneToday,
+          rates: [fourADay],
+          todayCount: belowTargetCount,
+        ),
+        todayAtNine,
+      );
+    });
+
+    test('an hour rate is the interval on the same logical day', () {
+      expect(
+        listAt(
+          endedAtTen,
+          rates: [fourADay, everyTwoHours],
+          todayCount: belowTargetCount,
+        ),
+        noon,
+      );
+      expect(
+        fireAt(
+          endedAtTen,
+          DateTime(2026, 11, 9, 10, 30),
+          rates: [fourADay, everyTwoHours],
+          todayCount: belowTargetCount,
+        ),
+        noon,
+      );
+    });
+
+    test('a minute rate is the interval when hours would leave a remainder',
+        () {
+      // 分。90分は時の自然数にならない。10:00 の終了なら 11:30
+      const ninetyMinutes = 90;
+      final everyNinetyMinutes = countPer(
+        n: ninetyMinutes,
+        amount: 1,
+        periodUnit: PeriodUnit.minute,
+      );
+
+      expect(
+        listAt(
+          endedAtTen,
+          rates: [fourADay, everyNinetyMinutes],
+          todayCount: belowTargetCount,
+        ),
+        DateTime(2026, 11, 9, 11, 30),
+      );
+    });
+
+    test('a reached daily count moves to the next day', () {
+      expect(
+        listAt(
+          endedAtTen,
+          rates: [fourADay, everyTwoHours],
+          todayCount: fourTimes,
+        ),
+        tomorrowAtNine,
+      );
+      expect(
+        fireAt(
+          endedAtTen,
+          DateTime(2026, 11, 9, 10, 30),
+          rates: [fourADay, everyTwoHours],
+          todayCount: fourTimes,
+        ),
+        tomorrowAtNine,
+      );
+    });
+
+    test('one count per two days advances the schedule and a skip', () {
+      final anchor = finished(
+        DateAndTime(2026, 11, 7, 17),
+        DateAndTime(2026, 11, 7, 18),
+      );
+      final skipped = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 11, 9, 12),
+        endWhen: DateAndTime(2026, 11, 9, 12),
+        completionKind: ActKind.skipped,
+      );
+      final dayAfterSkip = DateTime(2026, 11, 11, 9);
+
+      expect(
+        listAt(
+          skipped,
+          anchor: anchor,
+          rates: [everyTwoDays],
+          todayCount: 0,
+        ),
+        dayAfterSkip,
+      );
+      expect(
+        fireAt(
+          endedAtTen,
+          DateTime(2026, 11, 9, 11),
+          rates: [everyTwoDays],
+          todayCount: 0,
+        ),
+        dayAfterSkip,
       );
     });
   });

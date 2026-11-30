@@ -4,6 +4,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_notify_at.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 
 import 'notification_client.dart';
@@ -22,20 +23,23 @@ class MemNotifications {
     DateTime now, {
     Act? scheduleAnchor,
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) =>
       v(
         () {
           final id = memRepeatedNotificationId(mem.id!);
+          final span = NotifyDaySpan.of(memNotifications, rates: rates);
           final hasRepeat = memNotifications
-              .where(
-                (e) =>
-                    e.isEnabled() &&
-                    (e.isRepeated() ||
-                        e.isRepeatByNDay() ||
-                        e.isRepeatByDayOfWeek()),
-              )
-              .isNotEmpty;
+                  .where(
+                    (e) =>
+                        e.isEnabled() &&
+                        (e.isRepeated() ||
+                            e.isRepeatByNDay() ||
+                            e.isRepeatByDayOfWeek()),
+                  )
+                  .isNotEmpty ||
+              span.stepsPastSkip;
           final nextAt = hasRepeat
               ? nextRepeatNotifyAt(
                   memNotifications,
@@ -44,6 +48,7 @@ class MemNotifications {
                   scheduleAnchor ?? mem.resolvedScheduleAnchor,
                   now,
                   target: target,
+                  rates: rates,
                   todayCount: todayCount,
                 )
               : null;
@@ -65,6 +70,7 @@ class MemNotifications {
           'latestAct': latestAct,
           'now': now,
           'target': target,
+          'rates': rates,
           'todayCount': todayCount,
         },
       );
@@ -76,6 +82,7 @@ class MemNotifications {
     Act? scheduleAnchor,
     DateTime now, {
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) =>
       v(
@@ -86,6 +93,7 @@ class MemNotifications {
           scheduleAnchor: scheduleAnchor,
           now: now,
           target: target,
+          rates: rates,
           todayCount: todayCount,
         )?.at,
         {
@@ -95,6 +103,7 @@ class MemNotifications {
           'scheduleAnchor': scheduleAnchor,
           'now': now,
           'target': target,
+          'rates': rates,
           'todayCount': todayCount,
         },
       );

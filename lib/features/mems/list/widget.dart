@@ -102,6 +102,7 @@ class _MemListWidget extends StatelessWidget {
                               startOfToday,
                               memNotifications,
                               target: element.target,
+                              rates: element.rates,
                               todayCount: _periodCountByMemId[element.id] ?? 0,
                             );
                       },

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/weekday.dart';
 import 'package:mem/l10n/l10n.dart';
@@ -36,6 +37,13 @@ class MemNotificationText extends ConsumerWidget {
                   ?.resolvedScheduleAnchor,
             ),
           ),
+          ref.watch(
+            memEntitiesProvider.select(
+              (mems) =>
+                  mems.singleWhereOrNull((e) => e.id == _memId)?.rates ??
+                  const <Rate>[],
+            ),
+          ),
           _listAt,
         ),
         {
@@ -49,12 +57,14 @@ class _MemNotificationText extends StatelessWidget {
   final Iterable<MemNotificationEntityV1> _memNotificationEntities;
   final TimeOfDay _startOfDay;
   final Act? _scheduleAnchor;
+  final Iterable<Rate> _rates;
   final DateTime? _listAt;
 
   const _MemNotificationText(
     this._memNotificationEntities,
     this._startOfDay,
     this._scheduleAnchor,
+    this._rates,
     this._listAt,
   );
 
@@ -79,6 +89,7 @@ class _MemNotificationText extends StatelessWidget {
             enables.map((e) => e.value),
             DateTimeExt.startOfToday(_startOfDay),
             _scheduleAnchor,
+            rates: _rates,
           );
           final repeatMemNotification = enables
               .map((e) => e.value)

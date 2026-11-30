@@ -11,6 +11,8 @@ import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/list_period_count.dart';
+import 'package:mem/features/mems/today_act_count.dart';
+import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/states.dart';
@@ -91,24 +93,36 @@ final listPeriodCountByMemIdProvider =
   final mems = ref.watch(memEntitiesProvider);
   final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
   final now = DateTime.now();
-  return ActQueryService().listPeriodCountsByMemId(
-    mems: mems.map((mem) {
-      final target = mem.target;
-      return (
-        id: mem.id,
-        target: target,
-        period: target == null
-            ? null
-            : ListPeriodCount.period(
-                target: target,
-                latestAct: mem.latestAct,
-                scheduleAnchorAct: mem.scheduleAnchorAct,
-                startOfDay: startOfDay,
-                now: now,
-              ),
+  final service = ActQueryService();
+  return () async {
+    final counts = await service.listPeriodCountsByMemId(
+      mems: mems.map((mem) {
+        final target = mem.target;
+        return (
+          id: mem.id,
+          target: target,
+          period: target == null
+              ? null
+              : ListPeriodCount.period(
+                  target: target,
+                  latestAct: mem.latestAct,
+                  scheduleAnchorAct: mem.scheduleAnchorAct,
+                  startOfDay: startOfDay,
+                  now: now,
+                ),
+        );
+      }),
+    );
+    for (final mem in mems) {
+      if (counts.containsKey(mem.id)) continue;
+      if (NotifyRate.of(mem.rates).dailyCount == null) continue;
+      counts[mem.id] = await service.countByMemIdAndPeriod(
+        mem.id,
+        TodayActCount.period(now, startOfDay),
       );
-    }),
-  );
+    }
+    return counts;
+  }();
 });
 
 int compareMemListEntries(
@@ -151,6 +165,7 @@ int compareMemListEntries(
         startOfToday,
         memNotificationsOfA.map((e) => e.value),
         target: a.target,
+        rates: a.rates,
         periodCount: periodCountByMemId[a.id] ?? 0,
       )
       ?.at;
@@ -160,6 +175,7 @@ int compareMemListEntries(
         startOfToday,
         memNotificationsOfB.map((e) => e.value),
         target: b.target,
+        rates: b.rates,
         periodCount: periodCountByMemId[b.id] ?? 0,
       )
       ?.at;

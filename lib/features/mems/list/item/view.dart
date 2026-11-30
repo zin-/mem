@@ -80,6 +80,7 @@ class MemListItemView extends ConsumerWidget {
                     DateTimeExt.startOfToday(startOfDay),
                     notifications.map((e) => e.value),
                     target: target,
+                    rates: rates,
                     periodCount: periodCount ?? 0,
                   )
                   ?.at;

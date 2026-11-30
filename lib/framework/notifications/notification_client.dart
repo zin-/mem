@@ -1,8 +1,10 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act_query_service.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/today_act_count.dart';
+import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/features/settings/constants.dart';
 import 'package:mem/l10n/l10n.dart';
@@ -157,11 +159,19 @@ class NotificationClient {
                         .value ??
                     defaultStartOfDay;
             final clock = now ?? DateTime.now();
+            final rates = (await _memRepository.shipById(mem.id!)).rates;
+            final notify = NotifyRate.of(rates);
             final today = await _actQueryService.todayActCount(
               memId: mem.id!,
               period: TodayActCount.period(clock, startOfDay),
               targets: _targetRepository,
             );
+            final todayCount = notify.dailyCount == null
+                ? today?.value ?? 0
+                : await _actQueryService.countByMemIdAndPeriod(
+                    mem.id!,
+                    TodayActCount.period(clock, startOfDay),
+                  );
 
             final atList = [
               ...mem.periodSchedules(startOfDay),
@@ -175,7 +185,8 @@ class NotificationClient {
                 clock,
                 scheduleAnchor: scheduleAnchor,
                 target: today?.target,
-                todayCount: today?.value ?? 0,
+                rates: rates,
+                todayCount: todayCount,
               )
             ].map((e) {
               _scheduleClient.receive(e);
@@ -355,6 +366,7 @@ Future<bool> shouldNotifyRepeat(
 
         final savedMemNotifications =
             await notificationRepository.ship(memId: memId);
+        final rates = (await MemRepository().shipById(memId)).rates;
         final repeatByDayOfWeekMemNotifications = savedMemNotifications.where(
           (e) => e.toDomain().isEnabled() && e.toDomain().isRepeatByDayOfWeek(),
         );
@@ -366,10 +378,6 @@ Future<bool> shouldNotifyRepeat(
           return false;
         }
 
-        final repeatByNDayMemNotification =
-            savedMemNotifications.singleWhereOrNull(
-          (e) => e.toDomain().isEnabled() && e.toDomain().isRepeatByNDay(),
-        );
         final latestAct = await actQuery
             .fetchLatestByMemIds(memId)
             .then((value) => value?.toDomain());
@@ -383,14 +391,31 @@ Future<bool> shouldNotifyRepeat(
         final startOfDay =
             (await preferenceRepository.shipByKey(startOfDayKey)).value ??
                 defaultStartOfDay;
-        final today = await actQuery.todayActCount(
-          memId: memId,
-          period: TodayActCount.period(clock, startOfDay),
-          targets: targetRepository,
-        );
-        final requiredDays = repeatByNDayMemNotification?.toDomain().time! ?? 1;
-        final unmetDailyCount = today != null &&
-            today.value < today.target.value &&
+        final domainNotifications =
+            savedMemNotifications.map((e) => e.toDomain());
+        final requiredDays =
+            NotifyDaySpan.of(domainNotifications, rates: rates).days;
+        final notify = NotifyRate.of(rates);
+        final int? goal;
+        final int? todayValue;
+        if (notify.dailyCount != null) {
+          goal = notify.dailyCount;
+          todayValue = await actQuery.countByMemIdAndPeriod(
+            memId,
+            TodayActCount.period(clock, startOfDay),
+          );
+        } else {
+          final today = await actQuery.todayActCount(
+            memId: memId,
+            period: TodayActCount.period(clock, startOfDay),
+            targets: targetRepository,
+          );
+          goal = today?.target.value;
+          todayValue = today?.value;
+        }
+        final unmetDailyCount = goal != null &&
+            todayValue != null &&
+            todayValue < goal &&
             requiredDays == 1;
 
         if (lastActTime != null && !unmetDailyCount) {
