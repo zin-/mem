@@ -1,14 +1,13 @@
 import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:mem/databases/migrations/version_6.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
 import 'package:mem/databases/table_definitions/mem_notifications.dart';
 import 'package:mem/databases/table_definitions/mem_parents.dart';
 import 'package:mem/databases/table_definitions/mem_preposts.dart';
-import 'package:mem/databases/migrations/migration_5_to_6.dart';
-import 'package:mem/databases/migrations/migration_6_to_5.dart';
 import 'package:mem/databases/table_definitions/mems.dart';
 import 'package:mem/features/targets/rate_table.dart';
 import 'package:mem/features/targets/target_table.dart';
