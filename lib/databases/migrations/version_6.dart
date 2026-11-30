@@ -6,6 +6,9 @@ import 'package:mem/features/targets/rate.dart' show PeriodUnit;
 import 'package:mem/features/targets/target.dart' show TargetType, TargetUnit;
 import 'package:mem/framework/date_and_time/period.dart' show Period;
 
+// targets と repeatByNDay を rates へ移した版
+const schemaVersionWithRates = 6;
+
 Future<void> migrate5To6(AppDatabase db, Migrator m) async {
   await m.createTable(db.rates);
   await _copyTargetsAndRepeatByNDay(db);

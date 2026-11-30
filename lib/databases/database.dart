@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => _schemaVersionWithRates;
+  int get schemaVersion => schemaVersionWithRates;
 
   @override
   MigrationStrategy get migration {
@@ -84,22 +84,19 @@ WHERE type = 'prePost'
           }
         }
         // schema 5 以下の onUpgrade は targets をまだ読む。6 へ上げるときだけ移して消す
-        if (from < _schemaVersionWithRates && to >= _schemaVersionWithRates) {
+        if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
           await migrate5To6(this, m);
         }
         // 6 未満へ戻すときは targets と repeatByNDay を復帰する
         if (from > to &&
-            from >= _schemaVersionWithRates &&
-            to < _schemaVersionWithRates) {
+            from >= schemaVersionWithRates &&
+            to < schemaVersionWithRates) {
           await migrate6To5(this, m);
         }
       },
     );
   }
 }
-
-// targets と repeatByNDay を rates へ移した版
-const _schemaVersionWithRates = 6;
 
 Future<void> backfillFinishedActKind(AppDatabase db) => (db.update(db.acts)
           ..where(
