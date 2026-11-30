@@ -30,7 +30,6 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/target.dart';
-import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
@@ -68,15 +67,7 @@ class _FakeMemEntities extends MemEntities {
 
 class _FakeTargetState extends TargetState {
   @override
-  Future<TargetEntityV1> build(int? memId) async => TargetEntityV1(
-        Target(
-          memId: memId,
-          targetType: TargetType.equalTo,
-          targetUnit: TargetUnit.count,
-          value: 1,
-          period: Period.aDay,
-        ),
-      );
+  Future<RateEditing> build(int? memId) async => RateEditing.initial();
 }
 
 class _FakeMemPrePostEntitiesByMemId extends MemPrePostEntitiesByMemId {

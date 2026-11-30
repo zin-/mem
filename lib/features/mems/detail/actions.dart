@@ -23,11 +23,12 @@ final saveMem =
                 ref.read(editingMemByMemIdProvider(memId)),
                 ref.read(memItemsByMemIdProvider(memId)),
                 ref.read(memNotificationsByMemIdProvider(memId)),
-                ref.read(targetStateProvider(memId)).value,
+                null,
                 ref
                     .read(memPrePostEntitiesByMemIdProvider(memId))
                     .value
                     ?.toList(),
+                rates: ref.read(targetStateProvider(memId)).value?.toRates(),
               );
 
               if (!ref.mounted) return nextNotifyAt;

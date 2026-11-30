@@ -1,65 +1,106 @@
-import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/targets/target_entity.dart';
-import 'package:mem/features/targets/target.dart';
-import 'package:mem/features/targets/target_repository.dart';
+import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/rate_view_data.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'target_states.g.dart';
 
-@riverpod
-class TargetState extends _$TargetState {
-  @override
-  Future<TargetEntityV1> build(int? memId) async {
-    if (memId != null) {
-      final targets = await TargetRepository()
-          .shipByMemId(memId)
-          .then((v) => v.map((e) => SavedTargetEntityV1.fromEntityV2(e)));
-      if (targets.isNotEmpty) {
-        return targets.first;
+class RateEditing {
+  final List<RateViewData> rows;
+  final RateViewData lifetime;
+  final int nextRowId;
+
+  const RateEditing({
+    required this.rows,
+    required this.lifetime,
+    required this.nextRowId,
+  });
+
+  factory RateEditing.initial() => RateEditing(
+        rows: [RateViewData.blank(0)],
+        lifetime: RateViewData.blankLifetime(),
+        nextRowId: 1,
+      );
+
+  factory RateEditing.fromRates(Iterable<Rate> rates) {
+    Rate? lifetime;
+    final rows = <RateViewData>[];
+    for (final rate in rates) {
+      if (rate.periodUnit == PeriodUnit.all) {
+        lifetime ??= rate;
+        continue;
       }
+      rows.add(RateViewData(rate, id: rows.length));
     }
-
-    return _initialTarget(memId);
-  }
-
-  void updatedWith({
-    TargetType? Function()? targetType,
-    TargetUnit? Function()? targetUnit,
-    int? Function()? value,
-    Period? Function()? period,
-    int? Function()? secondsAfterLastAct,
-  }) {
-    state = AsyncData(
-      state.requireValue.updatedWith((v) {
-        final next = Target(
-          memId: v.memId,
-          targetType: targetType?.call() ?? v.targetType,
-          targetUnit: targetUnit?.call() ?? v.targetUnit,
-          value: value?.call() ?? v.value,
-          period: period?.call() ?? v.period,
-          secondsAfterLastAct: secondsAfterLastAct != null
-              ? secondsAfterLastAct()
-              : v.secondsAfterLastAct,
-        );
-        if (next.acceptsSecondsAfterLastAct) return next;
-        return Target(
-          memId: next.memId,
-          targetType: next.targetType,
-          targetUnit: next.targetUnit,
-          value: next.value,
-          period: next.period,
-        );
-      }),
+    return RateEditing(
+      rows: rows,
+      lifetime: lifetime == null
+          ? RateViewData.blankLifetime()
+          : RateViewData(lifetime, id: 0),
+      nextRowId: rows.length,
     );
   }
 
-  TargetEntityV1 _initialTarget(int? memId) => TargetEntityV1(
-        Target(
-          memId: memId,
-          targetType: TargetType.equalTo,
-          targetUnit: TargetUnit.count,
-          value: 0,
-          period: Period.aDay,
-        ),
+  RateEditing copyWith({
+    List<RateViewData>? rows,
+    RateViewData? lifetime,
+    int? nextRowId,
+  }) =>
+      RateEditing(
+        rows: rows ?? this.rows,
+        lifetime: lifetime ?? this.lifetime,
+        nextRowId: nextRowId ?? this.nextRowId,
       );
+
+  RateEditing addedRow() => RateEditing(
+        rows: [...rows, RateViewData.blank(nextRowId)],
+        lifetime: lifetime,
+        nextRowId: nextRowId + 1,
+      );
+
+  RateEditing removedRow(int id) => copyWith(
+        rows: [
+          for (final row in rows)
+            if (row.id != id) row,
+        ],
+      );
+
+  RateEditing replacedRow(RateViewData row) => copyWith(
+        rows: [
+          for (final existing in rows)
+            if (existing.id == row.id) row else existing,
+        ],
+      );
+
+  Iterable<Rate> toRates() => [
+        for (final row in rows)
+          if (row.toRate() case final rate?) rate,
+        if (lifetime.toRate() case final rate?) rate,
+      ];
+}
+
+@riverpod
+class TargetState extends _$TargetState {
+  @override
+  Future<RateEditing> build(int? memId) async {
+    if (memId == null) return RateEditing.initial();
+    final mem = await MemRepository().shipById(memId);
+    return RateEditing.fromRates(mem.rates);
+  }
+
+  void replacedRow(RateViewData row) {
+    state = AsyncData(state.requireValue.replacedRow(row));
+  }
+
+  void addedRow() {
+    state = AsyncData(state.requireValue.addedRow());
+  }
+
+  void removedRow(int id) {
+    state = AsyncData(state.requireValue.removedRow(id));
+  }
+
+  void replacedLifetime(RateViewData lifetime) {
+    state = AsyncData(state.requireValue.copyWith(lifetime: lifetime));
+  }
 }

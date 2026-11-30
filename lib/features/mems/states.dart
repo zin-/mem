@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
 import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -107,7 +106,6 @@ final removedMemDetailProvider = StateNotifierProvider.autoDispose.family<
       final removedMemItems = ref.watch(removedMemItemsProvider(memId));
       final removedMemNotifications =
           ref.watch(memNotificationsByMemIdProvider(memId));
-      final target = ref.watch(targetStateProvider(memId)).value;
       final removedMemPrePosts =
           ref.watch(memPrePostEntitiesByMemIdProvider(memId)).value;
 
@@ -117,7 +115,7 @@ final removedMemDetailProvider = StateNotifierProvider.autoDispose.family<
                 removedMem,
                 removedMemItems ?? [],
                 removedMemNotifications,
-                target,
+                null,
                 removedMemPrePosts?.toList(),
               )
             : null,

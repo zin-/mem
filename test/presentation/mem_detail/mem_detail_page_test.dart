@@ -270,6 +270,7 @@ void main() {
           any,
           any,
           any,
+          rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
@@ -312,6 +313,7 @@ void main() {
           any,
           any,
           any,
+          rates: anyNamed('rates'),
         )).called(1);
         expect(find.byType(SnackBar), findsOneWidget);
 
@@ -360,6 +362,7 @@ void main() {
           any,
           any,
           any,
+          rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
@@ -418,6 +421,7 @@ void main() {
           any,
           any,
           any,
+          rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
