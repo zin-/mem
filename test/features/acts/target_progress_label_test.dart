@@ -3,27 +3,53 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/target_progress_label.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/values/dimens.dart';
 
 void main() {
-  const memId = 1;
   const count = 0;
   const targetValue = 5;
+  // 日。1 日の行では 2 日を 1 日に換算しないので、期間は 2d
+  const twoDays = 2;
+  // 時間。1 日の行では 6 時間を 1 日に換算しないので、期間は 6h
+  const sixHours = 6;
 
-  Target goal({
+  Rate goal({
     required TargetUnit unit,
     required int value,
     required Period period,
+    int? periodUnitCount,
+    PeriodUnit? periodUnit,
     TargetType targetType = TargetType.equalTo,
-  }) =>
-      Target(
-        memId: memId,
-        targetType: targetType,
-        targetUnit: unit,
-        value: value,
-        period: period,
+  }) {
+    if (period == Period.all) {
+      return Rate(
+        type: targetType,
+        periodUnitCount: value,
+        unit: unit,
+        amount: null,
+        periodUnit: PeriodUnit.all,
       );
+    }
+    // 3 か月は月の 3 つ。それ以外の暦は 1 単位
+    final n = periodUnitCount ??
+        (period == Period.threeMonth ? period.months! : minimumNaturalAmount);
+    return Rate(
+      type: targetType,
+      periodUnitCount: n,
+      unit: unit,
+      amount: value,
+      periodUnit: periodUnit ??
+          switch (period) {
+            Period.aDay => PeriodUnit.day,
+            Period.aWeek => PeriodUnit.week,
+            Period.aMonth || Period.threeMonth => PeriodUnit.month,
+            Period.aYear => PeriodUnit.year,
+            Period.all => PeriodUnit.all,
+          },
+    );
+  }
 
   void expectCentered(WidgetTester tester) {
     expect(
@@ -71,7 +97,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     required ActAmount amount,
-    required Target target,
+    required Rate target,
     required Period shownIn,
   }) async {
     await tester.pumpWidget(
@@ -308,5 +334,70 @@ void main() {
     expect(find.byIcon(Icons.arrow_downward), findsNothing);
     expect(find.byIcon(Icons.arrow_upward), findsNothing);
     expectCentered(tester);
+  });
+
+  testWidgets('shows 2d when two days do not convert onto a day row',
+      (tester) async {
+    await pump(
+      tester,
+      amount: const ActAmount(count, Duration.zero),
+      target: goal(
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aDay,
+        periodUnitCount: twoDays,
+      ),
+      shownIn: Period.aDay,
+    );
+
+    expect(find.text('$count'), findsOneWidget);
+    expect(find.text(' / '), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2d'), findsOneWidget);
+    expect(find.text('d'), findsNothing);
+    expect(find.text('2~'), findsNothing);
+  });
+
+  testWidgets('shows 3m when three months do not convert onto a day row',
+      (tester) async {
+    await pump(
+      tester,
+      amount: const ActAmount(count, Duration.zero),
+      target: goal(
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.threeMonth,
+      ),
+      shownIn: Period.aDay,
+    );
+
+    expect(find.text('$count'), findsOneWidget);
+    expect(find.text(' / '), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('3m'), findsOneWidget);
+    expect(find.text('m'), findsNothing);
+  });
+
+  testWidgets('shows 6h when six hours do not convert onto a day row',
+      (tester) async {
+    await pump(
+      tester,
+      amount: const ActAmount(count, Duration.zero),
+      target: goal(
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aDay,
+        periodUnitCount: sixHours,
+        periodUnit: PeriodUnit.hour,
+      ),
+      shownIn: Period.aDay,
+    );
+
+    expect(find.text('$count'), findsOneWidget);
+    expect(find.text(' / '), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('6h'), findsOneWidget);
+    expect(find.text('h'), findsNothing);
+    expect(find.text('4'), findsNothing);
   });
 }

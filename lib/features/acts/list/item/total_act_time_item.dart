@@ -11,23 +11,23 @@ import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/states.dart';
-import 'package:mem/features/acts/target_progress_label.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/transitions.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 
 class TotalActTimeListItem extends ConsumerWidget {
   final List<SavedActEntityV1> _actList;
   final Mem? _mem;
-  final Target? _target;
+  final Iterable<Rate> _rates;
   final ActListGroup _group;
 
   const TotalActTimeListItem(
     this._actList,
     this._mem,
-    this._target,
+    this._rates,
     this._group, {
     super.key,
   });
@@ -49,9 +49,8 @@ class TotalActTimeListItem extends ConsumerWidget {
               ? _actions(ref, memId, latestAct)
               : (leading: null, trailing: null);
           final statusAct = _group.isCurrentDay(now) ? latestAct : null;
-          final target = _target;
           final groupAmount = ActAmount.of(_actList.map((act) => act.value));
-          final amount = _amount(ref, memId, target, groupAmount);
+          final amount = _amount(ref, memId, groupAmount);
 
           return ListTile(
             leading: actions.leading,
@@ -75,12 +74,9 @@ class TotalActTimeListItem extends ConsumerWidget {
   ActAmount? _amount(
     WidgetRef ref,
     int memId,
-    Target? target,
     ActAmount groupAmount,
   ) {
-    if (!TargetProgressLabel.shows(target)) {
-      return null;
-    }
+    if (_rates.isEmpty) return null;
     if (_group.unit == Period.aDay) {
       return ref.watch(viewedDayActAmountProvider(memId, _group.start!)).value;
     }
@@ -100,10 +96,12 @@ class TotalActTimeListItem extends ConsumerWidget {
       children: [
         ActStatusLabels(
           statusAct,
-          _target,
-          amount,
+          [
+            if (amount != null)
+              for (final rate in _rates) (rate: rate, amount: amount),
+          ],
           shownIn: _group.unit,
-          time: _groupDuration(groupAmount, amount, _target),
+          time: _groupDuration(groupAmount, amount),
           centerTime: false,
         ),
         if (range != null)
@@ -119,13 +117,12 @@ class TotalActTimeListItem extends ConsumerWidget {
   Widget? _groupDuration(
     ActAmount groupAmount,
     ActAmount? progress,
-    Target? target,
   ) {
+    final showsTime = _rates.any((rate) => rate.unit == TargetUnit.time);
     if (_group.unit != Period.aDay &&
         progress != null &&
         progress.recorded == groupAmount.recorded &&
-        target != null &&
-        target.targetUnit == TargetUnit.time) {
+        showsTime) {
       return null;
     }
     return Text(groupAmount.recorded.format());

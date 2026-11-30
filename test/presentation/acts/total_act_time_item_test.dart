@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act, Mem, Target;
+import 'package:mem/databases/database.dart' hide Act, Mem, Target, Rate;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_amount.dart';
@@ -29,6 +29,7 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
@@ -214,7 +215,10 @@ void main() {
                     ),
                   ],
               mem,
-              target,
+              [
+                if (target != null)
+                  if (Rate.ofTarget(target) case final rate?) rate,
+              ],
               actListGroup,
             ),
           ),

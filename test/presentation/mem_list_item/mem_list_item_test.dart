@@ -18,6 +18,7 @@ import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/mems/list/item/subtitle.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -1406,6 +1407,82 @@ void main() {
         expect(find.text('m'), findsOneWidget);
         expect(find.text('0~'), findsNothing);
         expect(find.text('0'), findsNothing);
+      });
+
+      testWidgets('shows each rate and the lifetime amount', (tester) async {
+        // 日。1 日の行では換算しないので 2d
+        const twoDays = 2;
+        // 月。3 か月は 3m
+        const threeMonths = 3;
+        const once = 1;
+        const lifetimeCount = 5;
+        const todayCount = 4;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              memNotificationsByMemIdProvider(memId).overrideWith(
+                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
+              ),
+              memEntitiesProvider.overrideWith(
+                () => _FakeMemEntities([
+                  savedMemFromDomain(baseMem).updatedWith(
+                    rates: () => [
+                      Rate(
+                        type: TargetType.equalTo,
+                        periodUnitCount: twoDays,
+                        unit: TargetUnit.count,
+                        amount: once,
+                        periodUnit: PeriodUnit.day,
+                      ),
+                      Rate(
+                        type: TargetType.equalTo,
+                        periodUnitCount: threeMonths,
+                        unit: TargetUnit.count,
+                        amount: once,
+                        periodUnit: PeriodUnit.month,
+                      ),
+                      Rate(
+                        type: TargetType.equalTo,
+                        periodUnitCount: lifetimeCount,
+                        unit: TargetUnit.count,
+                        amount: null,
+                        periodUnit: PeriodUnit.all,
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+              preferenceProvider(startOfDayKey)
+                  .overrideWith(() => _FakeStartOfDay()),
+              listPeriodCountByMemIdProvider.overrideWith(
+                (ref) async => <int, int>{},
+              ),
+              viewedDayActAmountProvider(
+                memId,
+                DateAndTime.now().logicalDay(
+                  const TimeOfDay(hour: 0, minute: 0),
+                ),
+              ).overrideWith(
+                (ref) async => const ActAmount(todayCount, Duration.zero),
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MemListItemView(baseMem),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('$todayCount'), findsNWidgets(3));
+        expect(find.text('$once'), findsNWidgets(2));
+        expect(find.text('$lifetimeCount'), findsOneWidget);
+        expect(find.text('2d'), findsOneWidget);
+        expect(find.text('3m'), findsOneWidget);
+        expect(find.text('all'), findsOneWidget);
+        expect(find.text('d'), findsNothing);
+        expect(find.text('m'), findsNothing);
       });
 
       testWidgets('hides the count while the period count is still loading',

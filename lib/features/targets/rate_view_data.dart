@@ -46,8 +46,7 @@ class RateViewData with EntityV1<Rate> {
         amount: 0,
       );
 
-  static int _amountOf(Rate rate) =>
-      rate.periodUnit == PeriodUnit.all ? rate.periodUnitCount : rate.amount!;
+  static int _amountOf(Rate rate) => rate.measure;
 
   Rate? toRate() => amount < minimumNaturalAmount ? null : value;
 

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/mems/mem.dart';
-import 'package:mem/features/targets/target.dart';
+import 'package:mem/features/targets/rate.dart';
 
 import '../act_list_group.dart';
 import '../act_list_view.dart';
@@ -14,7 +14,7 @@ class ActListItemBuilder {
   final MapEntry<ActListGroup, List<SavedActEntityV1>> _groupedActs;
   final List<Mem> _memList;
   final ActListView _view;
-  final List<Target> _targetList;
+  final Map<int, List<Rate>> _ratesByMemId;
 
   late final Map<int, List<SavedActEntityV1>> _actListGroupedByMemId;
 
@@ -22,7 +22,7 @@ class ActListItemBuilder {
     this._groupedActs,
     this._memList,
     this._view,
-    this._targetList,
+    this._ratesByMemId,
   ) {
     if (_view == ActListView.totalTime) {
       _actListGroupedByMemId =
@@ -38,7 +38,7 @@ class ActListItemBuilder {
             return TotalActTimeListItem(
               entry.value,
               _memList.singleWhereOrNull((mem) => mem.id! == entry.key),
-              _targetList.singleWhereOrNull((e) => e.memId == entry.key),
+              _ratesByMemId[entry.key] ?? const <Rate>[],
               _groupedActs.key,
             );
           } else {

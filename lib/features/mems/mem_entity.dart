@@ -68,6 +68,16 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         scheduleAnchorAct: scheduleAnchorAct,
       );
 
+  // rates が空のときは旧 target を 1 件の Rate として出す
+  Iterable<Rate> get progressRates {
+    if (rates.isNotEmpty) return rates;
+    final legacy = target;
+    if (legacy == null) return const [];
+    final rate = Rate.ofTarget(legacy);
+    if (rate == null) return const [];
+    return [rate];
+  }
+
   Act? get resolvedScheduleAnchor => scheduleAnchorForNotifications(
         latestAct: latestAct,
         scheduleAnchorAct: scheduleAnchorAct,

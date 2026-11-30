@@ -4,6 +4,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_status_labels.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/modules/live_elapsed_time_text.dart';
@@ -11,22 +12,22 @@ import 'package:mem/modules/live_elapsed_time_text.dart';
 void main() {
   const memId = 1;
 
-  Target target({
+  Rate goal({
     required TargetUnit unit,
     required int value,
   }) =>
-      Target(
-        memId: memId,
-        targetType: TargetType.equalTo,
-        targetUnit: unit,
-        value: value,
-        period: Period.aWeek,
+      Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: minimumNaturalAmount,
+        unit: unit,
+        amount: value,
+        periodUnit: PeriodUnit.week,
       );
 
   Future<void> pump(
     WidgetTester tester, {
     Act? act,
-    Target? goal,
+    Rate? goal,
     ActAmount? amount,
   }) async {
     await tester.pumpWidget(
@@ -34,8 +35,9 @@ void main() {
         home: Scaffold(
           body: ActStatusLabels(
             act,
-            goal,
-            amount,
+            [
+              if (goal != null && amount != null) (rate: goal, amount: amount),
+            ],
             shownIn: Period.aWeek,
           ),
         ),
@@ -75,7 +77,7 @@ void main() {
     await pump(
       tester,
       act: ActiveAct(memId, DateAndTime(2026, 10, 30, 10)),
-      goal: target(unit: TargetUnit.count, value: 4),
+      goal: goal(unit: TargetUnit.count, value: 4),
       amount: const ActAmount(2, Duration.zero),
     );
 
@@ -105,10 +107,9 @@ void main() {
     );
   });
 
-  testWidgets('hides a target whose value is 0', (tester) async {
+  testWidgets('hides progress when no rate is saved', (tester) async {
     await pump(
       tester,
-      goal: target(unit: TargetUnit.count, value: 0),
       amount: const ActAmount(2, Duration.zero),
     );
 
@@ -119,7 +120,7 @@ void main() {
   testWidgets('shows recorded time over the time target', (tester) async {
     await pump(
       tester,
-      goal: target(unit: TargetUnit.time, value: 2 * 60 * 60),
+      goal: goal(unit: TargetUnit.time, value: 2 * 60 * 60),
       amount: const ActAmount(1, Duration(minutes: 30)),
     );
 
@@ -138,7 +139,7 @@ void main() {
         memId,
         DateAndTime.from(runningSince, timeOfDay: runningSince),
       ),
-      goal: target(unit: TargetUnit.time, value: 60 * 60),
+      goal: goal(unit: TargetUnit.time, value: 60 * 60),
       amount: const ActAmount(1, Duration.zero),
     );
 
@@ -153,7 +154,7 @@ void main() {
         memId,
         DateTime.now().subtract(const Duration(minutes: 10)),
       ),
-      goal: target(unit: TargetUnit.time, value: 2 * 60 * 60),
+      goal: goal(unit: TargetUnit.time, value: 2 * 60 * 60),
       amount: const ActAmount(1, Duration(hours: 1)),
     );
 

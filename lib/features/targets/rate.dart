@@ -1,4 +1,5 @@
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 
 enum PeriodUnit { minute, hour, day, week, month, year, all }
 
@@ -28,4 +29,59 @@ class Rate {
           periodUnit != PeriodUnit.all || amount == null,
           'amount must be null if periodUnit is all',
         );
+
+  // 一生の M は periodUnitCount。それ以外の M は amount
+  int get measure => periodUnit == PeriodUnit.all ? periodUnitCount : amount!;
+
+  // 1 日 1 回の回数だけ、一覧は達成したら 0 に戻す
+  bool get isOneDayCount =>
+      unit == TargetUnit.count &&
+      periodUnit == PeriodUnit.day &&
+      periodUnitCount == minimumNaturalAmount;
+
+  // 分。all は長さが無い。週・月・年は Period.fixedDays と同じ日数
+  int? get lengthInMinutes => switch (periodUnit) {
+        PeriodUnit.minute => periodUnitCount,
+        PeriodUnit.hour => periodUnitCount * Duration.minutesPerHour,
+        PeriodUnit.day => periodUnitCount * Duration.minutesPerDay,
+        PeriodUnit.week =>
+          periodUnitCount * Period.aWeek.fixedDays! * Duration.minutesPerDay,
+        PeriodUnit.month =>
+          periodUnitCount * Period.aMonth.fixedDays! * Duration.minutesPerDay,
+        PeriodUnit.year =>
+          periodUnitCount * Period.aYear.fixedDays! * Duration.minutesPerDay,
+        PeriodUnit.all => null,
+      };
+
+  // 旧 Target の 1 件。3 か月は月を 3 つ、全期間は一生の M
+  static Rate? ofTarget(Target target) {
+    if (target.value < minimumNaturalAmount) return null;
+    if (target.period == Period.all) {
+      return Rate(
+        type: target.targetType,
+        periodUnitCount: target.value,
+        unit: target.targetUnit,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+    }
+    return Rate(
+      type: target.targetType,
+      periodUnitCount: _unitCount(target.period),
+      unit: target.targetUnit,
+      amount: target.value,
+      periodUnit: _unit(target.period),
+    );
+  }
+
+  static int _unitCount(Period period) =>
+      period == Period.threeMonth ? period.months! : minimumNaturalAmount;
+
+  static PeriodUnit _unit(Period period) => switch (period) {
+        Period.aDay => PeriodUnit.day,
+        Period.aWeek => PeriodUnit.week,
+        Period.aMonth || Period.threeMonth => PeriodUnit.month,
+        Period.aYear => PeriodUnit.year,
+        Period.all => PeriodUnit.all,
+      };
 }
