@@ -3,7 +3,7 @@ part of 'mem_repository.dart';
 mixin MemRepositoryRates on DriftRepository {
   Future<void> replaceRates(
     int memId, {
-    required List<Rate> rates,
+    required Iterable<Rate> rates,
   }) =>
       v(
         () => driftDb.transaction(() async {
@@ -11,8 +11,8 @@ mixin MemRepositoryRates on DriftRepository {
                 ..where((row) => row.memId.equals(memId)))
               .go();
           for (final rate in rates) {
-            final amount = rate.m;
-            if (rate.n < minimumNaturalAmount) continue;
+            final amount = rate.amount;
+            if (rate.periodUnitCount < minimumNaturalAmount) continue;
             if (rate.periodUnit == PeriodUnit.all) {
               if (amount != null) continue;
             } else if (amount == null || amount < minimumNaturalAmount) {
@@ -22,8 +22,8 @@ mixin MemRepositoryRates on DriftRepository {
               memId: memId,
               type: rate.type.name,
               unit: rate.unit.name,
-              value: amount ?? rate.n,
-              n: rate.n,
+              amount: amount ?? rate.periodUnitCount,
+              periodUnitCount: rate.periodUnitCount,
               periodUnit: rate.periodUnit.name,
             );
           }
@@ -38,8 +38,8 @@ mixin MemRepositoryRates on DriftRepository {
     required int memId,
     required String type,
     required String unit,
-    required int value,
-    required int? n,
+    required int amount,
+    required int? periodUnitCount,
     required String? periodUnit,
   }) =>
       driftDb.into(driftDb.rates).insert(
@@ -47,12 +47,20 @@ mixin MemRepositoryRates on DriftRepository {
               memId: memId,
               type: type,
               unit: unit,
-              value: value,
-              n: drift.Value(n),
+              amount: amount,
+              periodUnitCount: drift.Value(periodUnitCount),
               periodUnit: drift.Value(periodUnit),
               createdAt: DateTime.now(),
             ),
           );
+
+  Future<bool> _tableExists(String name) async {
+    final rows = await driftDb.customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [drift.Variable.withString(name)],
+    ).get();
+    return rows.isNotEmpty;
+  }
 
   Future<Map<int, List<Rate>>> _amountsByMemId(Iterable<int> memIds) async {
     Rate? rateFrom(drift_schema.Rate row) {
@@ -60,23 +68,25 @@ mixin MemRepositoryRates on DriftRepository {
       final periodUnit = periodName == null
           ? PeriodUnit.all
           : PeriodUnit.values.byName(periodName);
-      final n = row.n ?? row.value;
-      if (n < minimumNaturalAmount) return null;
-      // 全期間は m を持たない。移した行は n が空なので、回数は value にある
-      final int? m = periodUnit == PeriodUnit.all ? null : row.value;
+      final periodUnitCount = row.periodUnitCount ?? row.amount;
+      if (periodUnitCount < minimumNaturalAmount) return null;
+      // 全期間は amount を持たない。移した行は period_unit_count が空なので、回数は amount にある
+      final int? amount = periodUnit == PeriodUnit.all ? null : row.amount;
       if (periodUnit != PeriodUnit.all &&
-          (m == null || m < minimumNaturalAmount)) {
+          (amount == null || amount < minimumNaturalAmount)) {
         return null;
       }
       return Rate(
         type: TargetType.values.byName(row.type),
-        n: n,
+        periodUnitCount: periodUnitCount,
         unit: TargetUnit.values.byName(row.unit),
-        m: m,
+        amount: amount,
         periodUnit: periodUnit,
       );
     }
 
+    // 6 から 5 に戻した直後は rates が無い
+    if (!await _tableExists(driftDb.rates.actualTableName)) return {};
     final list = memIds.toSet().toList();
     final out = <int, List<Rate>>{};
     for (var i = 0; i < list.length; i += _latestActPerMemChunkSize) {
@@ -96,6 +106,8 @@ mixin MemRepositoryRates on DriftRepository {
   }
 
   Future<Map<int, Target>> _targetsByMemId(Iterable<int> memIds) async {
+    // schema 6 で targets は消える
+    if (!await _tableExists(driftDb.targets.actualTableName)) return {};
     final list = memIds.toSet().toList();
     final out = <int, Target>{};
     for (var i = 0; i < list.length; i += _latestActPerMemChunkSize) {

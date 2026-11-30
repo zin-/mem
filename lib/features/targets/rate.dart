@@ -7,25 +7,25 @@ const minimumNaturalAmount = 1;
 
 class Rate {
   final TargetType type;
-  final int n;
+  final int periodUnitCount;
   final TargetUnit unit;
-  final int? m;
+  final int? amount;
   final PeriodUnit periodUnit;
 
   Rate({
     required this.type,
-    required this.n,
+    required this.periodUnitCount,
     required this.unit,
-    required this.m,
+    required this.amount,
     required this.periodUnit,
   })  : assert(
-          n >= minimumNaturalAmount &&
+          periodUnitCount >= minimumNaturalAmount &&
               (periodUnit == PeriodUnit.all ||
-                  (m != null && m >= minimumNaturalAmount)),
-          'n and m must be greater than 0',
+                  (amount != null && amount >= minimumNaturalAmount)),
+          'periodUnitCount and amount must be greater than 0',
         ),
         assert(
-          periodUnit != PeriodUnit.all || m == null,
-          'm must be null if periodUnit is all',
+          periodUnit != PeriodUnit.all || amount == null,
+          'amount must be null if periodUnit is all',
         );
 }

@@ -33,7 +33,7 @@ class MemService {
       List<MemPrePostEntityV1>?,
     ) memDetail, {
     bool undo = false,
-    List<Rate>? rates,
+    Iterable<Rate>? rates,
   }) =>
       i(
         () async {

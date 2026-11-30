@@ -81,4 +81,20 @@ void main() {
     expect(byId.target?.memId, withTarget.id);
     expect((await repository.shipById(withoutTarget.id)).target, isNull);
   });
+
+  test('ship loads when targets or rates has been dropped', () async {
+    final mem = await repository.receive(Mem(null, 'kept', null, null));
+    await repository.driftDb.customStatement('DROP TABLE rates');
+
+    final withoutRates = await repository.shipById(mem.id);
+    expect(withoutRates.name, 'kept');
+    expect(withoutRates.rates, isEmpty);
+    expect(withoutRates.target, isNull);
+
+    await repository.driftDb.customStatement('DROP TABLE targets');
+    final withoutEither = await repository.shipById(mem.id);
+    expect(withoutEither.name, 'kept');
+    expect(withoutEither.target, isNull);
+    expect(withoutEither.rates, isEmpty);
+  });
 }

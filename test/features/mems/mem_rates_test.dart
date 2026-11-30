@@ -39,40 +39,43 @@ void main() {
   // 回。1 日 2 回と 6 時間に 1 回は、同じ Mem の別々の Rate
   const twiceADay = 2;
   const sixHours = 6;
-  // 回。全期間の 5 回は period が all で、m は空。回数は n
+  // 回。全期間の 5 回は period が all で、amount は空。回数は periodUnitCount
   const lifetimeCount = 5;
 
   Rate countRate({
-    required int n,
-    required int m,
+    required int periodUnitCount,
+    required int amount,
     required PeriodUnit periodUnit,
     TargetType type = TargetType.equalTo,
   }) =>
       Rate(
         type: type,
-        n: n,
+        periodUnitCount: periodUnitCount,
         unit: TargetUnit.count,
-        m: m,
+        amount: amount,
         periodUnit: periodUnit,
       );
 
+  Rate rateOf(Iterable<Rate> rates, PeriodUnit periodUnit) =>
+      rates.singleWhere((rate) => rate.periodUnit == periodUnit);
+
   test('saves multiple rates and a lifetime amount and reloads them', () async {
     final twice = countRate(
-      n: onePeriod,
-      m: twiceADay,
+      periodUnitCount: onePeriod,
+      amount: twiceADay,
       periodUnit: PeriodUnit.day,
       type: TargetType.moreThan,
     );
     final everySixHours = countRate(
-      n: sixHours,
-      m: oneCount,
+      periodUnitCount: sixHours,
+      amount: oneCount,
       periodUnit: PeriodUnit.hour,
     );
     final lifetime = Rate(
       type: TargetType.equalTo,
-      n: lifetimeCount,
+      periodUnitCount: lifetimeCount,
       unit: TargetUnit.count,
-      m: null,
+      amount: null,
       periodUnit: PeriodUnit.all,
     );
 
@@ -89,32 +92,32 @@ void main() {
         .$5;
 
     expect(saved.rates, hasLength(3));
-    expect(saved.rates[0].n, onePeriod);
-    expect(saved.rates[0].m, twiceADay);
-    expect(saved.rates[0].periodUnit, PeriodUnit.day);
-    expect(saved.rates[0].unit, TargetUnit.count);
-    expect(saved.rates[0].type, TargetType.moreThan);
-    expect(saved.rates[1].n, sixHours);
-    expect(saved.rates[1].m, oneCount);
-    expect(saved.rates[1].periodUnit, PeriodUnit.hour);
-    expect(saved.rates[2].n, lifetimeCount);
-    expect(saved.rates[2].m, isNull);
-    expect(saved.rates[2].periodUnit, PeriodUnit.all);
-    expect(saved.rates[2].unit, TargetUnit.count);
-    expect(saved.rates[2].type, TargetType.equalTo);
+    final savedDay = rateOf(saved.rates, PeriodUnit.day);
+    expect(savedDay.periodUnitCount, onePeriod);
+    expect(savedDay.amount, twiceADay);
+    expect(savedDay.unit, TargetUnit.count);
+    expect(savedDay.type, TargetType.moreThan);
+    final savedHour = rateOf(saved.rates, PeriodUnit.hour);
+    expect(savedHour.periodUnitCount, sixHours);
+    expect(savedHour.amount, oneCount);
+    final savedAll = rateOf(saved.rates, PeriodUnit.all);
+    expect(savedAll.periodUnitCount, lifetimeCount);
+    expect(savedAll.amount, isNull);
+    expect(savedAll.unit, TargetUnit.count);
+    expect(savedAll.type, TargetType.equalTo);
 
     final reloaded = await repository.shipById(saved.id);
     expect(reloaded.rates, hasLength(3));
-    expect(reloaded.rates[0].n, onePeriod);
-    expect(reloaded.rates[0].m, twiceADay);
-    expect(reloaded.rates[0].periodUnit, PeriodUnit.day);
-    expect(reloaded.rates[0].type, TargetType.moreThan);
-    expect(reloaded.rates[1].n, sixHours);
-    expect(reloaded.rates[1].periodUnit, PeriodUnit.hour);
-    expect(reloaded.rates[2].n, lifetimeCount);
-    expect(reloaded.rates[2].m, isNull);
-    expect(reloaded.rates[2].periodUnit, PeriodUnit.all);
-    expect(reloaded.rates[2].type, TargetType.equalTo);
+    final reloadedDay = rateOf(reloaded.rates, PeriodUnit.day);
+    expect(reloadedDay.periodUnitCount, onePeriod);
+    expect(reloadedDay.amount, twiceADay);
+    expect(reloadedDay.type, TargetType.moreThan);
+    final reloadedHour = rateOf(reloaded.rates, PeriodUnit.hour);
+    expect(reloadedHour.periodUnitCount, sixHours);
+    final reloadedAll = rateOf(reloaded.rates, PeriodUnit.all);
+    expect(reloadedAll.periodUnitCount, lifetimeCount);
+    expect(reloadedAll.amount, isNull);
+    expect(reloadedAll.type, TargetType.equalTo);
   });
 
   test('replacing amounts drops the previous ones and leaves other mems',
@@ -131,12 +134,16 @@ void main() {
         null,
       ),
       rates: [
-        countRate(n: onePeriod, m: twiceADay, periodUnit: PeriodUnit.day),
+        countRate(
+          periodUnitCount: onePeriod,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
         Rate(
           type: TargetType.equalTo,
-          n: lifetimeCount,
+          periodUnitCount: lifetimeCount,
           unit: TargetUnit.count,
-          m: null,
+          amount: null,
           periodUnit: PeriodUnit.all,
         ),
       ],
@@ -151,7 +158,11 @@ void main() {
         null,
       ),
       rates: [
-        countRate(n: sixHours, m: oneCount, periodUnit: PeriodUnit.hour),
+        countRate(
+          periodUnitCount: sixHours,
+          amount: oneCount,
+          periodUnit: PeriodUnit.hour,
+        ),
       ],
     ))
         .$5;
@@ -166,8 +177,8 @@ void main() {
       ),
       rates: [
         countRate(
-          n: onePeriod,
-          m: threeTimesAWeek,
+          periodUnitCount: onePeriod,
+          amount: threeTimesAWeek,
           periodUnit: PeriodUnit.week,
         ),
       ],
@@ -175,12 +186,12 @@ void main() {
         .$5;
 
     expect(replaced.rates, hasLength(1));
-    expect(replaced.rates.single.m, threeTimesAWeek);
+    expect(replaced.rates.single.amount, threeTimesAWeek);
     expect(replaced.rates.single.periodUnit, PeriodUnit.week);
 
     final reloaded = await repository.shipById(first.id);
     expect(reloaded.rates, hasLength(1));
-    expect(reloaded.rates.single.m, threeTimesAWeek);
+    expect(reloaded.rates.single.amount, threeTimesAWeek);
     expect(reloaded.rates.single.periodUnit, PeriodUnit.week);
 
     final kept = (await MemService().save(
@@ -193,12 +204,14 @@ void main() {
       ),
     ))
         .$5;
-    expect(kept.rates.single.m, threeTimesAWeek);
+    expect(kept.rates.single.amount, threeTimesAWeek);
     expect(
-        (await repository.shipById(first.id)).rates.single.m, threeTimesAWeek);
+      (await repository.shipById(first.id)).rates.single.amount,
+      threeTimesAWeek,
+    );
 
     final other = await repository.shipById(second.id);
-    expect(other.rates.single.n, sixHours);
+    expect(other.rates.single.periodUnitCount, sixHours);
     expect(other.rates.single.periodUnit, PeriodUnit.hour);
   });
 }

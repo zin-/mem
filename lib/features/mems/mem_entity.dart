@@ -17,7 +17,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final DateAndTimePeriod? period;
   final List<MemItemEntity>? items;
   final Target? target;
-  final List<Rate> rates;
+  final Iterable<Rate> rates;
   final List<MemNotificationEntity>? repeatedNotifications;
   final List<MemPrePostEntity>? memPrePosts;
   final Act? latestAct;
@@ -49,7 +49,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.updatedAt,
     this.archivedAt, {
     required this.target,
-    this.rates = const [],
+    this.rates = const <Rate>[],
     this.repeatedNotifications,
     this.memPrePosts,
     this.latestAct,
@@ -77,7 +77,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     Mem Function(Mem mem)? update,
     List<MemItemEntity>? Function()? items,
     Target? Function()? target,
-    List<Rate> Function()? rates,
+    Iterable<Rate> Function()? rates,
     List<MemNotificationEntity>? Function()? repeatedNotifications,
     List<MemPrePostEntity>? Function()? memPrePosts,
     Act? Function()? latestAct,
@@ -139,8 +139,9 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     final targetRaw = children['target'];
     final target = targetRaw == null ? null : targetRaw as Target;
     final ratesRaw = children['rates'];
-    final rates =
-        ratesRaw == null ? const <Rate>[] : List<Rate>.from(ratesRaw as List);
+    final rates = ratesRaw == null
+        ? const <Rate>[]
+        : List<Rate>.from(ratesRaw as Iterable);
 
     return MemEntity(
       row.id,

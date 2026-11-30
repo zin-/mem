@@ -6,13 +6,27 @@ import 'package:mem/features/targets/target.dart' show TargetType, TargetUnit;
 import 'package:mem/framework/date_and_time/period.dart' show Period;
 
 Future<void> migrate6To5(AppDatabase db, Migrator m) async {
+  await _renameLegacyRateColumns(db);
   await m.createTable(db.targets);
   await _restoreTargetsAndRepeatByNDay(db);
   await m.drop(db.rates);
 }
 
+Future<void> _renameLegacyRateColumns(AppDatabase db) async {
+  final info = await db.customSelect('PRAGMA table_info(rates)').get();
+  final names = info.map((row) => row.read<String>('name')).toSet();
+  // すでに 6 へ上げた表は n と value のままなので、戻す前に今の列名へ揃える
+  if (!names.contains('n')) return;
+  await db.customStatement(
+    'ALTER TABLE rates RENAME COLUMN n TO period_unit_count',
+  );
+  await db.customStatement(
+    'ALTER TABLE rates RENAME COLUMN value TO amount',
+  );
+}
+
 Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
-  // 1 日・1 週・1 か月・1 年は n=1。time が 1 の N日ごとはこの目標と同じ形
+  // 1 日・1 週・1 か月・1 年は periodUnitCount が 1。time が 1 の N日ごとはこの目標と同じ形
   const onePeriod = 1;
   // 回数。間隔の Rate と、2 日以上の N日ごと
   const oneCount = 1;
@@ -39,27 +53,27 @@ Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
 
   bool isInterval(Rate rate) =>
       rate.unit == TargetUnit.count.name &&
-      rate.value == oneCount &&
-      rate.n != null &&
+      rate.amount == oneCount &&
+      rate.periodUnitCount != null &&
       (rate.periodUnit == PeriodUnit.hour.name ||
           rate.periodUnit == PeriodUnit.minute.name);
 
   int secondsOf(Rate rate) {
     final secondsPerHour = Duration.secondsPerMinute * Duration.minutesPerHour;
     if (rate.periodUnit == PeriodUnit.hour.name) {
-      return rate.n! * secondsPerHour;
+      return rate.periodUnitCount! * secondsPerHour;
     }
-    return rate.n! * Duration.secondsPerMinute;
+    return rate.periodUnitCount! * Duration.secondsPerMinute;
   }
 
-  // n が 1 の日は目標に戻す。日送りの既定が 1 なので、通知行は足さない
+  // periodUnitCount が 1 の日は目標に戻す。日送りの既定が 1 なので、通知行は足さない
   bool isRepeatByNDay(Rate rate) =>
       rate.type == TargetType.equalTo.name &&
       rate.unit == TargetUnit.count.name &&
-      rate.value == oneCount &&
+      rate.amount == oneCount &&
       rate.periodUnit == PeriodUnit.day.name &&
-      rate.n != null &&
-      rate.n! > onePeriod;
+      rate.periodUnitCount != null &&
+      rate.periodUnitCount! > onePeriod;
 
   final rates = await db.select(db.rates).get();
   final restored = <({
@@ -73,14 +87,14 @@ Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
 
   for (final rate in rates) {
     if (isInterval(rate)) continue;
-    final period = periodOf(rate.n, rate.periodUnit);
+    final period = periodOf(rate.periodUnitCount, rate.periodUnit);
     if (period == null) continue;
     final id = await db.into(db.targets).insert(
           TargetsCompanion.insert(
             memId: rate.memId,
             type: rate.type,
             unit: rate.unit,
-            value: rate.value,
+            value: rate.amount,
             period: period.name,
             createdAt: rate.createdAt,
             updatedAt: Value(rate.updatedAt),
@@ -120,14 +134,14 @@ Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
     final message = MemNotification.by(
       rate.memId,
       MemNotificationType.repeatByNDay,
-      rate.n,
+      rate.periodUnitCount,
       null,
     ).message;
     await db.into(db.memRepeatedNotifications).insert(
           MemRepeatedNotificationsCompanion.insert(
             memId: rate.memId,
             type: MemNotificationType.repeatByNDay.name,
-            timeOfDaySeconds: rate.n!,
+            timeOfDaySeconds: rate.periodUnitCount!,
             message: message,
             createdAt: rate.createdAt,
             updatedAt: Value(rate.updatedAt),
