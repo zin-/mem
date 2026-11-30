@@ -5,6 +5,7 @@ import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/repository/entity.dart';
@@ -16,6 +17,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final DateAndTimePeriod? period;
   final List<MemItemEntity>? items;
   final Target? target;
+  final List<Rate> rates;
   final List<MemNotificationEntity>? repeatedNotifications;
   final List<MemPrePostEntity>? memPrePosts;
   final Act? latestAct;
@@ -47,6 +49,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.updatedAt,
     this.archivedAt, {
     required this.target,
+    this.rates = const [],
     this.repeatedNotifications,
     this.memPrePosts,
     this.latestAct,
@@ -74,6 +77,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     Mem Function(Mem mem)? update,
     List<MemItemEntity>? Function()? items,
     Target? Function()? target,
+    List<Rate> Function()? rates,
     List<MemNotificationEntity>? Function()? repeatedNotifications,
     List<MemPrePostEntity>? Function()? memPrePosts,
     Act? Function()? latestAct,
@@ -95,6 +99,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       updatedAt == null ? this.updatedAt : updatedAt(),
       archivedAt == null ? this.archivedAt : archivedAt(),
       target: target == null ? this.target : target(),
+      rates: rates == null ? this.rates : rates(),
       repeatedNotifications: repeatedNotifications == null
           ? this.repeatedNotifications
           : repeatedNotifications(),
@@ -133,6 +138,9 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     }
     final targetRaw = children['target'];
     final target = targetRaw == null ? null : targetRaw as Target;
+    final ratesRaw = children['rates'];
+    final rates =
+        ratesRaw == null ? const <Rate>[] : List<Rate>.from(ratesRaw as List);
 
     return MemEntity(
       row.id,
@@ -149,6 +157,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       row.updatedAt,
       row.archivedAt,
       target: target,
+      rates: rates,
       repeatedNotifications: repeatedNotifications,
       memPrePosts: memPrePosts,
       latestAct: latestAct,
