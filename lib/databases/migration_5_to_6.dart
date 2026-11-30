@@ -1,0 +1,149 @@
+import 'package:drift/drift.dart';
+import 'package:mem/databases/database.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart'
+    show MemNotificationType;
+import 'package:mem/features/targets/rate.dart' show PeriodUnit;
+import 'package:mem/features/targets/target.dart' show TargetType, TargetUnit;
+import 'package:mem/framework/date_and_time/period.dart' show Period;
+
+Future<void> migrate5To6(AppDatabase db, Migrator m) async {
+  await m.createTable(db.rates);
+  await _copyTargetsAndRepeatByNDay(db);
+  await m.drop(db.targets);
+}
+
+Future<void> _copyTargetsAndRepeatByNDay(AppDatabase db) async {
+  // 回数。前回からの間隔と N 日ごとは 1 回として移す
+  const oneCount = 1;
+  // 1 日・1 週・1 か月・1 年は、その単位の 1 つ
+  const onePeriod = 1;
+  // time がこれ未満の repeatByNDay は Rate にしない
+  const minimumRepeatDays = 1;
+
+  ({int? n, PeriodUnit? periodUnit}) periodRate(Period period) =>
+      switch (period) {
+        Period.aDay => (n: onePeriod, periodUnit: PeriodUnit.day),
+        Period.aWeek => (n: onePeriod, periodUnit: PeriodUnit.week),
+        Period.aMonth => (n: onePeriod, periodUnit: PeriodUnit.month),
+        Period.threeMonth => (
+            n: Period.threeMonth.months,
+            periodUnit: PeriodUnit.month,
+          ),
+        Period.aYear => (n: onePeriod, periodUnit: PeriodUnit.year),
+        Period.all => (n: null, periodUnit: null),
+      };
+
+  ({int n, PeriodUnit periodUnit})? intervalRate(int? seconds) {
+    if (seconds == null) return null;
+    final secondsPerHour = Duration.secondsPerMinute * Duration.minutesPerHour;
+    if (seconds % secondsPerHour == 0) {
+      final hours = seconds ~/ secondsPerHour;
+      if (hours < 1) return null;
+      return (n: hours, periodUnit: PeriodUnit.hour);
+    }
+    final minutes = seconds ~/ Duration.secondsPerMinute;
+    if (minutes < 1) return null;
+    return (n: minutes, periodUnit: PeriodUnit.minute);
+  }
+
+  Future<void> insertRate({
+    required int memId,
+    required String type,
+    required String unit,
+    required int value,
+    required int? n,
+    required PeriodUnit? periodUnit,
+    required DateTime createdAt,
+    required DateTime? updatedAt,
+    required DateTime? archivedAt,
+  }) =>
+      db.into(db.rates).insert(
+            RatesCompanion.insert(
+              memId: memId,
+              type: type,
+              unit: unit,
+              value: value,
+              n: Value(n),
+              periodUnit: Value(periodUnit?.name),
+              createdAt: createdAt,
+              updatedAt: Value(updatedAt),
+              archivedAt: Value(archivedAt),
+            ),
+          );
+
+  final targetRows = await db.select(db.targets).get();
+  for (final target in targetRows) {
+    final mapped = periodRate(Period.values.byName(target.period));
+    await insertRate(
+      memId: target.memId,
+      type: target.type,
+      unit: target.unit,
+      value: target.value,
+      n: mapped.n,
+      periodUnit: mapped.periodUnit,
+      createdAt: target.createdAt,
+      updatedAt: target.updatedAt,
+      archivedAt: target.archivedAt,
+    );
+    final interval = intervalRate(target.secondsAfterLastAct);
+    if (interval == null) continue;
+    await insertRate(
+      memId: target.memId,
+      type: target.type,
+      unit: TargetUnit.count.name,
+      value: oneCount,
+      n: interval.n,
+      periodUnit: interval.periodUnit,
+      createdAt: target.createdAt,
+      updatedAt: target.updatedAt,
+      archivedAt: target.archivedAt,
+    );
+  }
+
+  final seen = {
+    for (final rate in await db.select(db.rates).get())
+      (
+        rate.memId,
+        rate.type,
+        rate.unit,
+        rate.value,
+        rate.n,
+        rate.periodUnit,
+      ),
+  };
+  final notifications = await db.select(db.memRepeatedNotifications).get();
+  for (final notification in notifications) {
+    if (notification.type != MemNotificationType.repeatByNDay.name ||
+        notification.timeOfDaySeconds < minimumRepeatDays) {
+      continue;
+    }
+    final key = (
+      notification.memId,
+      TargetType.equalTo.name,
+      TargetUnit.count.name,
+      oneCount,
+      notification.timeOfDaySeconds,
+      PeriodUnit.day.name,
+    );
+    if (!seen.add(key)) continue;
+    await insertRate(
+      memId: notification.memId,
+      type: TargetType.equalTo.name,
+      unit: TargetUnit.count.name,
+      value: oneCount,
+      n: notification.timeOfDaySeconds,
+      periodUnit: PeriodUnit.day,
+      createdAt: notification.createdAt,
+      updatedAt: notification.updatedAt,
+      archivedAt: notification.archivedAt,
+    );
+  }
+
+  await (db.delete(db.memRepeatedNotifications)
+        ..where(
+          (row) =>
+              row.type.equals(MemNotificationType.repeatByNDay.name) &
+              row.timeOfDaySeconds.isBiggerOrEqualValue(minimumRepeatDays),
+        ))
+      .go();
+}

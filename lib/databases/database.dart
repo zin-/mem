@@ -7,7 +7,10 @@ import 'package:mem/databases/table_definitions/mem_items.dart';
 import 'package:mem/databases/table_definitions/mem_notifications.dart';
 import 'package:mem/databases/table_definitions/mem_parents.dart';
 import 'package:mem/databases/table_definitions/mem_preposts.dart';
+import 'package:mem/databases/migration_5_to_6.dart';
+import 'package:mem/databases/migration_6_to_5.dart';
 import 'package:mem/databases/table_definitions/mems.dart';
+import 'package:mem/features/targets/rate_table.dart';
 import 'package:mem/features/targets/target_table.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mem/databases/database_file_name.dart';
@@ -21,6 +24,7 @@ part 'database.g.dart';
   Acts,
   MemRepeatedNotifications,
   Targets,
+  Rates,
   MemPrePosts,
   MemParents,
 ])
@@ -31,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => _schemaVersionWithRates;
 
   @override
   MigrationStrategy get migration {
@@ -80,10 +84,23 @@ WHERE type = 'prePost'
             await customStatement('DROP TABLE mem_relations');
           }
         }
+        // schema 5 以下の onUpgrade は targets をまだ読む。6 へ上げるときだけ移して消す
+        if (from < _schemaVersionWithRates && to >= _schemaVersionWithRates) {
+          await migrate5To6(this, m);
+        }
+        // 6 未満へ戻すときは targets と repeatByNDay を復帰する
+        if (from > to &&
+            from >= _schemaVersionWithRates &&
+            to < _schemaVersionWithRates) {
+          await migrate6To5(this, m);
+        }
       },
     );
   }
 }
+
+// targets と repeatByNDay を rates へ移した版
+const _schemaVersionWithRates = 6;
 
 Future<void> backfillFinishedActKind(AppDatabase db) => (db.update(db.acts)
           ..where(
