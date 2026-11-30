@@ -11,7 +11,8 @@ Future<void> wasteChildRowsReferencingMemIds(
 ) async {
   if (memIds.isEmpty) return;
 
-  // schema 6 で targets は消える。残っているデータベースだけ消す
+  // schema 6 で targets テーブルは削除済.
+  // もし残っている場合にはdeleteの対象とするため、確認する
   final targets = await db.customSelect(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
     variables: [Variable.withString(db.targets.actualTableName)],
