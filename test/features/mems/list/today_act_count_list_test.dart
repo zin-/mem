@@ -10,6 +10,7 @@ import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
@@ -61,6 +62,22 @@ void main() {
           );
     }
 
+    Future<void> insertDailyCountRate(int memId) async {
+      // 回。1 日の目標回数。1 回（未達成）と 2 回（達成）を分けられる最小の複数回
+      const dailyTargetCount = 2;
+      await db.into(db.rates).insert(
+            RatesCompanion.insert(
+              type: TargetType.equalTo.name,
+              periodUnitCount: const Value(minimumNaturalAmount),
+              unit: TargetUnit.count.name,
+              amount: dailyTargetCount,
+              periodUnit: Value(PeriodUnit.day.name),
+              memId: memId,
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
+
     Future<void> insertAct({
       required int memId,
       required DateTime start,
@@ -88,33 +105,7 @@ void main() {
       );
     }
 
-    testWidgets(
-        'keeps an unmet daily count on today and a reached one on tomorrow',
-        (tester) async {
-      final now = DateTime.now();
-      final noon = DateTime(now.year, now.month, now.day, 12);
-      final yesterdayNoon = noon.subtract(const Duration(days: 1));
-
-      final reachedId = await insertMem('Reached');
-      final belowId = await insertMem('Below');
-      await insertTarget(reachedId);
-      await insertTarget(belowId);
-      await insertRepeat(reachedId);
-      await insertRepeat(belowId);
-
-      await insertAct(memId: belowId, start: yesterdayNoon);
-      await insertAct(
-        memId: belowId,
-        start: noon.subtract(const Duration(hours: 1)),
-        actKind: 'skipped',
-      );
-      await insertAct(memId: belowId, start: noon);
-      await insertAct(memId: reachedId, start: noon);
-      await insertAct(
-        memId: reachedId,
-        start: noon.add(const Duration(hours: 1)),
-      );
-
+    Future<void> pumpMemList(WidgetTester tester) async {
       final scrollController = ScrollController();
       addTearDown(scrollController.dispose);
 
@@ -132,6 +123,42 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+    }
+
+    Future<void> seedTodayCountActs({
+      required int belowId,
+      required int reachedId,
+    }) async {
+      final now = DateTime.now();
+      final noon = DateTime(now.year, now.month, now.day, 12);
+      final yesterdayNoon = noon.subtract(const Duration(days: 1));
+
+      await insertAct(memId: belowId, start: yesterdayNoon);
+      await insertAct(
+        memId: belowId,
+        start: noon.subtract(const Duration(hours: 1)),
+        actKind: 'skipped',
+      );
+      await insertAct(memId: belowId, start: noon);
+      await insertAct(memId: reachedId, start: noon);
+      await insertAct(
+        memId: reachedId,
+        start: noon.add(const Duration(hours: 1)),
+      );
+    }
+
+    testWidgets(
+        'keeps an unmet daily count on today and a reached one on tomorrow',
+        (tester) async {
+      final reachedId = await insertMem('Reached');
+      final belowId = await insertMem('Below');
+      await insertTarget(reachedId);
+      await insertTarget(belowId);
+      await insertRepeat(reachedId);
+      await insertRepeat(belowId);
+      await seedTodayCountActs(belowId: belowId, reachedId: reachedId);
+
+      await pumpMemList(tester);
 
       expect(find.byType(DateAndTimeText), findsNWidgets(2));
       expect(
@@ -139,6 +166,26 @@ void main() {
         lessThan(tester.getTopLeft(find.text('Reached')).dy),
       );
       expect(belowId, isNot(reachedId));
+    });
+
+    testWidgets(
+        'counts today acts for a daily count rate when no legacy target exists',
+        (tester) async {
+      final reachedId = await insertMem('Reached');
+      final belowId = await insertMem('Below');
+      await insertDailyCountRate(reachedId);
+      await insertDailyCountRate(belowId);
+      await insertRepeat(reachedId);
+      await insertRepeat(belowId);
+      await seedTodayCountActs(belowId: belowId, reachedId: reachedId);
+
+      await pumpMemList(tester);
+
+      expect(find.byType(DateAndTimeText), findsNWidgets(2));
+      expect(
+        tester.getTopLeft(find.text('Below')).dy,
+        lessThan(tester.getTopLeft(find.text('Reached')).dy),
+      );
     });
   });
 }

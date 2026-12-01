@@ -14,6 +14,8 @@ void main() {
   const twoDays = 2;
   // 時間。1 日の行では 6 時間を 1 日に換算しないので、期間は 6h
   const sixHours = 6;
+  // 分。1 日の行では 30 分を 1 日に換算しないので、期間は 30min
+  const thirtyMinutes = 30;
 
   Rate goal({
     required TargetUnit unit,
@@ -399,5 +401,46 @@ void main() {
     expect(find.text('6h'), findsOneWidget);
     expect(find.text('h'), findsNothing);
     expect(find.text('4'), findsNothing);
+  });
+
+  testWidgets('shows 30min when thirty minutes do not convert onto a day row',
+      (tester) async {
+    await pump(
+      tester,
+      amount: const ActAmount(count, Duration.zero),
+      target: goal(
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aDay,
+        periodUnitCount: thirtyMinutes,
+        periodUnit: PeriodUnit.minute,
+      ),
+      shownIn: Period.aDay,
+    );
+
+    expect(find.text('$count'), findsOneWidget);
+    expect(find.text(' / '), findsNWidgets(2));
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('30min'), findsOneWidget);
+    expect(find.text('min'), findsNothing);
+  });
+
+  testWidgets('shows y when a yearly count does not convert onto a day row',
+      (tester) async {
+    await pump(
+      tester,
+      amount: const ActAmount(count, Duration.zero),
+      target: goal(
+        unit: TargetUnit.count,
+        value: targetValue,
+        period: Period.aYear,
+      ),
+      shownIn: Period.aDay,
+    );
+
+    expect(find.text('$count'), findsOneWidget);
+    expect(find.text(' / '), findsNWidgets(2));
+    expect(find.text('$targetValue'), findsOneWidget);
+    expect(find.text('y'), findsOneWidget);
   });
 }

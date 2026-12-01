@@ -9,11 +9,16 @@ import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/list/item/total_act_time_item.dart';
 import 'package:mem/features/acts/list/item/view.dart';
 import 'package:mem/features/acts/states.dart';
+import 'package:mem/features/acts/target_progress_label.dart';
+import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/widgets/infinite_scroll.dart';
 
 import '../../entity_factories.dart';
@@ -87,6 +92,8 @@ SavedActEntityV1 _act(int id, DateTime start) => savedAct(
 
 Future<void> _pumpActList(
   WidgetTester tester, {
+  int? memId = _memId,
+  List<MemEntity>? mems,
   List<SavedActEntityV1> acts = const [],
   required TimeOfDay startOfDay,
   Period group = Period.aDay,
@@ -96,6 +103,8 @@ Future<void> _pumpActList(
   await tester.binding.setSurfaceSize(const Size(390, 844));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
+  final memList = mems ?? [savedMem(id: _memId, name: _memName)];
+
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -103,20 +112,22 @@ Future<void> _pumpActList(
           () => _FakePreference(startOfDay),
         ),
         memEntitiesProvider.overrideWith(
-          () => _FakeMemEntities([
-            savedMem(id: _memId, name: _memName),
-          ]),
+          () => _FakeMemEntities(memList),
         ),
+        if (memId == null)
+          memListProvider.overrideWith(
+            (ref) => ValueStateNotifier(memList),
+          ),
         if (actEntities != null)
           actEntitiesProvider.overrideWith(() => actEntities)
         else
-          actListProvider(_memId).overrideWith((ref) => acts),
+          actListProvider(memId).overrideWith((ref) => acts),
       ],
       child: MaterialApp(
         locale: const Locale('en'),
         home: Scaffold(
           body: ActList(
-            _memId,
+            memId,
             null,
             groupUnit: group,
             view: view,
@@ -363,6 +374,39 @@ void main() {
         find.text(const Duration(hours: _hoursOnFirstReload).format()),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'shows progress rate for each mem when listing acts without memId',
+    (tester) async {
+      // 回。1 週間の目標回数。act 1 件（1）と区別できる値
+      const weeklyTargetCount = 3;
+      final memWithRate = savedMem(id: _memId, name: _memName).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: minimumNaturalAmount,
+            unit: TargetUnit.count,
+            amount: weeklyTargetCount,
+            periodUnit: PeriodUnit.week,
+          ),
+        ],
+      );
+
+      await _pumpActList(
+        tester,
+        memId: null,
+        mems: [memWithRate],
+        acts: [_act(1, DateTime(2026, 10, 13, 10))],
+        startOfDay: _midnight,
+        group: Period.aWeek,
+      );
+
+      expect(find.byType(TotalActTimeListItem), findsOneWidget);
+      expect(find.byType(TargetProgressLabel), findsOneWidget);
+      expect(find.text(_memName), findsOneWidget);
+      expect(find.text('$weeklyTargetCount'), findsOneWidget);
     },
   );
 }
