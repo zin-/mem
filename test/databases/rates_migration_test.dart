@@ -844,6 +844,13 @@ INSERT INTO rates (
       await db.close();
     },
   );
+
+  test('onCreate creates rates and drops targets', () async {
+    final db = AppDatabase.memory();
+    expect(await _tableNames(db, 'rates'), ['rates']);
+    expect(await _tableNames(db, 'targets'), isEmpty);
+    await db.close();
+  });
 }
 
 Future<AppDatabase> _openBeforeRates() async {

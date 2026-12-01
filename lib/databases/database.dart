@@ -41,6 +41,8 @@ class AppDatabase extends _$AppDatabase {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        // Targets は移行・ダウングレード用に @DriftDatabase に残しているため、新規作成時は消して 5→6 移行後と揃える
+        await m.drop(targets);
       },
       onUpgrade: (Migrator m, int from, int to) async {
         if (from < 2) {
