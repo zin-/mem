@@ -741,66 +741,6 @@ void main() {
   );
 
   test(
-    'onUpgrade from 6 to 5 restores targets when rates still has n and value',
-    () async {
-      final db = AppDatabase.memory();
-      await Migrator(db).createAll();
-      await db.customStatement('DROP TABLE rates');
-      await db.customStatement('DROP TABLE targets');
-      await db.customStatement('''
-CREATE TABLE rates (
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NULL,
-  archived_at INTEGER NULL,
-  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  type TEXT NOT NULL,
-  n INTEGER NULL,
-  unit TEXT NOT NULL,
-  value INTEGER NOT NULL,
-  period_unit TEXT NULL,
-  mem_id INTEGER NOT NULL REFERENCES mems (id)
-)
-''');
-      final createdAt = DateTime(2024, 6, 3, 12);
-      final memId = await _insertMem(db, 'habit', createdAt);
-      // 回。1 日 3 回の、期間単位の数
-      const oneDay = 1;
-      // 回。1 日 3 回の回数
-      const threeTimes = 3;
-      await db.customInsert(
-        '''
-INSERT INTO rates (
-  created_at, type, n, unit, value, period_unit, mem_id
-) VALUES (?, ?, ?, ?, ?, ?, ?)
-''',
-        variables: [
-          Variable.withDateTime(createdAt),
-          Variable.withString(TargetType.equalTo.name),
-          Variable.withInt(oneDay),
-          Variable.withString(TargetUnit.count.name),
-          Variable.withInt(threeTimes),
-          Variable.withString(PeriodUnit.day.name),
-          Variable.withInt(memId),
-        ],
-      );
-
-      await _downgrade(db);
-
-      expect(await _tableNames(db, 'rates'), isEmpty);
-      _expectTarget(
-        await db.select(db.targets).get(),
-        memId: memId,
-        type: TargetType.equalTo,
-        unit: TargetUnit.count,
-        value: threeTimes,
-        period: Period.aDay,
-        createdAt: createdAt,
-      );
-      await db.close();
-    },
-  );
-
-  test(
     'onDowngrade from 6 to 5 restores all-period rate saved with periodUnit all',
     () async {
       final db = AppDatabase.memory();

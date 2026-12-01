@@ -152,23 +152,9 @@ Future<void> _copyTargetsAndRepeatByNDay(AppDatabase db) async {
 }
 
 Future<void> migrate6To5(AppDatabase db, Migrator m) async {
-  await _renameLegacyRateColumns(db);
   await m.createTable(db.targets);
   await _restoreTargetsAndRepeatByNDay(db);
   await m.drop(db.rates);
-}
-
-Future<void> _renameLegacyRateColumns(AppDatabase db) async {
-  final info = await db.customSelect('PRAGMA table_info(rates)').get();
-  final names = info.map((row) => row.read<String>('name')).toSet();
-  // すでに 6 へ上げた表は n と value のままなので、戻す前に今の列名へ揃える
-  if (!names.contains('n')) return;
-  await db.customStatement(
-    'ALTER TABLE rates RENAME COLUMN n TO period_unit_count',
-  );
-  await db.customStatement(
-    'ALTER TABLE rates RENAME COLUMN value TO amount',
-  );
 }
 
 Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
