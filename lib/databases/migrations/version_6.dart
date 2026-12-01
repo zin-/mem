@@ -178,7 +178,10 @@ Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
   const oneCount = 1;
 
   Period? periodOf(int? n, String? periodUnit) {
-    if (n == null && periodUnit == null) return Period.all;
+    if ((n == null && periodUnit == null) ||
+        periodUnit == PeriodUnit.all.name) {
+      return Period.all;
+    }
     if (n == onePeriod && periodUnit == PeriodUnit.day.name) {
       return Period.aDay;
     }
@@ -235,12 +238,15 @@ Future<void> _restoreTargetsAndRepeatByNDay(AppDatabase db) async {
     if (isInterval(rate)) continue;
     final period = periodOf(rate.periodUnitCount, rate.periodUnit);
     if (period == null) continue;
+    final value = period == Period.all
+        ? (rate.periodUnitCount ?? rate.amount)
+        : rate.amount;
     final id = await db.into(db.targets).insert(
           TargetsCompanion.insert(
             memId: rate.memId,
             type: rate.type,
             unit: rate.unit,
-            value: rate.amount,
+            value: value,
             period: period.name,
             createdAt: rate.createdAt,
             updatedAt: Value(rate.updatedAt),

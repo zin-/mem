@@ -799,6 +799,51 @@ INSERT INTO rates (
       await db.close();
     },
   );
+
+  test(
+    'onDowngrade from 6 to 5 restores all-period rate saved with periodUnit all',
+    () async {
+      final db = AppDatabase.memory();
+      await Migrator(db).createAll();
+      await db.customStatement('DROP TABLE targets');
+      final createdAt = DateTime(2024, 9, 1, 8);
+      final updatedAt = DateTime(2024, 9, 2, 9);
+      final archivedAt = DateTime(2024, 9, 3, 10);
+      // 回。1 以外の自然数にして、既定値の 1 と区別する
+      const totalCount = 5;
+
+      final memId = await _insertMem(db, 'lifetime', createdAt);
+      await db.into(db.rates).insert(
+            RatesCompanion.insert(
+              memId: memId,
+              type: TargetType.equalTo.name,
+              unit: TargetUnit.count.name,
+              amount: totalCount,
+              periodUnitCount: const Value(totalCount),
+              periodUnit: Value(PeriodUnit.all.name),
+              createdAt: createdAt,
+              updatedAt: Value(updatedAt),
+              archivedAt: Value(archivedAt),
+            ),
+          );
+
+      await _downgrade(db);
+
+      expect(await _tableNames(db, 'rates'), isEmpty);
+      _expectTarget(
+        await db.select(db.targets).get(),
+        memId: memId,
+        type: TargetType.equalTo,
+        unit: TargetUnit.count,
+        value: totalCount,
+        period: Period.all,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        archivedAt: archivedAt,
+      );
+      await db.close();
+    },
+  );
 }
 
 Future<AppDatabase> _openBeforeRates() async {
