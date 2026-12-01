@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart'
@@ -33,6 +34,8 @@ class TargetRepository extends DriftRepository {
 
   Future<List<TargetEntity>> waste({int? memId}) => v(
         () async {
+          // schema 6 で targets は消える。詳細の保存は Rate だけを書く
+          if (!await _hasTargetsTable()) return [];
           var query = driftDb.delete(driftDb.targets);
           if (memId != null) {
             query = query..where((t) => t.memId.equals(memId));
@@ -45,7 +48,7 @@ class TargetRepository extends DriftRepository {
 
   Future<List<TargetEntity>> shipByMemIds(Iterable<int> memIds) => v(
         () async {
-          if (memIds.isEmpty) return [];
+          if (memIds.isEmpty || !await _hasTargetsTable()) return [];
           final rows = await (driftDb.select(driftDb.targets)
                 ..where((t) => t.memId.isIn(memIds)))
               .get();
@@ -56,6 +59,7 @@ class TargetRepository extends DriftRepository {
 
   Future<List<TargetEntity>> shipByMemId(int memId) => v(
         () async {
+          if (!await _hasTargetsTable()) return [];
           final rows = await (driftDb.select(driftDb.targets)
                 ..where((t) => t.memId.equals(memId)))
               .get();
@@ -63,6 +67,14 @@ class TargetRepository extends DriftRepository {
         },
         {'memId': memId},
       );
+
+  Future<bool> _hasTargetsTable() async {
+    final rows = await driftDb.customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(driftDb.targets.actualTableName)],
+    ).get();
+    return rows.isNotEmpty;
+  }
 
   TargetRepository._();
 

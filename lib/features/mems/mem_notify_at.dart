@@ -4,6 +4,8 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
+import 'package:mem/features/targets/notify_rate.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -21,6 +23,7 @@ class MemNotifyAt {
     Iterable<MemNotification>? memNotifications,
     Act? latestAct,
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) {
     final scheduledNotifications = memNotifications?.where(
@@ -31,14 +34,17 @@ class MemNotifyAt {
         scheduledNotifications,
         startOfToday,
         scheduleAnchor,
+        rates,
       ),
       withoutBase: _notificationAt(
         scheduledNotifications,
         startOfToday,
         null,
+        rates,
       ),
       startOfDay: TimeOfDay.fromDateTime(startOfToday),
       target: target,
+      rates: rates,
       todayCount: todayCount,
       latestAct: latestAct,
     );
@@ -46,6 +52,7 @@ class MemNotifyAt {
       _laterOf(_periodAt(period, startOfToday), chosen),
       latestAct,
       scheduledNotifications,
+      rates,
     );
     if (at == null) return null;
     return MemNotifyAt._(at);
@@ -58,10 +65,13 @@ class MemNotifyAt {
     required Act? scheduleAnchor,
     required DateTime now,
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) {
+    final span = NotifyDaySpan.of(memNotifications, rates: rates);
     if (latestAct?.isActive == true) return null;
-    if (memNotifications.where((e) => !e.isAfterActStarted()).isEmpty) {
+    if (memNotifications.where((e) => !e.isAfterActStarted()).isEmpty &&
+        !span.stepsPastSkip) {
       return null;
     }
 
@@ -83,18 +93,16 @@ class MemNotifyAt {
     final withoutBase = atTime(now);
     final withBase = scheduleAnchor == null || !scheduleAnchor.isScheduleAnchor
         ? withoutBase
-        : atTime(scheduleAnchor.period?.end ?? now).add(Duration(
-            days: memNotifications
-                    .singleWhereOrNull((e) => e.isRepeatByNDay())
-                    ?.time ??
-                1,
-          ));
+        : atTime(scheduleAnchor.period?.end ?? now).add(
+            Duration(days: span.days),
+          );
 
     var notifyAt = _choose(
       withBase: withBase,
       withoutBase: withoutBase,
       startOfDay: startOfDay,
       target: target,
+      rates: rates,
       todayCount: todayCount,
       latestAct: latestAct,
     );
@@ -119,19 +127,26 @@ class MemNotifyAt {
     required DateTime? withoutBase,
     required TimeOfDay startOfDay,
     required Target? target,
+    required Iterable<Rate> rates,
     required int todayCount,
     required Act? latestAct,
   }) {
-    if (target == null || !target.acceptsSecondsAfterLastAct) {
+    final notify = NotifyRate.of(rates);
+    final goal = notify.dailyCount ??
+        (target != null && target.acceptsSecondsAfterLastAct
+            ? target.value
+            : null);
+    if (goal == null) {
       return withBase;
     }
-    if (todayCount >= target.value || latestAct?.isSkipped == true) {
+    if (todayCount >= goal || latestAct?.isSkipped == true) {
       return withBase;
     }
 
     final end = latestAct?.period?.end;
     final intervalAt = NextAtAfterLastAct.of(
       target: target,
+      seconds: notify.intervalSeconds ?? target?.secondsAfterLastAct,
       latestAct: latestAct,
     )?.at;
     if (end != null &&
@@ -146,14 +161,19 @@ class MemNotifyAt {
     Iterable<MemNotification>? scheduledNotifications,
     DateTime startOfToday,
     Act? anchor,
-  ) =>
-      scheduledNotifications == null || scheduledNotifications.isEmpty
-          ? null
-          : MemNotification.nextNotifyAt(
-              scheduledNotifications,
-              startOfToday,
-              anchor,
-            );
+    Iterable<Rate> rates,
+  ) {
+    final notifications = scheduledNotifications ?? const <MemNotification>[];
+    if (notifications.isEmpty && !NotifyRate.of(rates).stepsByDays) {
+      return null;
+    }
+    return MemNotification.nextNotifyAt(
+      notifications,
+      startOfToday,
+      anchor,
+      rates: rates,
+    );
+  }
 
   static DateTime? _periodAt(
     DateAndTimePeriod? period,
@@ -186,6 +206,7 @@ class MemNotifyAt {
     DateTime? notifyAt,
     Act? latestAct,
     Iterable<MemNotification>? scheduledNotifications,
+    Iterable<Rate> rates,
   ) {
     if (notifyAt == null || latestAct?.isSkipped != true) {
       return notifyAt;
@@ -198,20 +219,19 @@ class MemNotifyAt {
     if (_dateOnly(notifyAt).compareTo(skipDay) > 0) {
       return notifyAt;
     }
-    if (scheduledNotifications == null || scheduledNotifications.isEmpty) {
+    final notifications = scheduledNotifications ?? const <MemNotification>[];
+    final span = NotifyDaySpan.of(notifications, rates: rates);
+    if (notifications.isEmpty && !span.stepsPastSkip) {
       return notifyAt;
     }
 
     var result = notifyAt;
-    final repeatByNDay =
-        scheduledNotifications.where((e) => e.isRepeatByNDay()).firstOrNull;
-    if (repeatByNDay != null) {
-      final nDays = repeatByNDay.time ?? 1;
+    if (span.stepsPastSkip) {
       while (_dateOnly(result).compareTo(skipDay) <= 0) {
         result = DateTime(
           result.year,
           result.month,
-          result.day + nDays,
+          result.day + span.days,
           result.hour,
           result.minute,
         );
@@ -219,7 +239,7 @@ class MemNotifyAt {
       return result;
     }
 
-    final repeatByDayOfWeekWeekdays = scheduledNotifications
+    final repeatByDayOfWeekWeekdays = notifications
         .where((e) => e.isRepeatByDayOfWeek())
         .map((e) => e.time)
         .whereType<int>()
@@ -232,7 +252,7 @@ class MemNotifyAt {
       return result;
     }
 
-    if (scheduledNotifications.any((e) => e.isRepeated())) {
+    if (notifications.any((e) => e.isRepeated())) {
       while (_dateOnly(result).compareTo(skipDay) <= 0) {
         result = result.add(const Duration(days: 1));
       }

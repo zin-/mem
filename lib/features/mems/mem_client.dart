@@ -1,5 +1,6 @@
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
@@ -28,8 +29,9 @@ class MemClient {
     List<MemItemEntityV1> memItemList,
     List<MemNotificationEntityV1> memNotificationList,
     TargetEntityV1? target,
-    List<MemPrePostEntityV1>? memPrePosts,
-  ) =>
+    List<MemPrePostEntityV1>? memPrePosts, {
+    Iterable<Rate>? rates,
+  }) =>
       v(
         () async {
           final (
@@ -46,6 +48,7 @@ class MemClient {
               target,
               memPrePosts,
             ),
+            rates: rates,
           );
 
           final nextNotifyAt = await _notificationClient
@@ -68,6 +71,7 @@ class MemClient {
           "memNotificationList": memNotificationList,
           "target": target,
           "memPrePosts": memPrePosts,
+          "rates": rates,
         },
       );
 

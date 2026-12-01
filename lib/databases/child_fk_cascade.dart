@@ -11,6 +11,13 @@ Future<void> wasteChildRowsReferencingMemIds(
 ) async {
   if (memIds.isEmpty) return;
 
+  // schema 6 で targets を削除し、その役割は rates に委譲された
+  // もし残っている場合にはdeleteの対象とするため、確認する
+  final targets = await db.customSelect(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    variables: [Variable.withString(db.targets.actualTableName)],
+  ).get();
+
   for (var i = 0; i < memIds.length; i += cascadeChunkSize) {
     final chunk = memIds.sublist(
       i,
@@ -21,7 +28,10 @@ Future<void> wasteChildRowsReferencingMemIds(
     await (db.delete(db.memRepeatedNotifications)
           ..where((t) => t.memId.isIn(chunk)))
         .go();
-    await (db.delete(db.targets)..where((t) => t.memId.isIn(chunk))).go();
+    await (db.delete(db.rates)..where((t) => t.memId.isIn(chunk))).go();
+    if (targets.isNotEmpty) {
+      await (db.delete(db.targets)..where((t) => t.memId.isIn(chunk))).go();
+    }
     await (db.delete(db.memPrePosts)
           ..where(
             (t) => t.sourceMemId.isIn(chunk) | t.targetMemId.isIn(chunk),

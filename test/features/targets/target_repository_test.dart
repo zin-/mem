@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Target;
 import 'package:mem/framework/date_and_time/period.dart';
@@ -12,8 +13,10 @@ void main() {
   late AppDatabase db;
   late TargetRepository repository;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.memory();
+    // 新規作成は targets を消す。このリポジトリは表がある間の読み書きを試す
+    await Migrator(db).createTable(db.targets);
     Singleton.override<DriftDatabaseAccessor>(
       DriftDatabaseAccessor.withDatabase(db),
     );

@@ -22,7 +22,6 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/features/targets/target.dart';
-import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -41,12 +40,8 @@ class _FakeMemEntities extends MemEntities {
 }
 
 class _FakeTargetState extends TargetState {
-  final TargetEntityV1 _entity;
-
-  _FakeTargetState(this._entity);
-
   @override
-  Future<TargetEntityV1> build(int? memId) async => _entity;
+  Future<RateEditing> build(int? memId) async => RateEditing.initial();
 }
 
 class _FakeMemPrePostEntitiesByMemId extends MemPrePostEntitiesByMemId {
@@ -165,19 +160,7 @@ void main() {
             (ref) =>
                 ListValueStateNotifier<MemNotificationEntityV1>(notifications),
           ),
-        targetStateProvider(memId).overrideWith(
-          () => _FakeTargetState(
-            TargetEntityV1(
-              Target(
-                memId: memId,
-                targetType: TargetType.equalTo,
-                targetUnit: TargetUnit.count,
-                value: 0,
-                period: Period.aDay,
-              ),
-            ),
-          ),
-        ),
+        targetStateProvider(memId).overrideWith(() => _FakeTargetState()),
         memPrePostEntitiesByMemIdProvider(memId).overrideWith(
           () => _FakeMemPrePostEntitiesByMemId([]),
         ),
@@ -196,6 +179,7 @@ void main() {
       any,
       any,
       any,
+      rates: anyNamed('rates'),
     )).thenAnswer((_) async => (
           (
             <MemItemEntityV1>[],
@@ -247,6 +231,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).thenAnswer((_) async {
         return (
           (
@@ -268,6 +253,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).captured.single as MemViewData;
 
       expect(capturedMem.value.period?.start?.hour, 14);
@@ -301,6 +287,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[],
@@ -346,6 +333,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[saved],
@@ -415,6 +403,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[],
@@ -434,6 +423,7 @@ void main() {
         captureAny,
         any,
         any,
+        rates: anyNamed('rates'),
       )).captured.single as List<MemNotificationEntityV1>;
       expect(
         savedNotifications
@@ -502,6 +492,7 @@ void main() {
         any,
         any,
         any,
+        rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[],
@@ -695,7 +686,14 @@ void main() {
           period: Period.aDay,
         ),
       );
-      when(mockMemClient.save(any, any, any, any, any)).thenAnswer(
+      when(mockMemClient.save(
+        any,
+        any,
+        any,
+        any,
+        any,
+        rates: anyNamed('rates'),
+      )).thenAnswer(
         (_) async => (
           (
             <MemItemEntityV1>[],
@@ -732,7 +730,14 @@ void main() {
       final container = containerForMem(memId, mem);
       addTearDown(container.dispose);
 
-      when(mockMemClient.save(any, any, any, any, any)).thenAnswer(
+      when(mockMemClient.save(
+        any,
+        any,
+        any,
+        any,
+        any,
+        rates: anyNamed('rates'),
+      )).thenAnswer(
         (_) async => (
           (
             <MemItemEntityV1>[],

@@ -1,5 +1,7 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
@@ -337,6 +339,79 @@ void main() => group(_name, () {
               scheduleAnchorActA: null,
               latestActB: finishedAct(),
               scheduleAnchorActB: null,
+            );
+          });
+        });
+
+        group('day span from a one-count day rate', () {
+          // 日。2日に1回は、今の repeatByNDay.time と同じく基準の2日後
+          const twoDays = 2;
+          // 日。2日と5日が両方あるときは長い方で送る
+          const fiveDays = 5;
+
+          Act todayAct() => Act.by(
+                0,
+                startWhen: DateAndTime.from(startOfToday),
+                endWhen: DateAndTime.from(startOfToday),
+              );
+
+          Rate oncePerDays(int days) => Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: days,
+                unit: TargetUnit.count,
+                amount: 1,
+                periodUnit: PeriodUnit.day,
+              );
+
+          test('uses n when the repeatByNDay row is gone', () {
+            expect(
+              MemNotification.nextNotifyAt(
+                const [],
+                startOfToday,
+                todayAct(),
+                rates: [oncePerDays(twoDays)],
+              ),
+              startOfToday.add(const Duration(days: twoDays)),
+            );
+            expect(
+              MemNotification.nextNotifyAt(
+                const [],
+                startOfToday,
+                null,
+                rates: [oncePerDays(twoDays)],
+              ),
+              startOfToday,
+            );
+          });
+
+          test('uses the largest n when several one-count day rates exist', () {
+            expect(
+              MemNotification.nextNotifyAt(
+                const [],
+                startOfToday,
+                todayAct(),
+                rates: [oncePerDays(twoDays), oncePerDays(fiveDays)],
+              ),
+              startOfToday.add(const Duration(days: fiveDays)),
+            );
+          });
+
+          test('keeps a longer repeatByNDay than a one-day rate', () {
+            expect(
+              MemNotification.nextNotifyAt(
+                [
+                  MemNotification.by(
+                    0,
+                    MemNotificationType.repeatByNDay,
+                    fiveDays,
+                    'repeat by 5 day',
+                  ),
+                ],
+                startOfToday,
+                todayAct(),
+                rates: [oncePerDays(1)],
+              ),
+              startOfToday.add(const Duration(days: fiveDays)),
             );
           });
         });

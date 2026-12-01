@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem, Target;
 import 'package:mem/framework/date_and_time/period.dart';
@@ -51,6 +52,8 @@ void main() {
   });
 
   test('ship attaches each mem target and leaves others null', () async {
+    // 新規作成では targets は無い。残っている表から載せる動きを試す
+    await Migrator(repository.driftDb).createTable(repository.driftDb.targets);
     final withTarget = await repository.receive(Mem(null, 'with', null, null));
     final withoutTarget =
         await repository.receive(Mem(null, 'without', null, null));
@@ -80,5 +83,22 @@ void main() {
     expect(byId.target?.value, 3);
     expect(byId.target?.memId, withTarget.id);
     expect((await repository.shipById(withoutTarget.id)).target, isNull);
+  });
+
+  test('ship loads when targets or rates has been dropped', () async {
+    final mem = await repository.receive(Mem(null, 'kept', null, null));
+    await repository.driftDb.customStatement('DROP TABLE rates');
+
+    final withoutRates = await repository.shipById(mem.id);
+    expect(withoutRates.name, 'kept');
+    expect(withoutRates.rates, isEmpty);
+    expect(withoutRates.target, isNull);
+
+    // 新規作成ですでに無い。残っている場合だけ消す
+    await repository.driftDb.customStatement('DROP TABLE IF EXISTS targets');
+    final withoutEither = await repository.shipById(mem.id);
+    expect(withoutEither.name, 'kept');
+    expect(withoutEither.target, isNull);
+    expect(withoutEither.rates, isEmpty);
   });
 }

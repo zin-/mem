@@ -7,12 +7,13 @@ class NextAtAfterLastAct {
   NextAtAfterLastAct._(this.at);
 
   static NextAtAfterLastAct? of({
-    required Target target,
+    Target? target,
+    int? seconds,
     Act? latestAct,
     Act? scheduleAnchorAct,
   }) {
-    final seconds = target.secondsAfterLastAct;
-    if (seconds == null || latestAct == null) return null;
+    final interval = seconds ?? target?.secondsAfterLastAct;
+    if (interval == null || latestAct == null) return null;
     if (latestAct.isActive || latestAct.state == ActState.paused) return null;
 
     final source = latestAct.isSkipped
@@ -25,6 +26,6 @@ class NextAtAfterLastAct {
         ? source.period?.end
         : null;
     if (end == null) return null;
-    return NextAtAfterLastAct._(end.add(Duration(seconds: seconds)));
+    return NextAtAfterLastAct._(end.add(Duration(seconds: interval)));
   }
 }

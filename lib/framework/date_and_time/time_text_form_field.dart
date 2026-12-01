@@ -25,7 +25,8 @@ class TimeTextFormField extends StatelessWidget {
   Widget build(BuildContext context) => v(
         () {
           return TextFormField(
-            key: keyTimeTextFormField,
+            // 呼び出し側がキーを渡したときは、内側の固定キーと重ならない
+            key: key == null ? keyTimeTextFormField : null,
             controller: TextEditingController(
               text: formatSecondsOfTime(secondsOfTime),
             ),

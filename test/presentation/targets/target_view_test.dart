@@ -1,568 +1,606 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/features/targets/target_view.dart';
-import 'package:mem/features/targets/target_states.dart';
-import 'package:mem/features/targets/target_entity.dart';
+import 'package:mem/databases/database.dart' hide Mem, Rate;
+import 'package:mem/features/mem_items/mem_item_entity.dart';
+import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/features/mems/mem_view_data.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/rate_view_data.dart';
 import 'package:mem/features/targets/target.dart';
-import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/generated/l10n/app_localizations.dart';
-import 'package:mem/framework/view/integer_text_form_field.dart';
+import 'package:mem/features/targets/target_repository.dart';
+import 'package:mem/features/targets/target_states.dart';
+import 'package:mem/features/targets/target_view.dart';
+import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/time_text_form_field.dart';
+import 'package:mem/framework/repository/drift_repository.dart';
+import 'package:mem/framework/singleton.dart';
+import 'package:mem/framework/view/integer_text_form_field.dart';
+import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 
 class _FakeTargetState extends TargetState {
-  final TargetEntityV1 _entity;
+  final Future<RateEditing> Function() _load;
 
-  _FakeTargetState(this._entity);
+  _FakeTargetState(RateEditing editing) : _load = (() async => editing);
+
+  _FakeTargetState.fromFuture(this._load);
 
   @override
-  Future<TargetEntityV1> build(int? memId) async {
-    return _entity;
-  }
+  Future<RateEditing> build(int? memId) => _load();
 }
 
 void main() {
-  group('TargetText test', () {
-    group('表示', () {
-      testWidgets('should display TargetText widget', (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: 10,
-            period: Period.aDay,
-          ),
-        );
+  // 回。週 3 回や、1 日 2 回
+  const threeCounts = 3;
+  const twoCounts = 2;
+  // 日・時。2 日に 1 回、6 時間に 1 回
+  const twoDays = 2;
+  const sixHours = 6;
+  // 回。全期間の 5 回と、重複した全期間入力の 2 件目（10 回）
+  const lifetimeCount = 5;
+  const secondLifetimeCount = 10;
+  // 秒。1 日 30 分
+  const thirtyMinutes = 30 * 60;
+  // 秒。上限の 99 時間を 1 分超える値（ピッカーで選択でき、上限ガードで無視される）
+  const overMaxTime = 99 * Duration.secondsPerHour + Duration.secondsPerMinute;
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(TargetText), findsOneWidget);
-        expect(find.byType(ListTile), findsOneWidget);
-        expect(find.byIcon(Icons.check_circle), findsOneWidget);
-      });
-
-      testWidgets('should display TimeTextFormField when targetUnit is time',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.time,
-            value: 3600,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(TimeTextFormField), findsOneWidget);
-        expect(find.byType(IntegerTextFormField), findsNothing);
-      });
-
-      testWidgets(
-        'should display time input when daily count is at least 2',
+  group('TargetText', () {
+    testWidgets('shows N, several rows, and a lifetime amount without N',
         (tester) async {
-          await _pumpTargetText(
-            tester,
-            _target(
-              value: 2,
-              secondsAfterLastAct: 2 * 60 * 60,
+      await _pump(
+        tester,
+        RateEditing(
+          rows: [
+            RateViewData(
+              Rate(
+                type: TargetType.moreThan,
+                periodUnitCount: 1,
+                unit: TargetUnit.count,
+                amount: twoCounts,
+                periodUnit: PeriodUnit.day,
+              ),
+              id: 0,
             ),
-          );
-
-          expect(find.byType(IntegerTextFormField), findsOneWidget);
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsOneWidget);
-          expect(find.text('2 h 0 m'), findsOneWidget);
-        },
+            RateViewData(
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: sixHours,
+                unit: TargetUnit.count,
+                amount: 1,
+                periodUnit: PeriodUnit.hour,
+              ),
+              id: 1,
+            ),
+          ],
+          lifetime: RateViewData(
+            Rate(
+              type: TargetType.equalTo,
+              periodUnitCount: lifetimeCount,
+              unit: TargetUnit.count,
+              amount: null,
+              periodUnit: PeriodUnit.all,
+            ),
+            id: 0,
+          ),
+          nextRowId: 2,
+        ),
       );
 
-      testWidgets(
-        'should not display time input when daily count is below 2',
-        (tester) async {
-          await _pumpTargetText(tester, _target(value: 1));
-
-          expect(find.byType(IntegerTextFormField), findsOneWidget);
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-        },
+      expect(find.byType(TargetText), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byKey(keyRateRow(0)), findsOneWidget);
+      expect(find.byKey(keyRateRow(1)), findsOneWidget);
+      expect(_text(tester, keyRateAmount(0)), '$twoCounts');
+      expect(_text(tester, keyRatePeriodUnitCount(0)), '1');
+      expect(_text(tester, keyRateAmount(1)), '1');
+      expect(_text(tester, keyRatePeriodUnitCount(1)), '$sixHours');
+      expect(
+          _dropdown<PeriodUnit>(tester, keyRateRow(0)).value, PeriodUnit.day);
+      expect(
+        _dropdown<PeriodUnit>(tester, keyRateRow(1)).value,
+        PeriodUnit.hour,
       );
+      expect(_dropdown<TargetType>(tester, keyRateRow(0)).value,
+          TargetType.moreThan);
+      expect(find.byKey(keyDeleteRate(0)), findsOneWidget);
+      expect(find.byKey(keyDeleteRate(1)), findsOneWidget);
+      expect(find.byKey(keyAddRate), findsOneWidget);
+      expect(find.byType(TimeTextFormField), findsNothing);
 
-      testWidgets(
-        'should not display time input when period is not a day',
-        (tester) async {
-          await _pumpTargetText(
-            tester,
-            _target(value: 4, period: Period.aWeek),
-          );
-
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-        },
+      expect(find.byKey(keyLifetimeRow), findsOneWidget);
+      expect(_text(tester, keyLifetimeAmount), '$lifetimeCount');
+      expect(
+        find.descendant(
+          of: find.byKey(keyLifetimeRow),
+          matching: find.byType(DropdownButton<PeriodUnit>),
+        ),
+        findsNothing,
       );
-
-      testWidgets(
-        'should not display interval input when unit is time',
-        (tester) async {
-          await _pumpTargetText(
-            tester,
-            _target(
-              value: 3600,
-              targetUnit: TargetUnit.time,
-              secondsAfterLastAct: 2 * 60 * 60,
-            ),
-          );
-
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-          expect(find.byType(TimeTextFormField), findsOneWidget);
-          expect(find.text('2 h 0 m'), findsNothing);
-        },
+      expect(
+        find.descendant(
+          of: find.byKey(keyLifetimeRow),
+          matching: find.byType(IntegerTextFormField),
+        ),
+        findsOneWidget,
       );
     });
 
-    group('変更', () {
-      testWidgets('should update display when target value changes',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: 10,
-            period: Period.aDay,
-          ),
-        );
+    testWidgets('adds and removes a rate row', (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
 
-        final integerField = find.byType(IntegerTextFormField);
-        expect(integerField, findsOneWidget);
-
-        final textFormField = find.descendant(
-          of: integerField,
-          matching: find.byType(TextFormField),
-        );
-        expect(textFormField, findsOneWidget);
-
-        await tester.enterText(textFormField, '20');
-        await tester.pumpAndSettle();
-
-        expect(find.text('20'), findsOneWidget);
-      });
-
-      testWidgets('should update display when target type changes',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: 10,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final dropdownButtons = find.byType(DropdownButton<int>);
-        expect(dropdownButtons, findsNWidgets(3));
-
-        final firstDropdown = dropdownButtons.first;
-        await tester.tap(firstDropdown);
-        await tester.pumpAndSettle();
-
-        final dropdownMenuItem = find.text('moreThan').last;
-        await tester.tap(dropdownMenuItem);
-        await tester.pumpAndSettle();
-
-        final updatedDropdown =
-            tester.widget<DropdownButton<int>>(firstDropdown);
-        expect(updatedDropdown.value, equals(TargetType.moreThan.index));
-      });
-
-      testWidgets('should update display when target unit changes',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: 10,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final dropdownButtons = find.byType(DropdownButton<int>);
-        expect(dropdownButtons, findsNWidgets(3));
-
-        final secondDropdown = dropdownButtons.at(1);
-        await tester.tap(secondDropdown);
-        await tester.pumpAndSettle();
-
-        final timeMenuItem = find.text('time').last;
-        await tester.tap(timeMenuItem);
-        await tester.pumpAndSettle();
-
-        final updatedDropdown =
-            tester.widget<DropdownButton<int>>(secondDropdown);
-        expect(updatedDropdown.value, equals(TargetUnit.time.index));
-      });
-
-      testWidgets('should update display when target period changes',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: 10,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final dropdownButtons = find.byType(DropdownButton<int>);
-        expect(dropdownButtons, findsNWidgets(3));
-
-        final thirdDropdown = dropdownButtons.at(2);
-        await tester.tap(thirdDropdown);
-        await tester.pumpAndSettle();
-
-        final weekMenuItem = find.text('aWeek').last;
-        await tester.tap(weekMenuItem);
-        await tester.pumpAndSettle();
-
-        final updatedDropdown =
-            tester.widget<DropdownButton<int>>(thirdDropdown);
-        expect(updatedDropdown.value, equals(Period.aWeek.index));
-      });
-
-      testWidgets('should update display when time value changes',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.time,
-            value: 3600,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final timeField = find.byType(TimeTextFormField);
-        expect(timeField, findsOneWidget);
-
-        final textFormField = find.descendant(
-          of: timeField,
-          matching: find.byType(TextFormField),
-        );
-        expect(textFormField, findsOneWidget);
-
-        await tester.enterText(textFormField, '02:30:00');
-        await tester.pumpAndSettle();
-
-        expect(find.text('02:30:00'), findsOneWidget);
-      });
-
-      testWidgets('should handle time value validation with max limit',
-          (tester) async {
-        final targetEntity = TargetEntityV1(
-          Target(
-            memId: 1,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.time,
-            value: 3600,
-            period: Period.aDay,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              targetStateProvider(1).overrideWith(
-                () => _FakeTargetState(targetEntity),
-              ),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: TargetText(1),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final timeField = find.byType(TimeTextFormField);
-        expect(timeField, findsOneWidget);
-
-        final textFormField = find.descendant(
-          of: timeField,
-          matching: find.byType(TextFormField),
-        );
-        expect(textFormField, findsOneWidget);
-
-        // 99時間を超える値を入力（100時間 = 360000秒）
-        await tester.enterText(textFormField, '100:00:00');
-        await tester.pumpAndSettle();
-
-        // 値がnullになることを確認（バリデーションで除外される）
-        expect(find.text('100:00:00'), findsOneWidget);
-      });
-
-      testWidgets(
-        'should keep the interval when daily count stays at least 2',
-        (tester) async {
-          final container = await _pumpTargetText(
-            tester,
-            _target(value: 2, secondsAfterLastAct: 2 * 60 * 60),
-          );
-
-          await tester.enterText(_integerInput(), '4');
-          await tester.pumpAndSettle();
-
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsOneWidget);
-          expect(_secondsAfterLastAct(container), 2 * 60 * 60);
-          expect(_targetValue(container), 4);
-        },
+      expect(find.byKey(keyRateRow(0)), findsOneWidget);
+      expect(find.byKey(keyRateRow(1)), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows,
+        hasLength(2),
       );
 
-      testWidgets(
-        'should clear the interval when daily count drops below 2',
+      await tester.tap(find.byKey(keyDeleteRate(0)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(keyRateRow(0)), findsNothing);
+      expect(find.byKey(keyRateRow(1)), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows.single.id,
+        1,
+      );
+    });
+
+    testWidgets('stores N and the period unit from the row', (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
+
+      await tester.enterText(_field(keyRatePeriodUnitCount(0)), '$twoDays');
+      await tester.pumpAndSettle();
+
+      await tester.tap(_dropdownFinder<PeriodUnit>(keyRateRow(0)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(PeriodUnit.week.name).last);
+      await tester.pumpAndSettle();
+
+      final row =
+          container.read(targetStateProvider(1)).requireValue.rows.single;
+      expect(row.value.periodUnitCount, twoDays);
+      expect(row.value.periodUnit, PeriodUnit.week);
+    });
+
+    testWidgets('stores the comparison chosen on the row', (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
+
+      await tester.tap(_dropdownFinder<TargetType>(keyRateRow(0)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TargetType.lessThan.name).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        container
+            .read(targetStateProvider(1))
+            .requireValue
+            .rows
+            .single
+            .value
+            .type,
+        TargetType.lessThan,
+      );
+    });
+
+    testWidgets('omits an amount of 0 and keeps a lifetime amount',
         (tester) async {
-          final container = await _pumpTargetText(
-            tester,
-            _target(value: 2, secondsAfterLastAct: 2 * 60 * 60),
-          );
-
-          await tester.enterText(_integerInput(), '1');
-          await tester.pumpAndSettle();
-
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-          expect(_secondsAfterLastAct(container), isNull);
-          expect(_targetValue(container), 1);
-        },
+      final container = await _pump(
+        tester,
+        RateEditing(
+          rows: [
+            RateViewData(
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: 1,
+                unit: TargetUnit.count,
+                amount: threeCounts,
+                periodUnit: PeriodUnit.week,
+              ),
+              id: 0,
+            ),
+          ],
+          lifetime: RateViewData.blankLifetime(),
+          nextRowId: 1,
+        ),
       );
 
-      testWidgets(
-        'should clear the interval when period is no longer a day',
-        (tester) async {
-          final container = await _pumpTargetText(
-            tester,
-            _target(value: 4, secondsAfterLastAct: 2 * 60 * 60),
-          );
-
-          await tester.tap(find.byType(DropdownButton<int>).at(2));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('aWeek').last);
-          await tester.pumpAndSettle();
-
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-          final target =
-              container.read(targetStateProvider(1)).requireValue.value;
-          expect(target.secondsAfterLastAct, isNull);
-          expect(target.value, 4);
-          expect(target.targetUnit, TargetUnit.count);
-          expect(target.period, Period.aWeek);
-        },
+      await tester.enterText(_field(keyRateAmount(0)), '0');
+      await tester.pumpAndSettle();
+      expect(
+        container.read(targetStateProvider(1)).requireValue.toRates(),
+        isEmpty,
       );
 
-      testWidgets(
-        'should clear the interval when unit is no longer count',
-        (tester) async {
-          final container = await _pumpTargetText(
-            tester,
-            _target(value: 4, secondsAfterLastAct: 2 * 60 * 60),
-          );
+      await tester.enterText(_field(keyLifetimeAmount), '$lifetimeCount');
+      await tester.pumpAndSettle();
 
-          await tester.tap(find.byType(DropdownButton<int>).at(1));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('time').last);
-          await tester.pumpAndSettle();
+      final rates =
+          container.read(targetStateProvider(1)).requireValue.toRates();
+      expect(rates, hasLength(1));
+      expect(rates.single.periodUnit, PeriodUnit.all);
+      expect(rates.single.periodUnitCount, lifetimeCount);
+      expect(rates.single.amount, isNull);
+      expect(rates.single.unit, TargetUnit.count);
+    });
 
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsNothing);
-          expect(find.text('2 h 0 m'), findsNothing);
-          final target =
-              container.read(targetStateProvider(1)).requireValue.value;
-          expect(target.secondsAfterLastAct, isNull);
-          expect(target.value, 4);
-          expect(target.targetUnit, TargetUnit.time);
-        },
+    testWidgets('shows a time amount as a time field', (tester) async {
+      final container = await _pump(
+        tester,
+        RateEditing(
+          rows: [
+            RateViewData(
+              Rate(
+                type: TargetType.lessThan,
+                periodUnitCount: 1,
+                unit: TargetUnit.time,
+                amount: thirtyMinutes,
+                periodUnit: PeriodUnit.day,
+              ),
+              id: 0,
+            ),
+          ],
+          lifetime: RateViewData.blankLifetime(),
+          nextRowId: 1,
+        ),
       );
 
-      testWidgets(
-        'should show time input when daily count becomes 2 or more',
+      expect(
+        tester.widget(find.byKey(keyRateAmount(0))),
+        isA<TimeTextFormField>(),
+      );
+      expect(find.text('0 h 30 m'), findsOneWidget);
+      expect(_text(tester, keyRatePeriodUnitCount(0)), '1');
+
+      await tester.tap(_dropdownFinder<TargetUnit>(keyLifetimeRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TargetUnit.time.name).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(targetStateProvider(1)).requireValue.lifetime.value.unit,
+        TargetUnit.time,
+      );
+      expect(
+        tester.widget(find.byKey(keyLifetimeAmount)),
+        isA<TimeTextFormField>(),
+      );
+    });
+
+    testWidgets('shows loading indicator while loading and error text on error',
         (tester) async {
-          final container = await _pumpTargetText(tester, _target(value: 1));
+      final completer = Completer<RateEditing>();
+      await _pumpState(
+        tester,
+        _FakeTargetState.fromFuture(() => completer.future),
+        settle: false,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-          await tester.enterText(_integerInput(), '2');
-          await tester.pumpAndSettle();
+      await _pumpState(
+        tester,
+        _FakeTargetState.fromFuture(() => Future.error(Exception('failed'))),
+      );
+      expect(find.text('Oops, something unexpected happened'), findsOneWidget);
+    });
 
-          expect(find.byKey(keyTargetSecondsAfterLastAct), findsOneWidget);
-          expect(_secondsAfterLastAct(container), isNull);
-          expect(_targetValue(container), 2);
-        },
+    testWidgets('stores unit on rate row and comparison on lifetime row',
+        (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
+
+      await tester.tap(_dropdownFinder<TargetUnit>(keyRateRow(0)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TargetUnit.time.name).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows.single.value.unit,
+        TargetUnit.time,
+      );
+      expect(
+        tester.widget(find.byKey(keyRateAmount(0))),
+        isA<TimeTextFormField>(),
       );
 
-      testWidgets(
-        'should store the interval picked in the time input',
-        (tester) async {
-          final container = await _pumpTargetText(tester, _target(value: 2));
+      await tester.tap(_dropdownFinder<TargetType>(keyLifetimeRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(TargetType.moreThan.name).last);
+      await tester.pumpAndSettle();
 
-          await tester.tap(find.byIcon(Icons.add));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('OK'));
-          await tester.pumpAndSettle();
-
-          expect(_secondsAfterLastAct(container), 60 * 60);
-          expect(find.text('1 h 0 m'), findsOneWidget);
-        },
+      expect(
+        container.read(targetStateProvider(1)).requireValue.lifetime.value.type,
+        TargetType.moreThan,
       );
+    });
+
+    testWidgets('ignores empty integer inputs on amount and period unit count',
+        (tester) async {
+      final container = await _pump(
+        tester,
+        RateEditing(
+          rows: [
+            RateViewData(
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: twoDays,
+                unit: TargetUnit.count,
+                amount: twoCounts,
+                periodUnit: PeriodUnit.day,
+              ),
+              id: 0,
+            ),
+          ],
+          lifetime: RateViewData.blankLifetime(),
+          nextRowId: 1,
+        ),
+      );
+
+      await tester.enterText(_field(keyRateAmount(0)), '');
+      await tester.pumpAndSettle();
+      await tester.enterText(_field(keyRatePeriodUnitCount(0)), '');
+      await tester.pumpAndSettle();
+
+      final row =
+          container.read(targetStateProvider(1)).requireValue.rows.single;
+      expect(row.amount, twoCounts);
+      expect(row.value.periodUnitCount, twoDays);
+    });
+
+    testWidgets('updates time amount from picker and ignores values over max',
+        (tester) async {
+      final container = await _pump(
+        tester,
+        RateEditing(
+          rows: [
+            RateViewData(
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: 1,
+                unit: TargetUnit.time,
+                amount: thirtyMinutes,
+                periodUnit: PeriodUnit.day,
+              ),
+              id: 0,
+            ),
+            RateViewData(
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: 1,
+                unit: TargetUnit.time,
+                amount: overMaxTime,
+                periodUnit: PeriodUnit.day,
+              ),
+              id: 1,
+            ),
+          ],
+          lifetime: RateViewData.blankLifetime(),
+          nextRowId: 2,
+        ),
+      );
+
+      var updateCount = 0;
+      container.listen(targetStateProvider(1), (_, __) => updateCount++);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(keyRateAmount(0)),
+          matching: find.byIcon(Icons.add),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(updateCount, 1);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows[0].amount,
+        thirtyMinutes,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(keyRateAmount(1)),
+          matching: find.byIcon(Icons.add),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(updateCount, 1);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows[1].amount,
+        overMaxTime,
+      );
+    });
+  });
+
+  group('RateEditing', () {
+    test('fromRates splits periodic rates and keeps the first lifetime rate',
+        () {
+      final dayRate = Rate(
+        type: TargetType.moreThan,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: twoCounts,
+        periodUnit: PeriodUnit.day,
+      );
+      final hourRate = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: sixHours,
+        unit: TargetUnit.count,
+        amount: 1,
+        periodUnit: PeriodUnit.hour,
+      );
+      final firstLifetime = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: lifetimeCount,
+        unit: TargetUnit.count,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+      final secondLifetime = Rate(
+        type: TargetType.lessThan,
+        periodUnitCount: secondLifetimeCount,
+        unit: TargetUnit.count,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+
+      final editing = RateEditing.fromRates([
+        dayRate,
+        firstLifetime,
+        hourRate,
+        secondLifetime,
+      ]);
+
+      expect(editing.rows, hasLength(2));
+      expect(editing.rows[0].id, 0);
+      expect(editing.rows[0].value, dayRate);
+      expect(editing.rows[1].id, 1);
+      expect(editing.rows[1].value, hourRate);
+      expect(editing.nextRowId, 2);
+      expect(editing.lifetime.value, firstLifetime);
+      expect(editing.lifetime.amount, lifetimeCount);
+    });
+
+    test('fromRates uses a blank lifetime when none is given', () {
+      final empty = RateEditing.fromRates(const []);
+      expect(empty.rows, isEmpty);
+      expect(empty.nextRowId, 0);
+      expect(empty.lifetime.amount, 0);
+      expect(empty.lifetime.toRate(), isNull);
+    });
+
+    test('toRates keeps non-zero rows and lifetime and drops zero rows', () {
+      final periodic = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: threeCounts,
+        periodUnit: PeriodUnit.week,
+      );
+      final lifetime = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: lifetimeCount,
+        unit: TargetUnit.count,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+      final editing = RateEditing(
+        rows: [
+          RateViewData(periodic, id: 0),
+          RateViewData.blank(1),
+        ],
+        lifetime: RateViewData(lifetime, id: 0),
+        nextRowId: 2,
+      );
+
+      expect(editing.toRates(), [periodic, lifetime]);
+    });
+  });
+
+  group('TargetState', () {
+    setUp(() {
+      Singleton.override<DriftDatabaseAccessor>(
+        DriftDatabaseAccessor.withDatabase(AppDatabase.memory()),
+      );
+      Singleton.reset<MemRepository>();
+      Singleton.reset<TargetRepository>();
+      MemService.resetSingleton();
+    });
+
+    tearDown(() async {
+      await DriftRepository.close();
+      Singleton.reset<MemRepository>();
+      Singleton.reset<TargetRepository>();
+      MemService.resetSingleton();
+    });
+
+    test('build returns initial editing when memId is null', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final editing = await container.read(targetStateProvider(null).future);
+
+      expect(editing.rows, hasLength(1));
+      expect(editing.rows.single.amount, 0);
+      expect(editing.lifetime.amount, 0);
+      expect(editing.nextRowId, 1);
+    });
+
+    test('build loads saved rates for an existing memId', () async {
+      final periodic = Rate(
+        type: TargetType.moreThan,
+        periodUnitCount: twoDays,
+        unit: TargetUnit.count,
+        amount: twoCounts,
+        periodUnit: PeriodUnit.day,
+      );
+      final lifetime = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: lifetimeCount,
+        unit: TargetUnit.count,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+      final saved = (await MemService().save(
+        (
+          MemViewData(Mem(null, 'habit', null, null)),
+          <MemItemEntityV1>[],
+          null,
+          null,
+          null,
+        ),
+        rates: [periodic, lifetime],
+      ))
+          .$5;
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final editing = await container.read(targetStateProvider(saved.id).future);
+
+      expect(editing.rows, hasLength(1));
+      final loadedPeriodic = editing.rows.single.value;
+      expect(loadedPeriodic.type, TargetType.moreThan);
+      expect(loadedPeriodic.periodUnitCount, twoDays);
+      expect(loadedPeriodic.unit, TargetUnit.count);
+      expect(loadedPeriodic.amount, twoCounts);
+      expect(loadedPeriodic.periodUnit, PeriodUnit.day);
+
+      final loadedLifetime = editing.lifetime.value;
+      expect(loadedLifetime.type, TargetType.equalTo);
+      expect(loadedLifetime.periodUnitCount, lifetimeCount);
+      expect(loadedLifetime.unit, TargetUnit.count);
+      expect(loadedLifetime.amount, isNull);
+      expect(loadedLifetime.periodUnit, PeriodUnit.all);
     });
   });
 }
 
-Target _target({
-  int value = 2,
-  Period period = Period.aDay,
-  TargetUnit targetUnit = TargetUnit.count,
-  int? secondsAfterLastAct,
-}) =>
-    Target(
-      memId: 1,
-      targetType: TargetType.equalTo,
-      targetUnit: targetUnit,
-      value: value,
-      period: period,
-      secondsAfterLastAct: secondsAfterLastAct,
-    );
-
-Future<ProviderContainer> _pumpTargetText(
+Future<ProviderContainer> _pump(
   WidgetTester tester,
-  Target target,
-) async {
+  RateEditing editing,
+) =>
+    _pumpState(tester, _FakeTargetState(editing));
+
+Future<ProviderContainer> _pumpState(
+  WidgetTester tester,
+  TargetState state, {
+  bool settle = true,
+}) async {
   final container = ProviderContainer(
     overrides: [
-      targetStateProvider(1).overrideWith(
-        () => _FakeTargetState(TargetEntityV1(target)),
-      ),
+      targetStateProvider(1).overrideWith(() => state),
     ],
   );
   addTearDown(container.dispose);
@@ -573,26 +611,34 @@ Future<ProviderContainer> _pumpTargetText(
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
+        home: const Scaffold(
           body: TargetText(1),
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return container;
 }
 
-Finder _integerInput() => find.descendant(
-      of: find.byType(IntegerTextFormField),
+Finder _field(Key key) => find.descendant(
+      of: find.byKey(key),
       matching: find.byType(TextFormField),
     );
 
-int? _secondsAfterLastAct(ProviderContainer container) => container
-    .read(targetStateProvider(1))
-    .requireValue
-    .value
-    .secondsAfterLastAct;
+String _text(WidgetTester tester, Key key) {
+  final field = tester.widget<TextFormField>(_field(key));
+  return field.controller?.text ?? field.initialValue ?? '';
+}
 
-int _targetValue(ProviderContainer container) =>
-    container.read(targetStateProvider(1)).requireValue.value.value;
+Finder _dropdownFinder<T>(Key scope) => find.descendant(
+      of: find.byKey(scope),
+      matching: find.byType(DropdownButton<T>),
+    );
+
+DropdownButton<T> _dropdown<T>(WidgetTester tester, Key scope) =>
+    tester.widget<DropdownButton<T>>(_dropdownFinder<T>(scope));

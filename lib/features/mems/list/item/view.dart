@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_status_labels.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/acts/target_progress_label.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_status.dart';
@@ -16,8 +14,9 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/features/mems/list/list_frame_count.dart';
 import 'package:mem/features/mems/list/states.dart';
+import 'package:mem/features/acts/act_status_labels.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/mems/mem_name.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
@@ -40,14 +39,15 @@ class MemListItemView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final target = ref.watch(
+          final entity = ref.watch(
             memEntitiesProvider.select(
               (mems) => mems
-                  .where((entity) => entity.id == _mem.id)
-                  .firstOrNull
-                  ?.target,
+                  .where((candidate) => candidate.id == _mem.id)
+                  .firstOrNull,
             ),
           );
+          final target = entity?.target;
+          final rates = entity?.progressRates ?? const <Rate>[];
           final notifications =
               ref.watch(memNotificationsByMemIdProvider(_mem.id as int));
           final hasEnabledNotifications = notifications
@@ -66,10 +66,10 @@ class MemListItemView extends ConsumerWidget {
           );
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
           final periodCount = _periodCount(ref, _mem.id as int);
-          final amount = _labelAmount(
+          final progress = _progress(
             ref,
             _mem,
-            target,
+            rates,
             periodCount,
             startOfDay,
           );
@@ -80,6 +80,7 @@ class MemListItemView extends ConsumerWidget {
                     DateTimeExt.startOfToday(startOfDay),
                     notifications.map((e) => e.value),
                     target: target,
+                    rates: rates,
                     periodCount: periodCount ?? 0,
                   )
                   ?.at;
@@ -90,7 +91,7 @@ class MemListItemView extends ConsumerWidget {
             status,
             hasEnabledNotifications,
             target,
-            amount,
+            progress,
             listAt,
             _subtitle,
           );
@@ -108,13 +109,13 @@ ListTile _render(
   MemStatus status,
   bool hasEnabledNotifications,
   Target? target,
-  ActAmount? amount,
+  List<RateProgress> progress,
   DateTime? listAt,
   Widget? subtitle,
 ) =>
     v(
       () => ListTile(
-        title: _title(mem, latestActByMem, target, amount),
+        title: _title(mem, latestActByMem, progress),
         onTap: onTap,
         leading: LeadingIconButton(mem, status),
         tileColor: mem.isArchived ? secondaryGreyColor : null,
@@ -132,7 +133,7 @@ ListTile _render(
         'status': status,
         'hasEnabledNotifications': hasEnabledNotifications,
         'target': target,
-        'amount': amount,
+        'progress': progress,
         'listAt': listAt,
       },
     );
@@ -154,39 +155,46 @@ ActAmount? _dayAmount(
   return ref.watch(viewedDayActAmountProvider(memId, day)).value;
 }
 
-ActAmount? _labelAmount(
+List<RateProgress> _progress(
   WidgetRef ref,
   Mem mem,
-  Target? target,
+  Iterable<Rate> rates,
   int? periodCount,
   TimeOfDay startOfDay,
 ) {
-  if (!TargetProgressLabel.shows(target)) {
-    return null;
-  }
   final memId = mem.id as int;
-  if (target!.targetUnit == TargetUnit.time) {
-    return _dayAmount(ref, memId, startOfDay);
+  ActAmount? day;
+  var watchedDay = false;
+  ActAmount? dayAmount() {
+    if (!watchedDay) {
+      day = _dayAmount(ref, memId, startOfDay);
+      watchedDay = true;
+    }
+    return day;
   }
-  if (target.targetUnit != TargetUnit.count) {
-    return null;
+
+  final progress = <RateProgress>[];
+  for (final rate in rates) {
+    final amount = _amountFor(rate, periodCount, dayAmount);
+    if (amount == null) continue;
+    progress.add((rate: rate, amount: amount));
   }
-  if (target.period == Period.aDay) {
+  return progress;
+}
+
+ActAmount? _amountFor(
+  Rate rate,
+  int? periodCount,
+  ActAmount? Function() dayAmount,
+) {
+  if (rate.unit == TargetUnit.time) return dayAmount();
+  if (rate.unit != TargetUnit.count) return null;
+  if (rate.isOneDayCount) {
     if (periodCount == null) return null;
-    final shown = ListFrameCount.of(
-      target: target,
-      periodCount: periodCount,
-      latestAct: mem.latestAct,
-      scheduleAnchorAct: mem.scheduleAnchorAct,
-      startOfToday: DateTimeExt.startOfToday(startOfDay),
-      startOfDay: startOfDay,
-    );
-    return ActAmount(
-      shown?.value ?? periodCount,
-      Duration.zero,
-    );
+    final shown = periodCount >= rate.measure ? 0 : periodCount;
+    return ActAmount(shown, Duration.zero);
   }
-  final day = _dayAmount(ref, memId, startOfDay);
+  final day = dayAmount();
   if (day == null) return null;
   return ActAmount(day.count, Duration.zero);
 }
@@ -194,13 +202,11 @@ ActAmount? _labelAmount(
 Widget _title(
   Mem mem,
   Act? latestAct,
-  Target? target,
-  ActAmount? amount,
+  List<RateProgress> progress,
 ) =>
     ActStatusLabels(
       latestAct,
-      target,
-      amount,
+      progress,
       leading: MemNameText(mem.id),
       shownIn: Period.aDay,
     );

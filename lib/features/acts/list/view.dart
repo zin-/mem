@@ -10,7 +10,8 @@ import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/features/targets/target.dart';
+import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/widgets/infinite_scroll.dart';
 
 import 'act_list_group.dart';
@@ -74,12 +75,20 @@ class _ActListState extends ConsumerState<ActList> {
           final listed = memId == null ? ref.watch(memListProvider) : null;
           final focused =
               memId == null ? null : ref.watch(memByMemIdProvider(memId));
-          final targets = [
-            if (listed != null)
-              for (final mem in listed)
-                if (mem.target != null) mem.target!,
-            if (focused?.target != null) focused!.target!,
-          ];
+          final ratesByMemId = <int, List<Rate>>{};
+          void take(MemEntity? mem) {
+            if (mem == null) return;
+            final rates = mem.progressRates.toList();
+            if (rates.isEmpty) return;
+            ratesByMemId[mem.id] = rates;
+          }
+
+          if (listed != null) {
+            for (final mem in listed) {
+              take(mem);
+            }
+          }
+          take(focused);
 
           return _ActList(
             memId,
@@ -90,7 +99,7 @@ class _ActListState extends ConsumerState<ActList> {
             ref.watch(preferenceProvider(startOfDayKey)),
             ref.watch(actListProvider(memId)),
             listed?.map((e) => e.toDomain()).toList() ?? const [],
-            targets,
+            ratesByMemId,
             widget.scrollController,
             () async {
               await ref.read(actEntitiesProvider.notifier).reloadShown(memId);
@@ -112,7 +121,7 @@ class _ActList extends StatelessWidget {
   final TimeOfDay _startOfDay;
   final List<SavedActEntityV1> _actList;
   final List<Mem> _memList;
-  final List<Target> _targetList;
+  final Map<int, List<Rate>> _ratesByMemId;
   final ScrollController? _scrollController;
   final Future<void> Function() _onRefresh;
 
@@ -125,7 +134,7 @@ class _ActList extends StatelessWidget {
     this._startOfDay,
     this._actList,
     this._memList,
-    this._targetList,
+    this._ratesByMemId,
     this._scrollController,
     this._onRefresh,
   );
@@ -157,7 +166,7 @@ class _ActList extends StatelessWidget {
                             e,
                             _memList,
                             _view,
-                            _targetList,
+                            _ratesByMemId,
                           );
 
                           return SliverChildBuilderDelegate(
@@ -178,7 +187,7 @@ class _ActList extends StatelessWidget {
           '_startOfDay': _startOfDay,
           '_actList': _actList,
           '_memList': _memList,
-          '_targetList': _targetList,
+          '_ratesByMemId': _ratesByMemId,
         },
       );
 

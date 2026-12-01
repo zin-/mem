@@ -5,8 +5,8 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
-import 'package:mem/features/acts/period_view.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_shown_value.dart';
 import 'package:mem/values/dimens.dart';
@@ -16,20 +16,21 @@ const _approximateMark = '~';
 
 class TargetProgressLabel extends StatefulWidget {
   final ActAmount _amount;
-  final Target _target;
+  final Rate _rate;
   final Period _shownIn;
   final Act? _act;
 
   const TargetProgressLabel(
     this._amount,
-    this._target, {
+    this._rate, {
     required Period shownIn,
     Act? act,
     super.key,
   })  : _shownIn = shownIn,
         _act = act;
 
-  static bool shows(Target? target) => target != null && target.value > 0;
+  static bool shows(Rate? rate) =>
+      rate != null && rate.measure >= minimumNaturalAmount;
 
   // 一時停止してからの時間は作業時間ではない
   DateTime? _runningSince() {
@@ -40,31 +41,39 @@ class TargetProgressLabel extends StatefulWidget {
     };
   }
 
-  String _currentText(DateTime now) => switch (_target.targetUnit) {
+  String _currentText(DateTime now) => switch (_rate.unit) {
         TargetUnit.count => _amount.count.toString(),
         TargetUnit.time => _recordedAt(now).format(),
       };
 
   TargetShownValue? _shownValue() {
-    if (_shownIn == Period.aDay && _target.period != _shownIn) {
+    int? minutes(Period period) {
+      final days = period.fixedDays;
+      if (days == null) return null;
+      return days * Duration.minutesPerDay;
+    }
+
+    final from = _rate.lengthInMinutes;
+    // 1 日の行は、ちょうど 1 日の Rate だけ換算する。週や 2 日は期間の印を残す
+    if (_shownIn == Period.aDay && from != minutes(Period.aDay)) {
       return null;
     }
-    return TargetShownValue.of(
-      value: _target.value,
-      period: _target.period,
-      shownIn: _shownIn,
+    return TargetShownValue.ofLengths(
+      value: _rate.measure,
+      fromLength: from,
+      toLength: minutes(_shownIn),
     );
   }
 
   String _targetText() {
-    String textOf(int value) => switch (_target.targetUnit) {
+    String textOf(int value) => switch (_rate.unit) {
           TargetUnit.count => value.toString(),
           TargetUnit.time => Duration(seconds: value).format(),
         };
 
     final shown = _shownValue();
     if (shown == null) {
-      return textOf(_target.value);
+      return textOf(_rate.measure);
     }
     final text = textOf(shown.value);
     if (!shown.approximate) {
@@ -85,10 +94,26 @@ class TargetProgressLabel extends StatefulWidget {
     if (_shownValue() != null) {
       return null;
     }
-    return _target.period.shortLabel;
+    return _periodMark();
   }
 
-  IconData? _boundIcon() => switch (_target.targetType) {
+  String _periodMark() {
+    final unit = _rate.periodUnit;
+    if (unit == PeriodUnit.all) return 'all';
+    final letter = switch (unit) {
+      PeriodUnit.minute => 'min',
+      PeriodUnit.hour => 'h',
+      PeriodUnit.day => 'd',
+      PeriodUnit.week => 'w',
+      PeriodUnit.month => 'm',
+      PeriodUnit.year => 'y',
+      PeriodUnit.all => 'all',
+    };
+    if (_rate.periodUnitCount == minimumNaturalAmount) return letter;
+    return '${_rate.periodUnitCount}$letter';
+  }
+
+  IconData? _boundIcon() => switch (_rate.type) {
         TargetType.equalTo => null,
         TargetType.lessThan => Icons.arrow_downward,
         TargetType.moreThan => Icons.arrow_upward,
@@ -111,7 +136,7 @@ class _TargetProgressLabelState extends State<TargetProgressLabel> {
   void didUpdateWidget(covariant TargetProgressLabel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget._runningSince() != widget._runningSince() ||
-        oldWidget._target.targetUnit != widget._target.targetUnit) {
+        oldWidget._rate.unit != widget._rate.unit) {
       _timer?.cancel();
       _timer = null;
       _arm();
@@ -119,7 +144,7 @@ class _TargetProgressLabelState extends State<TargetProgressLabel> {
   }
 
   void _arm() {
-    if (widget._target.targetUnit != TargetUnit.time ||
+    if (widget._rate.unit != TargetUnit.time ||
         widget._runningSince() == null) {
       return;
     }
@@ -159,7 +184,7 @@ class _TargetProgressLabelState extends State<TargetProgressLabel> {
         },
         {
           '_amount': widget._amount,
-          '_target': widget._target,
+          '_rate': widget._rate,
           '_shownIn': widget._shownIn,
           '_act': widget._act,
         },

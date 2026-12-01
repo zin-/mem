@@ -4,7 +4,6 @@ import 'package:mem/features/mems/mem_name.dart';
 
 import 'after_act_started_notification_view.dart';
 import 'mem_repeat_by_day_of_week_notification_view.dart';
-import 'mem_repeat_by_n_day_notification_view.dart';
 import 'mem_repeated_notification_view.dart';
 
 class MemNotificationsPage extends StatelessWidget {
@@ -23,7 +22,6 @@ class MemNotificationsPage extends StatelessWidget {
               direction: Axis.vertical,
               children: [
                 MemRepeatedNotificationView(_memId),
-                MemRepeatByNDayNotificationView(_memId),
                 MemRepeatByDaysOfWeekNotificationView(_memId),
                 AfterActStartedNotificationView(_memId),
               ],

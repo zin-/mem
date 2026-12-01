@@ -7,6 +7,7 @@ import 'package:mem/features/mems/mem_list_at.dart';
 import 'package:mem/features/mems/mem_notify_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/notifications/notification/type.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -54,12 +55,14 @@ class Mem {
     DateTime startOfToday,
     Iterable<MemNotification>? memNotifications, {
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) {
     final at = memListAt(
       startOfToday,
       memNotifications,
       target: target,
+      rates: rates,
       periodCount: todayCount,
     )?.at;
     if (at == null) return null;
@@ -87,6 +90,7 @@ class Mem {
     DateTime startOfToday,
     Iterable<MemNotification>? memNotifications, {
     Target? target,
+    Iterable<Rate> rates = const [],
     int periodCount = 0,
   }) =>
       v(
@@ -96,6 +100,7 @@ class Mem {
             memNotifications,
             latestAct,
             target: target,
+            rates: rates,
             todayCount: periodCount,
           ),
         ),
@@ -104,6 +109,7 @@ class Mem {
           'startOfToday': startOfToday,
           'memNotifications': memNotifications,
           'target': target,
+          'rates': rates,
           'periodCount': periodCount,
         },
       );
@@ -113,6 +119,7 @@ class Mem {
     Iterable<MemNotification>? memNotifications,
     Act? latestAct, {
     Target? target,
+    Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) =>
       v(
@@ -123,6 +130,7 @@ class Mem {
           memNotifications: memNotifications,
           latestAct: latestAct,
           target: target,
+          rates: rates,
           todayCount: todayCount,
         ),
         {
@@ -131,6 +139,7 @@ class Mem {
           'memNotifications': memNotifications,
           'latestAct': latestAct,
           'target': target,
+          'rates': rates,
           'todayCount': todayCount,
         },
       );

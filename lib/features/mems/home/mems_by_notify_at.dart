@@ -56,6 +56,7 @@ class MemsByNotifyAt {
                 .map((notification) => notification.value),
             mem.latestAct,
             target: mem.target,
+            rates: mem.rates,
             todayCount: periodCountByMemId[mem.id] ?? 0,
           )
           ?.at;

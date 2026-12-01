@@ -1,6 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/targets/notify_rate.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/time_of_day.dart';
 import 'package:mem/features/logger/log_service.dart';
 
@@ -74,13 +76,16 @@ class MemNotification {
   static DateTime? nextNotifyAt(
     Iterable<MemNotification> memNotifications,
     DateTime startOfToday,
-    Act? scheduleAnchor,
-  ) =>
+    Act? scheduleAnchor, {
+    Iterable<Rate> rates = const [],
+  }) =>
       v(
         () {
           final enabled = memNotifications
               .where((notification) => notification.isEnabled());
-          if (enabled.isEmpty) {
+          // 移した Rate の N を、今の repeatByNDay.time として使う
+          final span = NotifyDaySpan.of(enabled, rates: rates);
+          if (enabled.isEmpty && !span.stepsPastSkip) {
             return null;
           } else {
             var notifyAt = startOfToday;
@@ -104,20 +109,16 @@ class MemNotification {
             }
 
             // repeatByNDay
-            final repeatByNDay = enabled.singleWhereOrNull(
-              (e) => e.isRepeatByNDay(),
-            );
             if (scheduleAnchor != null && scheduleAnchor.isScheduleAnchor) {
               final scheduleAnchorStartIsLessThanToday = scheduleAnchor
                   .period!.start!.dateTime
-                  .add(Duration(days: repeatByNDay?.time ?? 1))
+                  .add(Duration(days: span.days))
                   .compareTo(startOfToday);
               if (scheduleAnchorStartIsLessThanToday > -1) {
                 notifyAt = DateTime(
                   scheduleAnchor.period!.start!.dateTime.year,
                   scheduleAnchor.period!.start!.dateTime.month,
-                  scheduleAnchor.period!.start!.dateTime.day +
-                      (repeatByNDay?.time ?? 1),
+                  scheduleAnchor.period!.start!.dateTime.day + span.days,
                   notifyAt.hour,
                   notifyAt.minute,
                 );
@@ -242,4 +243,27 @@ class RepeatByNDayMemNotification extends MemNotification {
   RepeatByNDayMemNotification(int? memId, int? time, String? message)
       : super(memId, MemNotificationType.repeatByNDay, time,
             message ?? _repeatedMessage);
+}
+
+class NotifyDaySpan {
+  final int days;
+  final bool stepsPastSkip;
+
+  NotifyDaySpan._(this.days, this.stepsPastSkip);
+
+  static NotifyDaySpan of(
+    Iterable<MemNotification> notifications, {
+    Iterable<Rate> rates = const [],
+  }) {
+    final notify = NotifyRate.of(rates);
+    final notificationDays = [
+      for (final notification in notifications)
+        if (notification.isEnabled() && notification.isRepeatByNDay())
+          notification.time,
+    ].whereType<int>();
+    return NotifyDaySpan._(
+      notify.daySpan(notificationDays),
+      notify.stepsByDays || notificationDays.isNotEmpty,
+    );
+  }
 }

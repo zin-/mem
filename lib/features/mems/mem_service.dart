@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/targets/target_repository.dart';
@@ -32,6 +33,7 @@ class MemService {
       List<MemPrePostEntityV1>?,
     ) memDetail, {
     bool undo = false,
+    Iterable<Rate>? rates,
   }) =>
       i(
         () async {
@@ -170,6 +172,14 @@ class MemService {
                 .then((v) => SavedTargetEntityV1.fromEntityV2(v));
           }
 
+          final savedRates = rates ?? existing?.rates ?? const <Rate>[];
+          if (rates != null) {
+            await _memRepository.replaceRates(
+              savedMemEntity.id,
+              rates: rates,
+            );
+          }
+
           final memPrePosts = memDetail.$5;
           final returnMemPrePosts =
               List<SavedMemPrePostEntityV1?>.empty(growable: true);
@@ -204,12 +214,14 @@ class MemService {
             returnMemPrePosts.nonNulls.toList(growable: false),
             savedMemEntity.updatedWith(
               target: () => savedTarget?.value,
+              rates: () => savedRates,
             ),
           );
         },
         {
           'memDetail': memDetail,
           'undo': undo,
+          'rates': rates,
         },
       );
 
