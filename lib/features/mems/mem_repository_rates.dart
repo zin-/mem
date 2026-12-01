@@ -106,7 +106,7 @@ mixin MemRepositoryRates on DriftRepository {
   }
 
   Future<Map<int, Target>> _targetsByMemId(Iterable<int> memIds) async {
-    // schema 6 で targets は消える
+    // schema 6 で targets を削除し、その役割は rates に委譲された
     if (!await _tableExists(driftDb.targets.actualTableName)) return {};
     final list = memIds.toSet().toList();
     final out = <int, Target>{};
