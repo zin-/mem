@@ -1,5 +1,6 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Mem, Rate;
+import 'package:mem/databases/database.dart' hide Mem, Rate, Target;
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -9,15 +10,18 @@ import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
 
 void main() {
+  late AppDatabase db;
   late MemRepository repository;
 
   setUp(() {
+    db = AppDatabase.memory();
     Singleton.override<DriftDatabaseAccessor>(
-      DriftDatabaseAccessor.withDatabase(AppDatabase.memory()),
+      DriftDatabaseAccessor.withDatabase(db),
     );
     Singleton.reset<MemRepository>();
     Singleton.reset<TargetRepository>();
@@ -213,5 +217,94 @@ void main() {
     final other = await repository.shipById(second.id);
     expect(other.rates.single.periodUnitCount, sixHours);
     expect(other.rates.single.periodUnit, PeriodUnit.hour);
+  });
+
+  test('skips stored rates with non-positive periodUnitCount or amount',
+      () async {
+    // 0 は自然数下限未満。DB に残っていても読み込まない
+    const invalidCount = 0;
+
+    final saved = (await MemService().save(
+      (
+        MemViewData(Mem(null, 'habit', null, null)),
+        <MemItemEntityV1>[],
+        null,
+        null,
+        null,
+      ),
+      rates: [
+        countRate(
+          periodUnitCount: onePeriod,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+    ))
+        .$5;
+    final now = DateTime(2024, 9, 1, 8);
+    await db.into(db.rates).insert(
+          RatesCompanion.insert(
+            memId: saved.id,
+            type: TargetType.equalTo.name,
+            unit: TargetUnit.count.name,
+            amount: twiceADay,
+            periodUnitCount: const Value(invalidCount),
+            periodUnit: Value(PeriodUnit.day.name),
+            createdAt: now,
+          ),
+        );
+    await db.into(db.rates).insert(
+          RatesCompanion.insert(
+            memId: saved.id,
+            type: TargetType.equalTo.name,
+            unit: TargetUnit.count.name,
+            amount: invalidCount,
+            periodUnitCount: const Value(onePeriod),
+            periodUnit: Value(PeriodUnit.day.name),
+            createdAt: now,
+          ),
+        );
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates, hasLength(1));
+    expect(reloaded.rates.single.periodUnitCount, onePeriod);
+    expect(reloaded.rates.single.amount, twiceADay);
+  });
+
+  test('loads targets and returns empty rates when rates table is absent',
+      () async {
+    // 回。schema 5 の targets から読む 1 日 3 回の目標
+    const targetCount = 3;
+
+    final saved = (await MemService().save(
+      (
+        MemViewData(Mem(null, 'downgraded', null, null)),
+        <MemItemEntityV1>[],
+        null,
+        null,
+        null,
+      ),
+    ))
+        .$5;
+    await Migrator(db).createTable(db.targets);
+    await db.customStatement('DROP TABLE rates');
+    await db.into(db.targets).insert(
+          TargetsCompanion.insert(
+            memId: saved.id,
+            type: TargetType.moreThan.name,
+            unit: TargetUnit.count.name,
+            value: targetCount,
+            period: Period.aDay.name,
+            createdAt: DateTime(2024, 9, 1, 8),
+          ),
+        );
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates, isEmpty);
+    expect(reloaded.target, isNotNull);
+    expect(reloaded.target!.targetType, TargetType.moreThan);
+    expect(reloaded.target!.targetUnit, TargetUnit.count);
+    expect(reloaded.target!.value, targetCount);
+    expect(reloaded.target!.period, Period.aDay);
   });
 }

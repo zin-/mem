@@ -194,6 +194,8 @@ void main() {
       final twoHours = Duration(hours: 2);
       // 秒。3600 で割り切れない 60 の倍数なので分になる
       final ninetyMinutes = Duration(minutes: 90);
+      // 秒。1 分未満なので間隔の Rate にしない
+      const underOneMinuteSeconds = 30;
 
       final hourly = await _insertMem(db, 'hourly', createdAt);
       await _insertTarget(
@@ -228,6 +230,17 @@ void main() {
         secondsAfterLastAct: 0,
         createdAt: createdAt,
       );
+      final underOneMinute = await _insertMem(db, 'under one minute', createdAt);
+      await _insertTarget(
+        db,
+        memId: underOneMinute,
+        type: TargetType.equalTo,
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aDay,
+        secondsAfterLastAct: underOneMinuteSeconds,
+        createdAt: createdAt,
+      );
       final none = await _insertMem(db, 'none', createdAt);
       await _insertTarget(
         db,
@@ -242,7 +255,7 @@ void main() {
       await _upgrade(db);
 
       final rows = await db.select(db.rates).get();
-      expect(rows, hasLength(6));
+      expect(rows, hasLength(7));
       _expectRate(
         rows,
         memId: hourly,
@@ -291,6 +304,16 @@ void main() {
         value: 1,
         n: 1,
         periodUnit: PeriodUnit.week,
+        createdAt: createdAt,
+      );
+      _expectRate(
+        rows,
+        memId: underOneMinute,
+        type: TargetType.equalTo,
+        unit: TargetUnit.count,
+        value: 1,
+        n: 1,
+        periodUnit: PeriodUnit.day,
         createdAt: createdAt,
       );
       _expectRate(
@@ -504,6 +527,26 @@ void main() {
         period: Period.aWeek,
         createdAt: createdAt,
       );
+      final month = await _insertMem(db, 'month', createdAt);
+      await _insertTarget(
+        db,
+        memId: month,
+        type: TargetType.moreThan,
+        unit: TargetUnit.count,
+        value: 4,
+        period: Period.aMonth,
+        createdAt: createdAt,
+      );
+      final year = await _insertMem(db, 'year', createdAt);
+      await _insertTarget(
+        db,
+        memId: year,
+        type: TargetType.equalTo,
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aYear,
+        createdAt: createdAt,
+      );
       final threeMonths = await _insertMem(db, 'three months', createdAt);
       await _insertTarget(
         db,
@@ -629,6 +672,24 @@ void main() {
         unit: TargetUnit.time,
         value: Duration(minutes: 30).inSeconds,
         period: Period.aWeek,
+        createdAt: createdAt,
+      );
+      _expectTarget(
+        targets,
+        memId: month,
+        type: TargetType.moreThan,
+        unit: TargetUnit.count,
+        value: 4,
+        period: Period.aMonth,
+        createdAt: createdAt,
+      );
+      _expectTarget(
+        targets,
+        memId: year,
+        type: TargetType.equalTo,
+        unit: TargetUnit.count,
+        value: 1,
+        period: Period.aYear,
         createdAt: createdAt,
       );
       _expectTarget(
