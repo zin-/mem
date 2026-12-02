@@ -139,6 +139,7 @@ class LineChartWrapper extends StatelessWidget {
         lineTouchData: LineTouchData(
           // enabled: true,
           touchTooltipData: LineTouchTooltipData(
+            fitInsideVertically: true,
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final textStyle = TextStyle(

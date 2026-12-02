@@ -257,4 +257,46 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'tooltip fits inside the chart vertically',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          onGenerateTitle: (context) => buildL10n(context).test,
+          home: Scaffold(
+            body: SizedBox(
+              width: 800,
+              height: 400,
+              child: LineChartWrapper(
+                ActsSummary(
+                  [
+                    FinishedAct(
+                      1,
+                      DateAndTime(2024, 1, 1, 0),
+                      DateAndTime(2024, 1, 1, 1),
+                    ),
+                  ],
+                  AggregationType.count,
+                ),
+                (value) => '${value.toInt()} items',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final touchTooltipData = tester
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineTouchData
+          .touchTooltipData;
+
+      expect(touchTooltipData.fitInsideVertically, isTrue);
+    },
+  );
 }
