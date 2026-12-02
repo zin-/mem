@@ -2,6 +2,16 @@ import 'package:collection/collection.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/acts_summary.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
+
+// 端の日付ラベルと重なるので、軸のこの割合は空文字にする
+const _edgeLabelFraction = 0.1;
+
+// 日。約4ヶ月。超えると各月の先頭週が重なるので、1・4・7・10月だけ残す
+const _quarterlySpanDays = 31 * 4;
+
+// 移動平均の窓
+const _movingAverageWindow = 5;
 
 class LineChartWrapper extends StatelessWidget {
   // もうちょい汎用的な型を作る？
@@ -37,21 +47,21 @@ class LineChartWrapper extends StatelessWidget {
               e.value,
             ))
         .toList(growable: false);
-    final sma5 = _actsSummary.simpleMovingAverage(5);
-    final lwma5 = _actsSummary.linearWeightedMovingAverage(5);
+    final sma = _actsSummary.simpleMovingAverage(_movingAverageWindow);
+    final lwma = _actsSummary.linearWeightedMovingAverage(_movingAverageWindow);
 
     final min = _actsSummary.min;
     final max = [
       _actsSummary.max,
-      sma5.values.isEmpty ? 0 : sma5.values.max,
-      lwma5.values.isEmpty ? 0 : lwma5.values.max,
+      sma.values.isEmpty ? 0 : sma.values.max,
+      lwma.values.isEmpty ? 0 : lwma.values.max,
     ].max;
 
     final interval = Duration(days: dayStep).inMilliseconds.toDouble();
     final weekly = dayStep >= DateTime.daysPerWeek;
-    // 約4ヶ月を超えると各月の先頭週が重なるので、1・4・7・10月だけ残す
     final quarterly = points.length > 1 &&
-        points.first.key.calendarDaysUntil(points.last.key) > 31 * 4;
+        points.first.key.calendarDaysUntil(points.last.key) >
+            _quarterlySpanDays;
 
     final titlesData = FlTitlesData(
       topTitles: const AxisTitles(),
@@ -61,36 +71,35 @@ class LineChartWrapper extends StatelessWidget {
         sideTitles: SideTitles(
           showTitles: true,
           interval: interval,
-          getTitlesWidget: (value, meta) {
-            final dateTime = DateTime.fromMillisecondsSinceEpoch(
-              value.toInt(),
-            );
-            final localizations = MaterialLocalizations.of(context);
-
-            final String text;
-            if (value == meta.min || value == meta.max) {
-              text = localizations.formatShortMonthDay(dateTime);
-            } else if (meta.axisPosition < meta.parentAxisSize * 0.1 ||
-                meta.parentAxisSize * 0.9 < meta.axisPosition) {
-              text = "";
-            } else if (weekly) {
-              text = dateTime.day <= DateTime.daysPerWeek &&
-                      (!quarterly || dateTime.month % 3 == 1)
-                  ? localizations.formatShortMonthDay(dateTime)
-                  : "";
-            } else if (dateTime.day == 1) {
-              text = localizations.formatShortMonthDay(dateTime);
-            } else if (dateTime.day == 10 || dateTime.day == 20) {
-              text = dateTime.day.toString();
-            } else {
-              text = "";
-            }
-
-            return Text(text);
-          },
+          getTitlesWidget: (value, meta) => _bottomAxisLabel(
+            context,
+            value,
+            meta,
+            weekly: weekly,
+            quarterly: quarterly,
+          ),
         ),
       ),
     );
+
+    LineChartBarData movingAverageBar(
+      Map<DateAndTime, double> averages,
+      Color color,
+    ) {
+      return LineChartBarData(
+        spots: averages.entries
+            .map(
+              (e) => FlSpot(
+                e.key.millisecondsSinceEpoch.toDouble(),
+                double.parse(e.value.toStringAsPrecision(3)),
+              ),
+            )
+            .toList(),
+        isCurved: true,
+        dotData: const FlDotData(show: false),
+        color: color,
+      );
+    }
 
     return LineChart(
       LineChartData(
@@ -106,46 +115,19 @@ class LineChartWrapper extends StatelessWidget {
         maxY: max + 1,
         titlesData: titlesData,
         lineBarsData: [
-          LineChartBarData(
-            spots: sma5.entries
-                .map(
-                  (e) => FlSpot(
-                    e.key.millisecondsSinceEpoch.toDouble(),
-                    double.parse(e.value.toStringAsPrecision(3)),
-                  ),
-                )
-                .toList(),
-            isCurved: true,
-            dotData: const FlDotData(show: false),
-            color: Colors.teal,
-          ),
-          LineChartBarData(
-            spots: lwma5.entries
-                .map(
-                  (e) => FlSpot(
-                    e.key.millisecondsSinceEpoch.toDouble(),
-                    double.parse(e.value.toStringAsPrecision(3)),
-                  ),
-                )
-                .toList(),
-            isCurved: true,
-            dotData: const FlDotData(show: false),
-            color: Colors.tealAccent,
-          ),
+          movingAverageBar(sma, Colors.teal),
+          movingAverageBar(lwma, Colors.tealAccent),
           LineChartBarData(
             spots: actCount,
           ),
         ],
         lineTouchData: LineTouchData(
-          // enabled: true,
           touchTooltipData: LineTouchTooltipData(
             fitInsideVertically: true,
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final textStyle = TextStyle(
-                  color: spot.bar.gradient?.colors.first ??
-                      spot.bar.color ??
-                      Colors.blueGrey,
+                  color: spot.bar.gradient?.colors.first ?? spot.bar.color,
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
                 );
@@ -159,5 +141,38 @@ class LineChartWrapper extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _bottomAxisLabel(
+    BuildContext context,
+    double value,
+    TitleMeta meta, {
+    required bool weekly,
+    required bool quarterly,
+  }) {
+    final dateTime = DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    final localizations = MaterialLocalizations.of(context);
+    final edge = meta.parentAxisSize * _edgeLabelFraction;
+
+    final String text;
+    if (value == meta.min || value == meta.max) {
+      text = localizations.formatShortMonthDay(dateTime);
+    } else if (meta.axisPosition < edge ||
+        meta.parentAxisSize - edge < meta.axisPosition) {
+      text = "";
+    } else if (weekly) {
+      text = dateTime.day <= DateTime.daysPerWeek &&
+              (!quarterly || dateTime.month % 3 == 1)
+          ? localizations.formatShortMonthDay(dateTime)
+          : "";
+    } else if (dateTime.day == 1) {
+      text = localizations.formatShortMonthDay(dateTime);
+    } else if (dateTime.day == 10 || dateTime.day == 20) {
+      text = dateTime.day.toString();
+    } else {
+      text = "";
+    }
+
+    return Text(text);
   }
 }
