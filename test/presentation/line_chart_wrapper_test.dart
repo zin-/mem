@@ -10,6 +10,29 @@ import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 
 void main() {
+  Future<void> pumpChart(
+    WidgetTester tester,
+    ActsSummary summary,
+    String Function(double value) formatValue,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        onGenerateTitle: (context) => buildL10n(context).test,
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 400,
+            child: LineChartWrapper(summary, formatValue),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'formats inner axis dates with month-day and day-of-month',
     (tester) async {
@@ -23,25 +46,11 @@ void main() {
         },
       );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          onGenerateTitle: (context) => buildL10n(context).test,
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 400,
-              child: LineChartWrapper(
-                ActsSummary(acts, AggregationType.count),
-                (value) => value.toInt().toString(),
-              ),
-            ),
-          ),
-        ),
+      await pumpChart(
+        tester,
+        ActsSummary(acts, AggregationType.count),
+        (value) => value.toInt().toString(),
       );
-      await tester.pumpAndSettle();
 
       final localizations = MaterialLocalizations.of(
         tester.element(find.byType(LineChartWrapper)),
@@ -58,38 +67,24 @@ void main() {
   testWidgets(
     'weekly axis labels the first week of each month',
     (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          onGenerateTitle: (context) => buildL10n(context).test,
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 400,
-              child: LineChartWrapper(
-                ActsSummary(
-                  [
-                    FinishedAct(
-                      1,
-                      DateAndTime(2026, 7, 14, 10),
-                      DateAndTime(2026, 7, 14, 11),
-                    ),
-                  ],
-                  AggregationType.count,
-                  period: DateAndTimePeriod(
-                    start: DateAndTime(2026, 7, 14, 5),
-                    end: DateAndTime(2026, 10, 14, 5),
-                  ),
-                ),
-                (value) => value.toInt().toString(),
-              ),
+      await pumpChart(
+        tester,
+        ActsSummary(
+          [
+            FinishedAct(
+              1,
+              DateAndTime(2026, 7, 14, 10),
+              DateAndTime(2026, 7, 14, 11),
             ),
+          ],
+          AggregationType.count,
+          period: DateAndTimePeriod(
+            start: DateAndTime(2026, 7, 14, 5),
+            end: DateAndTime(2026, 10, 14, 5),
           ),
         ),
+        (value) => value.toInt().toString(),
       );
-      await tester.pumpAndSettle();
 
       final localizations = MaterialLocalizations.of(
         tester.element(find.byType(LineChartWrapper)),
@@ -106,38 +101,24 @@ void main() {
   testWidgets(
     'year axis labels the first week of each quarter',
     (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          onGenerateTitle: (context) => buildL10n(context).test,
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 400,
-              child: LineChartWrapper(
-                ActsSummary(
-                  [
-                    FinishedAct(
-                      1,
-                      DateAndTime(2026, 4, 6, 10),
-                      DateAndTime(2026, 4, 6, 11),
-                    ),
-                  ],
-                  AggregationType.count,
-                  period: DateAndTimePeriod(
-                    start: DateAndTime(2025, 10, 14, 5),
-                    end: DateAndTime(2026, 10, 14, 5),
-                  ),
-                ),
-                (value) => value.toInt().toString(),
-              ),
+      await pumpChart(
+        tester,
+        ActsSummary(
+          [
+            FinishedAct(
+              1,
+              DateAndTime(2026, 4, 6, 10),
+              DateAndTime(2026, 4, 6, 11),
             ),
+          ],
+          AggregationType.count,
+          period: DateAndTimePeriod(
+            start: DateAndTime(2025, 10, 14, 5),
+            end: DateAndTime(2026, 10, 14, 5),
           ),
         ),
+        (value) => value.toInt().toString(),
       );
-      await tester.pumpAndSettle();
 
       final localizations = MaterialLocalizations.of(
         tester.element(find.byType(LineChartWrapper)),
@@ -179,36 +160,108 @@ void main() {
   );
 
   testWidgets(
+    'empty summary has no baseline and zero-length series',
+    (tester) async {
+      await pumpChart(
+        tester,
+        ActsSummary(<Act>[], AggregationType.count),
+        (value) => value.toInt().toString(),
+      );
+
+      final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+
+      // fl_chart は baseline の null を 0 にする。空の max も min も 0
+      const emptyValue = 0.0;
+      // maxY は max + 1
+      const emptyMaxY = emptyValue + 1;
+      // max == min のとき目盛り間隔は 1
+      const flatInterval = 1.0;
+
+      expect(data.baselineX, emptyValue);
+      expect(data.minY, emptyValue);
+      expect(data.maxY, emptyMaxY);
+      expect(data.gridData.horizontalInterval, flatInterval);
+      expect(
+        data.lineBarsData.map((bar) => bar.spots),
+        everyElement(isEmpty),
+      );
+    },
+  );
+
+  testWidgets(
+    'daily axis labels the 20th with the day number',
+    (tester) async {
+      await pumpChart(
+        tester,
+        ActsSummary(
+          [
+            FinishedAct(
+              1,
+              DateAndTime(2025, 1, 1, 0),
+              DateAndTime(2025, 1, 1, 1),
+            ),
+          ],
+          AggregationType.count,
+        ),
+        (value) => value.toInt().toString(),
+      );
+
+      final getTitlesWidget = tester
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .titlesData
+          .bottomTitles
+          .sideTitles
+          .getTitlesWidget;
+
+      final day20 = DateTime(2025, 1, 20);
+      final value = day20.millisecondsSinceEpoch.toDouble();
+      // ms。値そのものではないので、端の月日表示にならない
+      const offsetFromValue = 1.0;
+      // px。中央が端の 10% より内側に入る幅
+      const axisSize = 100.0;
+      // px。幅の中央。端から 10% の空文字には入らない
+      const middle = axisSize / 2;
+      // TitleMeta の必須項目。下軸の文字列は interval も回転も見ない
+      const appliedInterval = 1.0;
+      const quarterTurns = 0;
+
+      final label = getTitlesWidget(
+        value,
+        TitleMeta(
+          min: value - offsetFromValue,
+          max: value + offsetFromValue,
+          parentAxisSize: axisSize,
+          axisPosition: middle,
+          appliedInterval: appliedInterval,
+          sideTitles: const SideTitles(),
+          formattedValue: '',
+          axisSide: AxisSide.bottom,
+          rotationQuarterTurns: quarterTurns,
+        ),
+      ) as Text;
+
+      expect(label.data, '20');
+    },
+  );
+
+  testWidgets(
     'tooltip text is the formatted spot y',
     (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: const Locale('en'),
-          onGenerateTitle: (context) => buildL10n(context).test,
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 400,
-              child: LineChartWrapper(
-                ActsSummary(
-                  [
-                    FinishedAct(
-                      1,
-                      DateAndTime(2024, 1, 1, 0),
-                      DateAndTime(2024, 1, 1, 1),
-                    ),
-                  ],
-                  AggregationType.count,
-                ),
-                (value) => '${value.toInt()} items',
-              ),
+      await pumpChart(
+        tester,
+        ActsSummary(
+          [
+            FinishedAct(
+              1,
+              DateAndTime(2024, 1, 1, 0),
+              DateAndTime(2024, 1, 1, 1),
             ),
-          ),
+          ],
+          AggregationType.count,
         ),
+        (value) => '${value.toInt()} items',
       );
-      await tester.pumpAndSettle();
 
       const spot = FlSpot(1, 4);
       final getTooltipItems = tester
@@ -255,6 +308,34 @@ void main() {
           ),
         ],
       );
+    },
+  );
+
+  testWidgets(
+    'tooltip fits inside the chart vertically',
+    (tester) async {
+      await pumpChart(
+        tester,
+        ActsSummary(
+          [
+            FinishedAct(
+              1,
+              DateAndTime(2024, 1, 1, 0),
+              DateAndTime(2024, 1, 1, 1),
+            ),
+          ],
+          AggregationType.count,
+        ),
+        (value) => '${value.toInt()} items',
+      );
+
+      final touchTooltipData = tester
+          .widget<LineChart>(find.byType(LineChart))
+          .data
+          .lineTouchData
+          .touchTooltipData;
+
+      expect(touchTooltipData.fitInsideVertically, isTrue);
     },
   );
 }
