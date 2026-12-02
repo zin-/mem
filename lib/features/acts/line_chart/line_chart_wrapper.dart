@@ -4,16 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/acts_summary.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
-// 端の日付ラベルと重なるので、軸のこの割合は空文字にする
-const _edgeLabelFraction = 0.1;
+class LineChartWrapper extends StatelessWidget {
+  // 端の日付ラベルと重なるので、軸のこの割合は空文字にする
+  final double _edgeLabelFraction = 0.1;
 
 // 日。約4ヶ月。超えると各月の先頭週が重なるので、1・4・7・10月だけ残す
-const _quarterlySpanDays = 31 * 4;
+  final int _quarterlySpanDays = 31 * 4;
 
 // 移動平均の窓
-const _movingAverageWindow = 5;
+  final int _movingAverageWindow = 5;
 
-class LineChartWrapper extends StatelessWidget {
   // もうちょい汎用的な型を作る？
   //  YAGNIに反するのでやらない
   //  将来的にはActTotalTimeByDateを作る #248
