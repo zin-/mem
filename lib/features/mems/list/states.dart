@@ -9,6 +9,7 @@ import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/features/mems/cleared_target_day.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/today_act_count.dart';
@@ -115,11 +116,17 @@ final listPeriodCountByMemIdProvider =
     );
     for (final mem in mems) {
       if (counts.containsKey(mem.id)) continue;
-      if (NotifyRate.of(mem.rates).dailyCount == null) continue;
-      counts[mem.id] = await service.countByMemIdAndPeriod(
-        mem.id,
-        TodayActCount.period(now, startOfDay),
-      );
+      final period = NotifyRate.of(mem.rates).dailyCount != null
+          ? TodayActCount.period(now, startOfDay)
+          : ClearedTargetDay.countPeriod(
+              rates: mem.rates,
+              latestAct: mem.latestAct,
+              scheduleAnchorAct: mem.scheduleAnchorAct,
+              startOfDay: startOfDay,
+              now: now,
+            );
+      if (period == null) continue;
+      counts[mem.id] = await service.countByMemIdAndPeriod(mem.id, period);
     }
     return counts;
   }();

@@ -12,6 +12,7 @@ import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -738,7 +739,8 @@ void main() {
       expect(onALaterNotification, DateAndTime(2024, 10, 16));
     });
 
-    test('groups a reached weekly count by notifyAt after the last act', () {
+    test('moves a reached weekly count off today when notifyAt is still today',
+        () {
       const startOfDay = TimeOfDay(hour: 9, minute: 0);
       final start = DateTime(2024, 10, 12, startOfDay.hour, startOfDay.minute);
       final endedBeforeStartOfDay = DateTime(2024, 10, 12, earlyNotifyHour);
@@ -754,6 +756,84 @@ void main() {
           repeatAt(1, earlyNotifyHour),
           target: target,
           todayCount: weeklyTargetValue,
+        ),
+        DateAndTime(2024, 10, 13),
+      );
+      expect(
+        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+          startOfToday,
+          repeatAt(1, notifyHour),
+          target: target,
+          todayCount: weeklyTargetValue,
+        ),
+        DateAndTime(2024, 10, 13),
+      );
+    });
+
+    test('sorts a reached weekly count after a mem still on today', () {
+      final reached = entity(
+        id: 1,
+        end: DateTime(2024, 10, 11, laterNotifyHour),
+        target: countTarget(
+          memId: 1,
+          value: weeklyTargetValue,
+          period: Period.aWeek,
+        ),
+      );
+      final stillToday = savedMem(
+        id: 2,
+        name: 'Still today',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      );
+      final notifications = [
+        savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
+        savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
+      ];
+
+      expect(
+        compareMemListEntries(
+          reached,
+          stillToday,
+          startOfToday: startOfToday,
+          savedMemNotifications: notifications,
+          periodCountByMemId: {1: weeklyTargetValue},
+        ),
+        greaterThan(0),
+      );
+    });
+
+    test('moves a reached multi-day rate off today and keeps unmet on today',
+        () {
+      // 日。2日に3回の複数日目標
+      const twoDays = 2;
+      // 回。2日に3回の目標値
+      const threeTimes = 3;
+      // 回。目標値未満
+      const twoTimes = 2;
+      final threePerTwoDays = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: twoDays,
+        unit: TargetUnit.count,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.day,
+      );
+
+      expect(
+        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+          startOfToday,
+          repeatAt(1, notifyHour),
+          rates: [threePerTwoDays],
+          todayCount: threeTimes,
+        ),
+        DateAndTime(2024, 10, 13),
+      );
+      expect(
+        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+          startOfToday,
+          repeatAt(1, notifyHour),
+          rates: [threePerTwoDays],
+          todayCount: twoTimes,
         ),
         DateAndTime(2024, 10, 12),
       );
@@ -772,8 +852,8 @@ void main() {
       final early = entity(id: 1, end: end, target: weekly(1));
       final later = entity(id: 2, end: end, target: weekly(2));
       final notifications = [
-        savedRepeatAtHourNotification(id: 1, memId: 1, hour: earlyNotifyHour),
-        savedRepeatAtHourNotification(id: 2, memId: 2, hour: notifyHour),
+        savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
+        savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
 
       expect(

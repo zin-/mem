@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/cleared_target_day.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -48,12 +49,21 @@ class MemNotifyAt {
       todayCount: todayCount,
       latestAct: latestAct,
     );
-    final at = _afterSkipFloor(
+    final candidate = _afterSkipFloor(
       _laterOf(_periodAt(period, startOfToday), chosen),
       latestAct,
       scheduledNotifications,
       rates,
     );
+    final at = ClearedTargetDay.of(
+          notifyAt: candidate,
+          startOfToday: startOfToday,
+          scheduledNotifications: scheduledNotifications,
+          target: target,
+          rates: rates,
+          periodCount: todayCount,
+        )?.at ??
+        candidate;
     if (at == null) return null;
     return MemNotifyAt._(at);
   }
