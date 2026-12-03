@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mems/cleared_target_day.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -311,14 +310,45 @@ class MemNotifyAtSchedule {
       _scheduledNotifications,
       _rates,
     );
-    return ClearedTargetDay.of(
-          notifyAt: candidate,
-          startOfToday: _startOfToday,
-          scheduledNotifications: _scheduledNotifications,
-          target: _target,
-          rates: _rates,
-          periodCount: periodCount,
-        )?.at ??
-        candidate;
+    return _afterClearedTargetDay(candidate, periodCount);
   }
+
+  DateTime? _afterClearedTargetDay(DateTime? notifyAt, int periodCount) {
+    if (notifyAt == null) return null;
+    final targetRate = _target == null ? null : Rate.ofTarget(_target);
+    final effectiveRates =
+        _rates.isNotEmpty ? _rates : [if (targetRate != null) targetRate];
+    if (!effectiveRates.any((rate) => _isReached(rate, periodCount))) {
+      return notifyAt;
+    }
+    final startOfDay = TimeOfDay.fromDateTime(_startOfToday);
+    if (!MemNotifyAt._sameLogicalDay(notifyAt, _startOfToday, startOfDay)) {
+      return notifyAt;
+    }
+
+    final notifications = _scheduledNotifications ?? const <MemNotification>[];
+    final nextStart = _startOfToday.add(const Duration(days: 1));
+    return notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
+        ? notifyAt.add(const Duration(days: 1))
+        : MemNotification.nextNotifyAt(
+              notifications,
+              nextStart,
+              null,
+              rates: _rates,
+            ) ??
+            notifyAt.add(const Duration(days: 1));
+  }
+
+  static bool _isClearedTarget(Rate rate) =>
+      rate.unit == TargetUnit.count &&
+      switch (rate.periodUnit) {
+        PeriodUnit.day =>
+          rate.periodUnitCount > minimumNaturalAmount &&
+              (rate.amount ?? 0) > minimumNaturalAmount,
+        PeriodUnit.week || PeriodUnit.month || PeriodUnit.year => true,
+        PeriodUnit.minute || PeriodUnit.hour || PeriodUnit.all => false,
+      };
+
+  static bool _isReached(Rate rate, int count) =>
+      _isClearedTarget(rate) && count >= rate.measure;
 }
