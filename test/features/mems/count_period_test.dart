@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mems/cleared_target_day.dart';
+import 'package:mem/features/mems/count_period.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
 void main() {
-  group('ClearedTargetDay.countPeriod', () {
+  group('CountPeriod.of', () {
     const startOfDay = TimeOfDay(hour: 5, minute: 0);
     final now = DateTime(2026, 11, 9, 10);
     // 日。2日に3回の複数日目標
@@ -60,48 +60,48 @@ void main() {
         periodUnit: PeriodUnit.day,
       );
 
-      final weekPeriod = ClearedTargetDay.countPeriod(
+      final weekPeriod = CountPeriod.of(
         rates: [weekly],
         latestAct: latestAct,
         scheduleAnchorAct: latestAct,
         startOfDay: startOfDay,
         now: now,
-      );
+      )?.period;
       expect(weekPeriod?.start, DateAndTime(2026, 11, 3, 5, 0));
       expect(weekPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
 
-      final monthPeriod = ClearedTargetDay.countPeriod(
+      final monthPeriod = CountPeriod.of(
         rates: [monthly],
         latestAct: latestAct,
         scheduleAnchorAct: latestAct,
         startOfDay: startOfDay,
         now: now,
-      );
+      )?.period;
       expect(monthPeriod?.start, DateAndTime(2026, 10, 10, 5, 0));
       expect(monthPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
 
-      final yearPeriod = ClearedTargetDay.countPeriod(
+      final yearPeriod = CountPeriod.of(
         rates: [yearly],
         latestAct: latestAct,
         scheduleAnchorAct: latestAct,
         startOfDay: startOfDay,
         now: now,
-      );
+      )?.period;
       expect(yearPeriod?.start, DateAndTime(2025, 11, 10, 5, 0));
       expect(yearPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
 
-      final multiDayPeriod = ClearedTargetDay.countPeriod(
+      final multiDayPeriod = CountPeriod.of(
         rates: [threePerTwoDays],
         latestAct: latestAct,
         scheduleAnchorAct: latestAct,
         startOfDay: startOfDay,
         now: now,
-      );
+      )?.period;
       expect(multiDayPeriod?.start, DateAndTime(2026, 11, 8, 5, 0));
       expect(multiDayPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
 
       expect(
-        ClearedTargetDay.countPeriod(
+        CountPeriod.of(
           rates: [onePerTwoDays],
           latestAct: latestAct,
           scheduleAnchorAct: latestAct,
