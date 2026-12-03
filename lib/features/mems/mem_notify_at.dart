@@ -17,55 +17,43 @@ class MemNotifyAt {
 
   MemNotifyAt._(this.at);
 
-  static MemNotifyAt? of({
+  static MemNotifyAt? from(DateTime? at) =>
+      at == null ? null : MemNotifyAt._(at);
+
+  static MemNotifyAtSchedule of({
     required DateAndTimePeriod? period,
     required Act? scheduleAnchor,
     required DateTime startOfToday,
     Iterable<MemNotification>? memNotifications,
-    Act? latestAct,
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
   }) {
-    final scheduledNotifications = memNotifications?.where(
-      (e) => e.isEnabled() && !e.isAfterActStarted(),
-    );
-    final chosen = _choose(
-      withBase: _notificationAt(
-        scheduledNotifications,
-        startOfToday,
-        scheduleAnchor,
-        rates,
-      ),
-      withoutBase: _notificationAt(
-        scheduledNotifications,
-        startOfToday,
-        null,
-        rates,
-      ),
-      startOfDay: TimeOfDay.fromDateTime(startOfToday),
-      target: target,
-      rates: rates,
-      todayCount: todayCount,
-      latestAct: latestAct,
-    );
-    final candidate = _afterSkipFloor(
-      _laterOf(_periodAt(period, startOfToday), chosen),
-      latestAct,
+    final scheduledNotifications = memNotifications
+        ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
+        .toList();
+    final withBase = _notificationAt(
       scheduledNotifications,
+      startOfToday,
+      scheduleAnchor,
       rates,
     );
-    final at = ClearedTargetDay.of(
-          notifyAt: candidate,
-          startOfToday: startOfToday,
-          scheduledNotifications: scheduledNotifications,
-          target: target,
-          rates: rates,
-          periodCount: todayCount,
-        )?.at ??
-        candidate;
-    if (at == null) return null;
-    return MemNotifyAt._(at);
+    final withoutBase = _notificationAt(
+      scheduledNotifications,
+      startOfToday,
+      null,
+      rates,
+    );
+    final periodAt = _periodAtValue(period, startOfToday);
+    return MemNotifyAtSchedule._(
+      _laterOf(periodAt, withBase),
+      withBase: withBase,
+      withoutBase: withoutBase,
+      periodAt: periodAt,
+      startOfToday: startOfToday,
+      scheduledNotifications: scheduledNotifications,
+      target: target,
+      rates: rates,
+    );
   }
 
   static MemNotifyAt? repeat({
@@ -185,7 +173,7 @@ class MemNotifyAt {
     );
   }
 
-  static DateTime? _periodAt(
+  static DateTime? _periodAtValue(
     DateAndTimePeriod? period,
     DateTime startOfToday,
   ) =>
@@ -277,5 +265,60 @@ class MemNotifyAt {
   static bool _sameLogicalDay(DateTime a, DateTime b, TimeOfDay startOfDay) {
     final day = _timed(a).logicalDay(startOfDay);
     return _timed(b).isSameLogicalDay(day, startOfDay);
+  }
+}
+
+class MemNotifyAtSchedule {
+  final DateTime? at;
+  final DateTime? _withBase;
+  final DateTime? _withoutBase;
+  final DateTime? _periodAt;
+  final DateTime _startOfToday;
+  final Iterable<MemNotification>? _scheduledNotifications;
+  final Target? _target;
+  final Iterable<Rate> _rates;
+
+  MemNotifyAtSchedule._(
+    this.at, {
+    required DateTime? withBase,
+    required DateTime? withoutBase,
+    required DateTime? periodAt,
+    required DateTime startOfToday,
+    required Iterable<MemNotification>? scheduledNotifications,
+    required Target? target,
+    required Iterable<Rate> rates,
+  })  : _withBase = withBase,
+        _withoutBase = withoutBase,
+        _periodAt = periodAt,
+        _startOfToday = startOfToday,
+        _scheduledNotifications = scheduledNotifications,
+        _target = target,
+        _rates = rates;
+
+  DateTime? after(Act? act, {required int periodCount}) {
+    final chosen = MemNotifyAt._choose(
+      withBase: _withBase,
+      withoutBase: _withoutBase,
+      startOfDay: TimeOfDay.fromDateTime(_startOfToday),
+      target: _target,
+      rates: _rates,
+      todayCount: periodCount,
+      latestAct: act,
+    );
+    final candidate = MemNotifyAt._afterSkipFloor(
+      MemNotifyAt._laterOf(_periodAt, chosen),
+      act,
+      _scheduledNotifications,
+      _rates,
+    );
+    return ClearedTargetDay.of(
+          notifyAt: candidate,
+          startOfToday: _startOfToday,
+          scheduledNotifications: _scheduledNotifications,
+          target: _target,
+          rates: _rates,
+          periodCount: periodCount,
+        )?.at ??
+        candidate;
   }
 }
