@@ -21,7 +21,8 @@ void main() {
       endWhen: DateAndTime(2026, 11, 8, 13),
     );
 
-    test('covers week, month, and multi-day count rates and ignores 1 per N days',
+    test(
+        'covers week, month, year, and multi-day count rates and ignores 1 per N days',
         () {
       final weekly = Rate(
         type: TargetType.equalTo,
@@ -36,6 +37,13 @@ void main() {
         unit: TargetUnit.count,
         amount: threeTimes,
         periodUnit: PeriodUnit.month,
+      );
+      final yearly = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.year,
       );
       final threePerTwoDays = Rate(
         type: TargetType.equalTo,
@@ -71,6 +79,16 @@ void main() {
       );
       expect(monthPeriod?.start, DateAndTime(2026, 10, 10, 5, 0));
       expect(monthPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
+
+      final yearPeriod = ClearedTargetDay.countPeriod(
+        rates: [yearly],
+        latestAct: latestAct,
+        scheduleAnchorAct: latestAct,
+        startOfDay: startOfDay,
+        now: now,
+      );
+      expect(yearPeriod?.start, DateAndTime(2025, 11, 10, 5, 0));
+      expect(yearPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
 
       final multiDayPeriod = ClearedTargetDay.countPeriod(
         rates: [threePerTwoDays],

@@ -803,6 +803,45 @@ void main() {
       );
     });
 
+    test('moves a reached monthly or yearly count off today and keeps unmet on today',
+        () {
+      // 回。月次・年次の目標値
+      const periodTargetValue = 3;
+      // 回。目標値未満
+      const belowPeriodTarget = 2;
+
+      for (final unit in [PeriodUnit.month, PeriodUnit.year]) {
+        final rate = Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: 1,
+          unit: TargetUnit.count,
+          amount: periodTargetValue,
+          periodUnit: unit,
+        );
+
+        expect(
+          memEnded(1, DateTime(2024, 10, 11, laterNotifyHour))
+              .memListSectionDate(
+            startOfToday,
+            repeatAt(1, notifyHour),
+            rates: [rate],
+            todayCount: periodTargetValue,
+          ),
+          DateAndTime(2024, 10, 13),
+        );
+        expect(
+          memEnded(1, DateTime(2024, 10, 11, laterNotifyHour))
+              .memListSectionDate(
+            startOfToday,
+            repeatAt(1, notifyHour),
+            rates: [rate],
+            todayCount: belowPeriodTarget,
+          ),
+          DateAndTime(2024, 10, 12),
+        );
+      }
+    });
+
     test('moves a reached multi-day rate off today and keeps unmet on today',
         () {
       // 日。2日に3回の複数日目標
