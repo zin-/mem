@@ -111,5 +111,112 @@ void main() {
         isNull,
       );
     });
+
+    test('uses the current week when there is no finished act', () {
+      final weekly = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.week,
+      );
+
+      final weekPeriod = CountPeriod.of(
+        rates: [weekly],
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
+      )?.period;
+
+      expect(weekPeriod?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(weekPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('starts a multi-day period before today when there is no anchor', () {
+      // 日。アンカーが無いとき、今日を含む期間の先頭は今日の2日前
+      const threeDays = 3;
+      // 回。3日に2回の目標値
+      const twoTimes = 2;
+      final twoPerThreeDays = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: threeDays,
+        unit: TargetUnit.count,
+        amount: twoTimes,
+        periodUnit: PeriodUnit.day,
+      );
+
+      final period = CountPeriod.of(
+        rates: [twoPerThreeDays],
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
+      )?.period;
+
+      expect(period?.start, DateAndTime(2026, 11, 7, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('ignores time and short count rates and still uses a later week', () {
+      final weekly = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.week,
+      );
+      final time = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.time,
+        amount: 1,
+        periodUnit: PeriodUnit.hour,
+      );
+      // 分。1分に1回は回数の期間にならない
+      const oneMinute = 1;
+      final perMinute = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: oneMinute,
+        unit: TargetUnit.count,
+        amount: 1,
+        periodUnit: PeriodUnit.minute,
+      );
+      final perHour = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: 1,
+        periodUnit: PeriodUnit.hour,
+      );
+      final lifetime = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: 1,
+        unit: TargetUnit.count,
+        amount: null,
+        periodUnit: PeriodUnit.all,
+      );
+
+      for (final rate in [time, perMinute, perHour, lifetime]) {
+        expect(
+          CountPeriod.of(
+            rates: [rate],
+            latestAct: latestAct,
+            startOfDay: startOfDay,
+            now: now,
+          ),
+          isNull,
+        );
+      }
+
+      final weekPeriod = CountPeriod.of(
+        rates: [perMinute, weekly],
+        latestAct: latestAct,
+        scheduleAnchorAct: latestAct,
+        startOfDay: startOfDay,
+        now: now,
+      )?.period;
+
+      expect(weekPeriod?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(weekPeriod?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
   });
 }

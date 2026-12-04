@@ -328,15 +328,15 @@ class MemNotifyAtSchedule {
 
     final notifications = _scheduledNotifications ?? const <MemNotification>[];
     final nextStart = _startOfToday.add(const Duration(days: 1));
-    return notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
-        ? notifyAt.add(const Duration(days: 1))
+    final next = notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
+        ? null
         : MemNotification.nextNotifyAt(
-              notifications,
-              nextStart,
-              null,
-              rates: _rates,
-            ) ??
-            notifyAt.add(const Duration(days: 1));
+            notifications,
+            nextStart,
+            null,
+            rates: _rates,
+          );
+    return next ?? notifyAt.add(const Duration(days: 1));
   }
 
   static bool _isClearedTarget(Rate rate) =>

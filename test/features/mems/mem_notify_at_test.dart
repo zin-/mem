@@ -3,6 +3,8 @@ import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem_notify_at.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 
 void main() {
   // 秒。09:00 の繰り返し通知
@@ -42,6 +44,23 @@ void main() {
     );
 
     expect(schedule.at, todayAtNine);
+    expect(
+      schedule.after(null, periodCount: weeklyTargetCount),
+      tomorrowAtNine,
+    );
+  });
+
+  test('after moves a met count to the next day when nothing is scheduled', () {
+    final schedule = MemNotifyAt.of(
+      period: DateAndTimePeriod(
+        start: DateAndTime.from(todayAtNine, timeOfDay: todayAtNine),
+      ),
+      scheduleAnchor: null,
+      startOfToday: startOfToday,
+      memNotifications: const [],
+      rates: [threePerWeek],
+    );
+
     expect(
       schedule.after(null, periodCount: weeklyTargetCount),
       tomorrowAtNine,

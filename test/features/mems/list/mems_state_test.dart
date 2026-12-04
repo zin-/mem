@@ -172,6 +172,27 @@ void main() {
         memIdsIn: anyNamed('memIdsIn'),
       ));
     });
+
+    test('skips an id that does not ship', () async {
+      const missingId = 2;
+      when(mockMemRepository.ship(
+        id: missingId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => []);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+
+      await notifier.loadRepeatedNotifications([missingId]);
+
+      expect(container.read(memEntitiesProvider), isEmpty);
+      verify(mockMemRepository.ship(
+        id: missingId,
+        loadLatestAct: true,
+      )).called(1);
+      verifyNever(mockMemRepository.repeatedNotificationsByMemId(any));
+    });
   });
 
   group('loadMemList', () {

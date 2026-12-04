@@ -1,7 +1,9 @@
 import '../../../entity_factories.dart';
 import 'helpers.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mem/databases/database.dart' hide Act, Mem, Rate, Target;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
@@ -13,8 +15,10 @@ import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
+import 'package:mem/framework/singleton.dart';
 
 void main() {
   group('compareMemListEntries', () {
@@ -351,6 +355,55 @@ void main() {
 
       container.read(searchTextProvider.notifier).updatedBy('Alp');
       expect(sortedMemIds(container), [memoOnly.id]);
+    });
+  });
+
+  group('listPeriodCountByMemIdProvider', () {
+    test('counts a week rate and omits a mem that has no count period',
+        () async {
+      final db = AppDatabase.memory();
+      await Migrator(db).createAll();
+      DriftDatabaseAccessor.reset();
+      Singleton.override<DriftDatabaseAccessor>(
+        DriftDatabaseAccessor.withDatabase(db),
+      );
+      addTearDown(() async {
+        await db.close();
+        DriftDatabaseAccessor.reset();
+      });
+
+      final createdAt = DateTime(2024, 6, 1);
+      // 回。週の目標値
+      const threeTimes = 3;
+      final weekly = savedMem(
+        id: 1,
+        name: 'weekly',
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: 1,
+            unit: TargetUnit.count,
+            amount: threeTimes,
+            periodUnit: PeriodUnit.week,
+          ),
+        ],
+      );
+      final plain = savedMem(
+        id: 2,
+        name: 'plain',
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      );
+      final container = memListTestContainer([weekly, plain]);
+      addTearDown(container.dispose);
+
+      expect(
+        await container.read(listPeriodCountByMemIdProvider.future),
+        {weekly.id: 0},
+      );
     });
   });
 

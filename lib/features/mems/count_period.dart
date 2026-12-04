@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/count_reference_act.dart';
@@ -20,38 +19,37 @@ class CountPeriod {
     required TimeOfDay startOfDay,
     required DateTime now,
   }) {
-    final rate = rates.firstWhereOrNull(_isTarget);
-    if (rate == null) return null;
     final current = DateAndTime.from(now, timeOfDay: now);
-    final period = switch (rate.periodUnit) {
-      PeriodUnit.week => CountReferenceAct.of(
-            latestAct: latestAct,
-            scheduleAnchorAct: scheduleAnchorAct,
-          )?.week(now, startOfDay) ??
-          Period.aWeek.toPeriod(current, startOfDay),
-      PeriodUnit.month => Period.aMonth.toPeriod(current, startOfDay),
-      PeriodUnit.year => Period.aYear.toPeriod(current, startOfDay),
-      PeriodUnit.day => _multiDayPeriod(
-          rate.periodUnitCount,
-          scheduleAnchorAct ?? latestAct,
-          startOfDay,
-          now,
-        ),
-      PeriodUnit.minute || PeriodUnit.hour || PeriodUnit.all => null,
-    };
-    if (period == null) return null;
-    return CountPeriod._(period);
-  }
-
-  static bool _isTarget(Rate rate) =>
-      rate.unit == TargetUnit.count &&
-      switch (rate.periodUnit) {
-        PeriodUnit.day =>
-          rate.periodUnitCount > minimumNaturalAmount &&
-              (rate.amount ?? 0) > minimumNaturalAmount,
-        PeriodUnit.week || PeriodUnit.month || PeriodUnit.year => true,
-        PeriodUnit.minute || PeriodUnit.hour || PeriodUnit.all => false,
+    for (final rate in rates) {
+      if (rate.unit != TargetUnit.count) continue;
+      final period = switch (rate.periodUnit) {
+        PeriodUnit.week => CountReferenceAct.of(
+              latestAct: latestAct,
+              scheduleAnchorAct: scheduleAnchorAct,
+            )?.week(now, startOfDay) ??
+            Period.aWeek.toPeriod(current, startOfDay),
+        PeriodUnit.month => Period.aMonth.toPeriod(current, startOfDay),
+        PeriodUnit.year => Period.aYear.toPeriod(current, startOfDay),
+        PeriodUnit.day
+            when rate.periodUnitCount > minimumNaturalAmount &&
+                (rate.amount ?? 0) > minimumNaturalAmount =>
+          _multiDayPeriod(
+            rate.periodUnitCount,
+            scheduleAnchorAct ?? latestAct,
+            startOfDay,
+            now,
+          ),
+        PeriodUnit.day ||
+        PeriodUnit.minute ||
+        PeriodUnit.hour ||
+        PeriodUnit.all =>
+          null,
       };
+      if (period == null) continue;
+      return CountPeriod._(period);
+    }
+    return null;
+  }
 
   static DateAndTimePeriod _multiDayPeriod(
     int days,
