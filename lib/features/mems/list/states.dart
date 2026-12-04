@@ -153,6 +153,8 @@ class MemList extends _$MemList {
       );
 }
 
+// FIXME ここでいろんな情報を使って比較するべきではない
+// Memごとの次の時間？を導出しておき、比較自体は単純いすることが望ましい
 int compareMemListEntries(
   MemEntity a,
   MemEntity b, {
