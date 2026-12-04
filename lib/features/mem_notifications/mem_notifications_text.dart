@@ -31,10 +31,11 @@ class MemNotificationText extends ConsumerWidget {
               (mems) => mems.singleWhereOrNull((entity) => entity.id == _memId),
             ),
           );
-          final saved = mem?.repeatedNotifications
-              ?.map((notification) => notification.toDomain());
+
           return _MemNotificationText(
-            saved ?? const <MemNotification>[],
+            mem?.repeatedNotifications
+                    ?.map((notification) => notification.toDomain()) ??
+                const <MemNotification>[],
             ref.watch(preferenceProvider(startOfDayKey)),
             mem,
             _listAt,
