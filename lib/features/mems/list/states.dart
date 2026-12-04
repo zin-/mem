@@ -134,6 +134,38 @@ final listPeriodCountByMemIdProvider =
   }();
 });
 
+@Riverpod()
+class MemList extends _$MemList {
+  @override
+  List<MemEntity> build() => d(
+        () {
+          ref.listen(loadMemListProvider, (_, __) {});
+
+          final filtered = ref.watch(_filteredMemsProvider);
+          final savedMemNotifications =
+              ref.watch(savedMemNotificationsProvider);
+          final periodCountByMemId =
+              ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
+
+          final startOfToday = DateTimeExt.startOfToday(
+            ref.watch(preferenceProvider(startOfDayKey)),
+          );
+
+          return filtered
+              .sorted(
+                (a, b) => compareMemListEntries(
+                  a,
+                  b,
+                  startOfToday: startOfToday,
+                  savedMemNotifications: savedMemNotifications,
+                  periodCountByMemId: periodCountByMemId,
+                ),
+              )
+              .toList();
+        },
+      );
+}
+
 int compareMemListEntries(
   MemEntity a,
   MemEntity b, {
@@ -208,38 +240,6 @@ int compareMemListEntries(
   }
 
   return a.id.compareTo(b.id);
-}
-
-@Riverpod()
-class MemList extends _$MemList {
-  @override
-  List<MemEntity> build() => d(
-        () {
-          ref.listen(loadMemListProvider, (_, __) {});
-
-          final filtered = ref.watch(_filteredMemsProvider);
-          final savedMemNotifications =
-              ref.watch(savedMemNotificationsProvider);
-          final periodCountByMemId =
-              ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
-
-          final startOfToday = DateTimeExt.startOfToday(
-            ref.watch(preferenceProvider(startOfDayKey)),
-          );
-
-          return filtered
-              .sorted(
-                (a, b) => compareMemListEntries(
-                  a,
-                  b,
-                  startOfToday: startOfToday,
-                  savedMemNotifications: savedMemNotifications,
-                  periodCountByMemId: periodCountByMemId,
-                ),
-              )
-              .toList();
-        },
-      );
 }
 
 final savedMemNotificationsProvider = StateNotifierProvider.autoDispose<
