@@ -141,15 +141,15 @@ class MemList extends _$MemList {
         () {
           ref.listen(loadMemListProvider, (_, __) {});
 
+          final startOfToday = DateTimeExt.startOfToday(
+            ref.watch(preferenceProvider(startOfDayKey)),
+          );
+
           final filtered = ref.watch(_filteredMemsProvider);
           final savedMemNotifications =
               ref.watch(savedMemNotificationsProvider);
           final periodCountByMemId =
               ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
-
-          final startOfToday = DateTimeExt.startOfToday(
-            ref.watch(preferenceProvider(startOfDayKey)),
-          );
 
           return filtered
               .sorted(
