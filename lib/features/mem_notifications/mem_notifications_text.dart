@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -9,8 +9,6 @@ import 'package:mem/framework/date_and_time/weekday.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/detail/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/values/colors.dart';
@@ -27,25 +25,21 @@ class MemNotificationText extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
-        () => _MemNotificationText(
-          ref.watch(memNotificationsByMemIdProvider(_memId)),
-          ref.watch(preferenceProvider(startOfDayKey)),
-          ref.watch(
+        () {
+          final mem = ref.watch(
             memEntitiesProvider.select(
-              (mems) => mems
-                  .singleWhereOrNull((e) => e.id == _memId)
-                  ?.resolvedScheduleAnchor,
+              (mems) => mems.singleWhereOrNull((entity) => entity.id == _memId),
             ),
-          ),
-          ref.watch(
-            memEntitiesProvider.select(
-              (mems) =>
-                  mems.singleWhereOrNull((e) => e.id == _memId)?.rates ??
-                  const <Rate>[],
-            ),
-          ),
-          _listAt,
-        ),
+          );
+          final saved = mem?.repeatedNotifications
+              ?.map((notification) => notification.toDomain());
+          return _MemNotificationText(
+            saved ?? const <MemNotification>[],
+            ref.watch(preferenceProvider(startOfDayKey)),
+            mem,
+            _listAt,
+          );
+        },
         {
           '_memId': _memId,
           '_listAt': _listAt,
@@ -54,17 +48,15 @@ class MemNotificationText extends ConsumerWidget {
 }
 
 class _MemNotificationText extends StatelessWidget {
-  final Iterable<MemNotificationEntityV1> _memNotificationEntities;
+  final Iterable<MemNotification> _notifications;
   final TimeOfDay _startOfDay;
-  final Act? _scheduleAnchor;
-  final Iterable<Rate> _rates;
+  final MemEntity? _mem;
   final DateTime? _listAt;
 
   const _MemNotificationText(
-    this._memNotificationEntities,
+    this._notifications,
     this._startOfDay,
-    this._scheduleAnchor,
-    this._rates,
+    this._mem,
     this._listAt,
   );
 
@@ -76,29 +68,25 @@ class _MemNotificationText extends StatelessWidget {
           final locale = Localizations.localeOf(context);
 
           final enables =
-              _memNotificationEntities.where((e) => e.value.isEnabled());
+              _notifications.where((notification) => notification.isEnabled());
 
           final oneLine = MemNotification.toOneLine(
-            enables.map((e) => e.value),
+            enables,
             (weekday) => weekdayLabel(localizations, locale, weekday),
             weekdaysInLocalizedOrder(localizations),
             l10n.afterActStartedNotificationText,
             (time) => time.format(context),
           );
           final nextNotifyAt = MemNotification.nextNotifyAt(
-            enables.map((e) => e.value),
+            enables,
             DateTimeExt.startOfToday(_startOfDay),
-            _scheduleAnchor,
-            rates: _rates,
+            _mem?.resolvedScheduleAnchor,
+            rates: _mem?.rates ?? const <Rate>[],
           );
-          final repeatMemNotification = enables
-              .map((e) => e.value)
-              .whereType<RepeatMemNotification>()
-              .singleOrNull;
-          final nDayMemNotification = enables
-              .map((e) => e.value)
-              .whereType<RepeatByNDayMemNotification>()
-              .singleOrNull;
+          final repeatMemNotification =
+              enables.whereType<RepeatMemNotification>().singleOrNull;
+          final nDayMemNotification =
+              enables.whereType<RepeatByNDayMemNotification>().singleOrNull;
           final listAt = _listAt;
           final shownAt = listAt ?? nextNotifyAt;
 
@@ -137,7 +125,7 @@ class _MemNotificationText extends StatelessWidget {
                 );
         },
         {
-          '_memNotificationEntities': _memNotificationEntities,
+          '_notifications': _notifications,
           '_startOfDay': _startOfDay,
           '_listAt': _listAt,
         },

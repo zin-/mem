@@ -104,6 +104,16 @@ Mem _memEndedDaysBefore(int memId, int days) {
   );
 }
 
+MemEntity _memWithNotification(
+  Mem mem,
+  SavedMemNotificationEntityV1 notification, {
+  Target? target,
+}) =>
+    savedMemFromDomain(mem).updatedWith(
+      repeatedNotifications: () => [notification.toEntityV2()],
+      target: target == null ? null : () => target,
+    );
+
 Future<void> _pumpMemListCount(
   WidgetTester tester, {
   required int memId,
@@ -353,11 +363,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(pausedMem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(pausedMem, notification),
+              ]),
+            ),
             actEntitiesProvider.overrideWith(() => _FakeActEntities()),
           ],
           child: MaterialApp(
@@ -389,12 +399,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
-            // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(baseMem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -407,6 +416,57 @@ void main() {
 
       expect(find.byIcon(Icons.stop), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    });
+
+    testWidgets(
+        'row status and subtitle use the notification stored on the entity',
+        (tester) async {
+      // 時。entity に載せる繰り返し時刻
+      const entityNotifyHour = 9;
+      final now = DateTime.now();
+      final notification = savedMemNotification(
+        id: 1,
+        memId: memId,
+        type: MemNotificationType.repeat,
+        timeOfDaySeconds: entityNotifyHour * Duration.secondsPerHour,
+        message: 'Repeat',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            memNotificationsByMemIdProvider(memId).overrideWith(
+              (ref) => throw StateError('memNotificationsByMemIdProvider'),
+            ),
+            memEntitiesProvider.overrideWith(
+              () => _FakeMemEntities([
+                savedMemFromDomain(baseMem).updatedWith(
+                  repeatedNotifications: () => [notification.toEntityV2()],
+                ),
+              ]),
+            ),
+            preferenceProvider(startOfDayKey)
+                .overrideWith(() => _FakeStartOfDay()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MemListItemView(baseMem),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.stop), findsOneWidget);
+      final context = tester.element(find.byType(MemListItemSubtitle));
+      expect(
+        find.text(
+          const TimeOfDay(hour: entityNotifyHour, minute: 0).format(context),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('displays checkmark when mem is done', (tester) async {
@@ -503,12 +563,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
-            // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(baseMem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -539,12 +598,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
-            // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(baseMem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -574,12 +632,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
-            // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(baseMem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -640,11 +697,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(mem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(mem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -686,11 +743,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(mem)])),
+              () => _FakeMemEntities([
+                _memWithNotification(mem, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -734,11 +791,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(memWithPeriod)])),
+              () => _FakeMemEntities([
+                _memWithNotification(memWithPeriod, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -782,11 +839,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(
-                    [notification])),
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(memWithPeriod)])),
+              () => _FakeMemEntities([
+                _memWithNotification(memWithPeriod, notification),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -879,11 +936,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(baseMem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -921,11 +978,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(mem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(mem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -966,11 +1023,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(mem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(mem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -1006,11 +1063,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(baseMem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -1055,11 +1112,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(mem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(mem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -1100,11 +1157,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(mem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(mem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -1142,11 +1199,11 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith((ref) =>
-                  ListValueStateNotifier<MemNotificationEntityV1>(
-                      [notification])),
               memEntitiesProvider.overrideWith(
-                  () => _FakeMemEntities([savedMemFromDomain(mem)])),
+                () => _FakeMemEntities([
+                  _memWithNotification(mem, notification),
+                ]),
+              ),
               actEntitiesProvider.overrideWith(() => fakeActEntities),
             ],
             child: MaterialApp(
@@ -1803,27 +1860,25 @@ void main() {
         required int todayCount,
       }) async {
         final now = DateTime.now();
+        final notification = savedMemNotification(
+          id: 1,
+          memId: memId,
+          type: MemNotificationType.repeat,
+          timeOfDaySeconds: notify.hour * Duration.secondsPerHour +
+              notify.minute * Duration.secondsPerMinute,
+          message: 'Repeat',
+          createdAt: now,
+          updatedAt: now,
+        );
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  savedMemNotification(
-                    id: 1,
-                    memId: memId,
-                    type: MemNotificationType.repeat,
-                    timeOfDaySeconds: notify.hour * Duration.secondsPerHour +
-                        notify.minute * Duration.secondsPerMinute,
-                    message: 'Repeat',
-                    createdAt: now,
-                    updatedAt: now,
-                  ),
-                ]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
-                  savedMemFromDomain(mem).updatedWith(
-                    target: () => intervalTarget(),
+                  _memWithNotification(
+                    mem,
+                    notification,
+                    target: intervalTarget(),
                   ),
                 ]),
               ),
@@ -1953,30 +2008,28 @@ void main() {
         _FakeActEntities? actEntities,
       }) async {
         final now = DateTime.now();
+        final notification = withNotification
+            ? savedMemNotification(
+                id: 1,
+                memId: memId,
+                type: MemNotificationType.repeat,
+                timeOfDaySeconds: repeatNotifyHour * Duration.secondsPerHour,
+                message: 'Repeat',
+                createdAt: now,
+                updatedAt: now,
+              )
+            : null;
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                  withNotification
-                      ? [
-                          savedMemNotification(
-                            id: 1,
-                            memId: memId,
-                            type: MemNotificationType.repeat,
-                            timeOfDaySeconds:
-                                repeatNotifyHour * Duration.secondsPerHour,
-                            message: 'Repeat',
-                            createdAt: now,
-                            updatedAt: now,
-                          ),
-                        ]
-                      : [],
-                ),
-              ),
               memEntitiesProvider.overrideWith(
                 () =>
-                    memEntities ?? _FakeMemEntities([savedMemFromDomain(mem)]),
+                    memEntities ??
+                    _FakeMemEntities([
+                      notification == null
+                          ? savedMemFromDomain(mem)
+                          : _memWithNotification(mem, notification),
+                    ]),
               ),
               parentMemIdsWithUndoneChildrenProvider.overrideWithValue(
                 parentIds ?? {memId},
