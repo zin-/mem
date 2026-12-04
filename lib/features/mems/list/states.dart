@@ -34,43 +34,36 @@ class MemListFilterState extends _$MemListFilterState {
       );
 }
 
-final _filteredMemsProvider = StateNotifierProvider.autoDispose<
-    ListValueStateNotifier<MemEntity>, List<MemEntity>>(
-  (ref) {
-    final savedMemEntities = ref.watch(memEntitiesProvider);
-    final filter = ref.watch(memListFilterStateProvider);
-    final searchText = ref.watch(searchTextProvider);
+@Riverpod()
+class _FilteredMems extends _$FilteredMems {
+  @override
+  List<MemEntity> build() => v(() {
+        final savedMemEntities = ref.watch(memEntitiesProvider);
+        final filter = ref.watch(memListFilterStateProvider);
+        final searchText = ref.watch(searchTextProvider);
 
-    bool matchesSearch(MemEntity mem, String text) {
-      if (mem.name.contains(text)) {
-        return true;
-      }
-      final items = mem.items;
-      if (items == null) {
-        return false;
-      }
-      return items.any(
-        (item) => item.type == MemItemType.memo && item.value.contains(text),
-      );
-    }
+        bool matchesSearch(MemEntity mem, String text) {
+          if (mem.name.contains(text)) {
+            return true;
+          }
+          final items = mem.items;
+          if (items == null) {
+            return false;
+          }
+          return items.any(
+            (item) =>
+                item.type == MemItemType.memo && item.value.contains(text),
+          );
+        }
 
-    return ListValueStateNotifier(
-      v(
-        () => savedMemEntities.where((mem) {
+        return savedMemEntities.where((mem) {
           if (searchText == null || searchText.isEmpty) {
             return filter.matches(mem);
           }
           return matchesSearch(mem, searchText);
-        }).toList(),
-        {
-          'savedMemEntities': savedMemEntities,
-          'filter': filter,
-          'searchText': searchText,
-        },
-      ),
-    );
-  },
-);
+        }).toList();
+      });
+}
 
 final loadMemListProvider = FutureProvider.autoDispose<void>((ref) {
   final filter = ref.watch(memListFilterStateProvider);
@@ -137,7 +130,7 @@ final listPeriodCountByMemIdProvider =
 @Riverpod()
 class MemList extends _$MemList {
   @override
-  List<MemEntity> build() => d(
+  List<MemEntity> build() => v(
         () {
           ref.listen(loadMemListProvider, (_, __) {});
 
