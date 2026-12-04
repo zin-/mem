@@ -128,7 +128,7 @@ class MemNotificationEntity implements Entity<int> {
         row.archivedAt,
       );
 
-  MemNotification toDomain() => MemNotification(
+  MemNotification toDomain() => MemNotification.by(
         memId,
         type,
         time,

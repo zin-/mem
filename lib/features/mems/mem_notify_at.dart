@@ -16,46 +16,43 @@ class MemNotifyAt {
 
   MemNotifyAt._(this.at);
 
-  static MemNotifyAt? of({
+  static MemNotifyAt? from(DateTime? at) =>
+      at == null ? null : MemNotifyAt._(at);
+
+  static MemNotifyAtSchedule of({
     required DateAndTimePeriod? period,
     required Act? scheduleAnchor,
     required DateTime startOfToday,
     Iterable<MemNotification>? memNotifications,
-    Act? latestAct,
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
   }) {
-    final scheduledNotifications = memNotifications?.where(
-      (e) => e.isEnabled() && !e.isAfterActStarted(),
-    );
-    final chosen = _choose(
-      withBase: _notificationAt(
-        scheduledNotifications,
-        startOfToday,
-        scheduleAnchor,
-        rates,
-      ),
-      withoutBase: _notificationAt(
-        scheduledNotifications,
-        startOfToday,
-        null,
-        rates,
-      ),
-      startOfDay: TimeOfDay.fromDateTime(startOfToday),
-      target: target,
-      rates: rates,
-      todayCount: todayCount,
-      latestAct: latestAct,
-    );
-    final at = _afterSkipFloor(
-      _laterOf(_periodAt(period, startOfToday), chosen),
-      latestAct,
+    final scheduledNotifications = memNotifications
+        ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
+        .toList();
+    final withBase = _notificationAt(
       scheduledNotifications,
+      startOfToday,
+      scheduleAnchor,
       rates,
     );
-    if (at == null) return null;
-    return MemNotifyAt._(at);
+    final withoutBase = _notificationAt(
+      scheduledNotifications,
+      startOfToday,
+      null,
+      rates,
+    );
+    final periodAt = _periodAtValue(period, startOfToday);
+    return MemNotifyAtSchedule._(
+      _laterOf(periodAt, withBase),
+      withBase: withBase,
+      withoutBase: withoutBase,
+      periodAt: periodAt,
+      startOfToday: startOfToday,
+      scheduledNotifications: scheduledNotifications,
+      target: target,
+      rates: rates,
+    );
   }
 
   static MemNotifyAt? repeat({
@@ -175,7 +172,7 @@ class MemNotifyAt {
     );
   }
 
-  static DateTime? _periodAt(
+  static DateTime? _periodAtValue(
     DateAndTimePeriod? period,
     DateTime startOfToday,
   ) =>
@@ -268,4 +265,90 @@ class MemNotifyAt {
     final day = _timed(a).logicalDay(startOfDay);
     return _timed(b).isSameLogicalDay(day, startOfDay);
   }
+}
+
+class MemNotifyAtSchedule {
+  final DateTime? at;
+  final DateTime? _withBase;
+  final DateTime? _withoutBase;
+  final DateTime? _periodAt;
+  final DateTime _startOfToday;
+  final Iterable<MemNotification>? _scheduledNotifications;
+  final Target? _target;
+  final Iterable<Rate> _rates;
+
+  MemNotifyAtSchedule._(
+    this.at, {
+    required DateTime? withBase,
+    required DateTime? withoutBase,
+    required DateTime? periodAt,
+    required DateTime startOfToday,
+    required Iterable<MemNotification>? scheduledNotifications,
+    required Target? target,
+    required Iterable<Rate> rates,
+  })  : _withBase = withBase,
+        _withoutBase = withoutBase,
+        _periodAt = periodAt,
+        _startOfToday = startOfToday,
+        _scheduledNotifications = scheduledNotifications,
+        _target = target,
+        _rates = rates;
+
+  DateTime? after(Act? act, {required int periodCount}) {
+    final chosen = MemNotifyAt._choose(
+      withBase: _withBase,
+      withoutBase: _withoutBase,
+      startOfDay: TimeOfDay.fromDateTime(_startOfToday),
+      target: _target,
+      rates: _rates,
+      todayCount: periodCount,
+      latestAct: act,
+    );
+    final candidate = MemNotifyAt._afterSkipFloor(
+      MemNotifyAt._laterOf(_periodAt, chosen),
+      act,
+      _scheduledNotifications,
+      _rates,
+    );
+    return _afterClearedTargetDay(candidate, periodCount);
+  }
+
+  DateTime? _afterClearedTargetDay(DateTime? notifyAt, int periodCount) {
+    if (notifyAt == null) return null;
+    final targetRate = _target == null ? null : Rate.ofTarget(_target);
+    final effectiveRates =
+        _rates.isNotEmpty ? _rates : [if (targetRate != null) targetRate];
+    if (!effectiveRates.any((rate) => _isReached(rate, periodCount))) {
+      return notifyAt;
+    }
+    final startOfDay = TimeOfDay.fromDateTime(_startOfToday);
+    if (!MemNotifyAt._sameLogicalDay(notifyAt, _startOfToday, startOfDay)) {
+      return notifyAt;
+    }
+
+    final notifications = _scheduledNotifications ?? const <MemNotification>[];
+    final nextStart = _startOfToday.add(const Duration(days: 1));
+    final next = notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
+        ? null
+        : MemNotification.nextNotifyAt(
+            notifications,
+            nextStart,
+            null,
+            rates: _rates,
+          );
+    return next ?? notifyAt.add(const Duration(days: 1));
+  }
+
+  static bool _isClearedTarget(Rate rate) =>
+      rate.unit == TargetUnit.count &&
+      switch (rate.periodUnit) {
+        PeriodUnit.day =>
+          rate.periodUnitCount > minimumNaturalAmount &&
+              (rate.amount ?? 0) > minimumNaturalAmount,
+        PeriodUnit.week || PeriodUnit.month || PeriodUnit.year => true,
+        PeriodUnit.minute || PeriodUnit.hour || PeriodUnit.all => false,
+      };
+
+  static bool _isReached(Rate rate, int count) =>
+      _isClearedTarget(rate) && count >= rate.measure;
 }

@@ -168,7 +168,7 @@ class MemRepository extends DriftRepository
     if (rows.isEmpty) return [];
     final memIds = rows.map((row) => row.id);
     final itemsByMemId = await _itemsByMemId(memIds);
-    final notificationsByMemId = await _repeatedNotificationsByMemId(memIds);
+    final notificationsByMemId = await repeatedNotificationsByMemId(memIds);
     final prePostsBySourceMemId = await _prePostsBySourceMemId(memIds);
     final targetsByMemId = await _targetsByMemId(memIds);
     final ratesByMemId = await _amountsByMemId(memIds);

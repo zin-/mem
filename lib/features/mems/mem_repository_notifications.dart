@@ -57,7 +57,7 @@ mixin MemRepositoryNotifications on DriftRepository {
         },
       );
 
-  Future<Map<int, List<MemNotificationEntity>>> _repeatedNotificationsByMemId(
+  Future<Map<int, List<MemNotificationEntity>>> repeatedNotificationsByMemId(
     Iterable<int> memIds,
   ) async {
     final list = memIds.toSet().toList();

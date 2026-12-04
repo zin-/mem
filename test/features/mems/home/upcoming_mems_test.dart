@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/targets/target.dart';
@@ -41,12 +40,10 @@ void main() {
 
   List<int> ids(
     Iterable<MemEntity> mems, [
-    Iterable<SavedMemNotificationEntityV1> savedMemNotifications = const [],
     Map<int, int> periodCountByMemId = const {},
   ]) =>
       upcomingMems(
         mems,
-        savedMemNotifications,
         now: now,
         startOfToday: startOfToday,
         periodCountByMemId: periodCountByMemId,
@@ -55,17 +52,17 @@ void main() {
   group('upcomingMems', () {
     test('returns the three soonest notifyAt in ascending order', () {
       expect(
-        ids(
-          [
-            at(1, DateTime(2024, 10, 12, 15)),
-            plain(2),
-            at(4, DateTime(2024, 10, 12, 16)),
-            at(3, DateTime(2024, 10, 12, 14)),
-          ],
-          [
-            savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13),
-          ],
-        ),
+        ids([
+          at(1, DateTime(2024, 10, 12, 15)),
+          plain(2).updatedWith(
+            repeatedNotifications: () => [
+              savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13)
+                  .toEntityV2(),
+            ],
+          ),
+          at(4, DateTime(2024, 10, 12, 16)),
+          at(3, DateTime(2024, 10, 12, 14)),
+        ]),
         [2, 3, 1],
       );
     });
@@ -83,17 +80,15 @@ void main() {
 
     test('drops mems whose notifyAt is null', () {
       expect(
-        ids(
-          [
-            plain(1),
-            plain(2),
-            at(3, DateTime(2024, 10, 12, 13)),
-          ],
-          [
-            savedAfterActStartedNotification(id: 1, memId: 2),
-            savedRepeatAtHourNotification(id: 2, memId: 99, hour: 13),
-          ],
-        ),
+        ids([
+          plain(1),
+          plain(2).updatedWith(
+            repeatedNotifications: () => [
+              savedAfterActStartedNotification(id: 1, memId: 2).toEntityV2(),
+            ],
+          ),
+          at(3, DateTime(2024, 10, 12, 13)),
+        ]),
         [3],
       );
     });
@@ -152,16 +147,17 @@ void main() {
           updatedAt: createdAt,
           target: dailyCountTarget,
           latestAct: latestAct,
+        ).updatedWith(
+          repeatedNotifications: () => [
+            savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9)
+                .toEntityV2(),
+          ],
         );
         final laterToday = at(2, DateTime(2024, 10, 12, 15));
-        final notifications = [
-          savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9),
-        ];
 
         expect(
           ids(
             [dailyCountMem, laterToday],
-            notifications,
             {1: belowDailyTarget},
           ),
           // below target → same-day interval (12:00) before laterToday (15:00)
@@ -170,7 +166,6 @@ void main() {
         expect(
           ids(
             [dailyCountMem, laterToday],
-            notifications,
             {1: dailyTarget},
           ),
           // reached → schedule anchor pushes to tomorrow 09:00

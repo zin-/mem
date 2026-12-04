@@ -159,7 +159,7 @@ void main() {
       expect(savedNotifications, hasLength(1));
       expect(savedNotifications!.single.memId, savedMem.id);
       expect(savedNotifications.single.message, 'hello');
-      expect(savedMem.repeatedNotifications, isNull);
+      expect(savedMem.repeatedNotifications, savedNotifications);
 
       final stored = await storedNotifications(savedMem.id);
       expect(stored, hasLength(1));
@@ -191,7 +191,7 @@ void main() {
 
       expect(savedNotifications!.single.id, notification.id);
       expect(savedNotifications.single.message, 'new');
-      expect(savedMem.repeatedNotifications, isNull);
+      expect(savedMem.repeatedNotifications, savedNotifications);
 
       final stored = await storedNotifications(created.id);
       expect(stored, hasLength(1));
@@ -217,7 +217,7 @@ void main() {
         (v) => MemNotification.by(v.memId, v.type, null, v.message),
       );
 
-      final (_, savedNotifications, _, _, _) = await MemService().save((
+      final (_, savedNotifications, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [],
         [
@@ -231,6 +231,7 @@ void main() {
       expect(savedNotifications!.map((notification) => notification.type), [
         MemNotificationType.repeat,
       ]);
+      expect(savedMem.repeatedNotifications, savedNotifications);
 
       final stored = await storedNotifications(created.id);
       expect(stored, hasLength(1));
@@ -265,7 +266,7 @@ void main() {
         ),
       );
 
-      final (_, savedNotifications, _, _, _) = await MemService().save((
+      final (_, savedNotifications, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [],
         [
@@ -283,6 +284,8 @@ void main() {
         null,
         null,
       ));
+
+      expect(savedMem.repeatedNotifications, savedNotifications);
 
       final savedDays = savedNotifications!
           .where((notification) =>
@@ -330,7 +333,7 @@ void main() {
         MemNotification.by(other.id, MemNotificationType.repeat, 60, 'keep'),
       );
 
-      final (_, savedNotifications, _, _, _) = await MemService().save((
+      final (_, savedNotifications, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [],
         null,
@@ -339,6 +342,7 @@ void main() {
       ));
 
       expect(savedNotifications, isEmpty);
+      expect(savedMem.repeatedNotifications, isEmpty);
       expect(await storedNotifications(created.id), isEmpty);
       expect((await storedNotifications(other.id)).single.message, 'keep');
     });

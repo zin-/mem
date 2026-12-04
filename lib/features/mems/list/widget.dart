@@ -10,7 +10,6 @@ import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/nullable.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'app_bar.dart';
@@ -33,7 +32,6 @@ class MemListWidget extends ConsumerWidget {
             mems,
             periodCountByMemId,
             ref.watch(preferenceProvider(startOfDayKey)),
-            ref.watch(savedMemNotificationsProvider),
             () async {
               ref.invalidate(loadMemListProvider);
               await ref.read(loadMemListProvider.future);
@@ -48,7 +46,6 @@ class _MemListWidget extends StatelessWidget {
   final List<MemEntity> _memList;
   final Map<int, int> _periodCountByMemId;
   final TimeOfDay _startOfDay;
-  final Iterable<MemNotificationEntityV1> _memNotifications;
   final Future<void> Function() _onRefresh;
 
   const _MemListWidget(
@@ -56,7 +53,6 @@ class _MemListWidget extends StatelessWidget {
     this._memList,
     this._periodCountByMemId,
     this._startOfDay,
-    this._memNotifications,
     this._onRefresh,
   );
 
@@ -94,18 +90,14 @@ class _MemListWidget extends StatelessWidget {
                 ),
                 ...(hasActMemList[false] ?? [])
                     .groupListsBy(
-                      (element) {
-                        final memNotifications = _memNotifications
-                            .where((e) => e.value.memId == element.id)
-                            .map((e) => e.value);
-                        return element.toDomain().memListSectionDate(
-                              startOfToday,
-                              memNotifications,
-                              target: element.target,
-                              rates: element.rates,
-                              todayCount: _periodCountByMemId[element.id] ?? 0,
-                            );
-                      },
+                      (element) => element.toDomain().memListSectionDate(
+                            startOfToday,
+                            element.repeatedNotifications?.map(
+                                (notification) => notification.toDomain()),
+                            target: element.target,
+                            rates: element.rates,
+                            todayCount: _periodCountByMemId[element.id] ?? 0,
+                          ),
                     )
                     .entries
                     .sorted((a, b) => nullableCompare(a.key, b.key))

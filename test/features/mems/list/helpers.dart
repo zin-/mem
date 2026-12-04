@@ -6,11 +6,9 @@ import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 
 class FakeStartOfDayPreference extends Preference<TimeOfDay> {
   FakeStartOfDayPreference([
@@ -71,6 +69,18 @@ MemNotification repeatAtHourMemNotification(int memId, int hour) =>
       'repeat at $hour:00',
     );
 
+MemEntity withSavedNotifications(
+  MemEntity mem,
+  Iterable<SavedMemNotificationEntityV1> notifications,
+) {
+  final own = [
+    for (final notification in notifications)
+      if (notification.value.memId == mem.id) notification.toEntityV2(),
+  ];
+  if (own.isEmpty) return mem;
+  return mem.updatedWith(repeatedNotifications: () => own);
+}
+
 SavedMemNotificationEntityV1 savedAfterActStartedNotification({
   required int id,
   required int memId,
@@ -109,18 +119,12 @@ ProviderContainer memListTestContainer(
     overrides: [
       preferenceProvider(startOfDayKey)
           .overrideWith(() => FakeStartOfDayPreference(startOfDay)),
-      memEntitiesProvider.overrideWith(() => FakeMemEntities(mems)),
+      memEntitiesProvider.overrideWith(
+        () => FakeMemEntities([
+          for (final mem in mems) withSavedNotifications(mem, notifications),
+        ]),
+      ),
       loadMemListProvider.overrideWith((ref) => Future<void>.value()),
-      memNotificationsProvider.overrideWith(
-        (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-          notifications.toList(),
-        ),
-      ),
-      savedMemNotificationsProvider.overrideWith(
-        (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>(
-          notifications.toList(),
-        ),
-      ),
     ],
   );
 }

@@ -17,7 +17,6 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
-import 'package:mem/framework/view/value_state_notifier.dart';
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
@@ -56,6 +55,15 @@ class _FakePreference extends Preference<TimeOfDay> {
   @override
   TimeOfDay build(PreferenceKey<TimeOfDay> key) =>
       const TimeOfDay(hour: 9, minute: 0);
+}
+
+class _FakeMemList extends MemList {
+  _FakeMemList(this._mems);
+
+  final List<MemEntity> _mems;
+
+  @override
+  List<MemEntity> build() => _mems;
 }
 
 MemEntity _savedMem(int id, String name, {Act? latestAct}) => savedMem(
@@ -105,10 +113,7 @@ void main() {
                 () => _FakeMemEntities([saved1, saved2]),
               ),
               memListProvider.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([
-                  entity1,
-                  entity2,
-                ]),
+                () => _FakeMemList([entity1, entity2]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
@@ -177,10 +182,7 @@ void main() {
                 () => _FakeMemEntities([saved1, saved2]),
               ),
               memListProvider.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([
-                  entity1,
-                  entity2,
-                ]),
+                () => _FakeMemList([entity1, entity2]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([

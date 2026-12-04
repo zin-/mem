@@ -123,15 +123,15 @@ class Mem {
     int todayCount = 0,
   }) =>
       v(
-        () => MemNotifyAt.of(
-          period: period,
-          scheduleAnchor: resolvedScheduleAnchor,
-          startOfToday: startOfToday,
-          memNotifications: memNotifications,
-          latestAct: latestAct,
-          target: target,
-          rates: rates,
-          todayCount: todayCount,
+        () => MemNotifyAt.from(
+          MemNotifyAt.of(
+            period: period,
+            scheduleAnchor: resolvedScheduleAnchor,
+            startOfToday: startOfToday,
+            memNotifications: memNotifications,
+            target: target,
+            rates: rates,
+          ).after(latestAct, periodCount: todayCount),
         ),
         {
           'this': this,

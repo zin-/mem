@@ -11,7 +11,6 @@ import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/transitions.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/mems/list/states.dart';
@@ -19,7 +18,6 @@ import 'package:mem/features/acts/act_status_labels.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/mems/mem_name.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/values/colors.dart';
 
 import 'leading_icon_button.dart';
@@ -48,13 +46,11 @@ class MemListItemView extends ConsumerWidget {
           );
           final target = entity?.target;
           final rates = entity?.progressRates ?? const <Rate>[];
-          final notifications =
-              ref.watch(memNotificationsByMemIdProvider(_mem.id as int));
-          final hasEnabledNotifications = notifications
-              .where(
-                (e) => e is SavedMemNotificationEntityV1 && e.value.isEnabled(),
-              )
-              .isNotEmpty;
+          final notifications = entity?.repeatedNotifications
+              ?.map((notification) => notification.toDomain());
+          final hasEnabledNotifications =
+              notifications?.any((notification) => notification.isEnabled()) ??
+                  false;
           final hasUndoneChildren = ref.watch(
             parentMemIdsWithUndoneChildrenProvider.select(
               (ids) => ids.contains(_mem.id),
@@ -78,7 +74,7 @@ class MemListItemView extends ConsumerWidget {
               : _mem
                   .memListAt(
                     DateTimeExt.startOfToday(startOfDay),
-                    notifications.map((e) => e.value),
+                    notifications,
                     target: target,
                     rates: rates,
                     periodCount: periodCount ?? 0,

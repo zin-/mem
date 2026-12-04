@@ -4,12 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_text.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 
@@ -40,18 +38,22 @@ SavedMemNotificationEntityV1 _notification({
 
 Future<void> _pumpText(
   WidgetTester tester, {
-  required List<MemNotificationEntityV1> notifications,
+  required List<SavedMemNotificationEntityV1> notifications,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        memNotificationsByMemIdProvider(1).overrideWith(
-          (ref) => ListValueStateNotifier(notifications),
-        ),
         preferenceProvider(startOfDayKey).overrideWith(
           () => _FakePreference(),
         ),
-        memEntitiesProvider.overrideWithValue([]),
+        memEntitiesProvider.overrideWithValue([
+          savedMem(id: 1, name: 'mem').updatedWith(
+            repeatedNotifications: () => [
+              for (final notification in notifications)
+                notification.toEntityV2(),
+            ],
+          ),
+        ]),
       ],
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
