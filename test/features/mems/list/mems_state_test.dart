@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../../../entity_factories.dart';
 import 'helpers.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
@@ -39,6 +38,9 @@ void main() {
 
     when(mockMemRepository.shipParentMemIdsWithUndoneChildren())
         .thenAnswer((_) async => <int>{});
+    when(mockMemRepository.repeatedNotificationsByMemId(any)).thenAnswer(
+      (_) async => <int, List<MemNotificationEntity>>{},
+    );
   });
 
   group('upsertSavedMemNotifications', () {
@@ -100,6 +102,139 @@ void main() {
         memId: anyNamed('memId'),
         memIdsIn: argThat(contains(1), named: 'memIdsIn'),
       )).called(1);
+    });
+  });
+
+  group('loadRepeatedNotifications', () {
+    test(
+        'ships a missing id and upserts that mem, and does not query when notifications are already loaded',
+        () async {
+      const loadedId = 1;
+      const missingId = 2;
+      final fixedDate = DateTime(2024, 10, 1);
+      final loadedNotification = repeatAtHourNotificationEntity(
+        id: 1,
+        memId: loadedId,
+        hour: 8,
+        fixedDate: fixedDate,
+      );
+      final loaded = savedMem(
+        id: loadedId,
+        name: 'loaded',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => [loadedNotification],
+      );
+      final shipped = savedMem(
+        id: missingId,
+        name: 'shipped',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => const <MemNotificationEntity>[],
+      );
+
+      when(mockMemRepository.ship(
+        id: missingId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      notifier.upsert([loaded]);
+
+      await notifier.loadRepeatedNotifications([loadedId, missingId]);
+
+      final byId = {
+        for (final mem in container.read(memEntitiesProvider)) mem.id: mem,
+      };
+      expect(byId[loadedId]!.repeatedNotifications, [loadedNotification]);
+      expect(byId[missingId]!.name, 'shipped');
+      expect(byId[missingId]!.repeatedNotifications, isEmpty);
+      verify(mockMemRepository.ship(
+        id: missingId,
+        loadLatestAct: true,
+      )).called(1);
+      verifyNever(mockMemRepository.ship(
+        id: loadedId,
+        loadLatestAct: anyNamed('loadLatestAct'),
+      ));
+      verifyNever(mockMemRepository.repeatedNotificationsByMemId(any));
+    });
+
+    test(
+        'loads notifications only for mems that do not have them, and uses an empty list when no row exists',
+        () async {
+      const noRowId = 1;
+      const withRowId = 2;
+      const loadedId = 3;
+      final fixedDate = DateTime(2024, 10, 1);
+      final row = repeatAtHourNotificationEntity(
+        id: 2,
+        memId: withRowId,
+        hour: 8,
+        fixedDate: fixedDate,
+      );
+      final loadedNotification = repeatAtHourNotificationEntity(
+        id: 3,
+        memId: loadedId,
+        hour: 8,
+        fixedDate: fixedDate,
+      );
+
+      when(mockMemRepository.repeatedNotificationsByMemId(any))
+          .thenAnswer((_) async => {
+                withRowId: [row]
+              });
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      notifier.upsert([
+        savedMem(
+          id: noRowId,
+          name: 'no row',
+          createdAt: fixedDate,
+          updatedAt: fixedDate,
+        ),
+        savedMem(
+          id: withRowId,
+          name: 'with row',
+          createdAt: fixedDate,
+          updatedAt: fixedDate,
+        ),
+        savedMem(
+          id: loadedId,
+          name: 'loaded',
+          createdAt: fixedDate,
+          updatedAt: fixedDate,
+        ).updatedWith(
+          repeatedNotifications: () => [loadedNotification],
+        ),
+      ]);
+
+      await notifier.loadRepeatedNotifications([noRowId, withRowId, loadedId]);
+
+      final captured = verify(
+        mockMemRepository.repeatedNotificationsByMemId(captureAny),
+      ).captured.single as Iterable<int>;
+      expect(captured.toSet(), {noRowId, withRowId});
+      final byId = {
+        for (final mem in container.read(memEntitiesProvider)) mem.id: mem,
+      };
+      expect(byId[noRowId]!.repeatedNotifications, isEmpty);
+      expect(byId[withRowId]!.repeatedNotifications, [row]);
+      expect(byId[loadedId]!.repeatedNotifications, [loadedNotification]);
+      verifyNever(mockMemRepository.ship(
+        id: anyNamed('id'),
+        loadLatestAct: anyNamed('loadLatestAct'),
+      ));
+      verifyNever(mockMemNotificationRepository.ship(
+        memId: anyNamed('memId'),
+        memIdsIn: anyNamed('memIdsIn'),
+      ));
     });
   });
 
@@ -189,24 +324,12 @@ void main() {
       )).called(1);
     });
 
-    test('preloads saved notifications for notifyAt sort', () async {
+    test('does not call MemNotificationRepository.ship', () async {
       final fixedDate = DateTime(2024, 10, 1);
-      final memA = savedMem(
-        id: 1,
-        name: 'Mem A',
-        createdAt: fixedDate,
-        updatedAt: fixedDate,
-      );
-      final memB = savedMem(
-        id: 2,
-        name: 'Mem B',
-        createdAt: fixedDate,
-        updatedAt: fixedDate,
-      );
       final notificationA = repeatAtHourNotificationEntity(
         id: 1,
         memId: 1,
-        hour: 12,
+        hour: 8,
         fixedDate: fixedDate,
       );
       final notificationB = repeatAtHourNotificationEntity(
@@ -215,6 +338,22 @@ void main() {
         hour: 8,
         fixedDate: fixedDate,
       );
+      final memA = savedMem(
+        id: 1,
+        name: 'Mem A',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => [notificationA],
+      );
+      final memB = savedMem(
+        id: 2,
+        name: 'Mem B',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => [notificationB],
+      );
 
       when(mockMemRepository.ship(
         id: anyNamed('id'),
@@ -222,31 +361,22 @@ void main() {
         done: anyNamed('done'),
         loadLatestAct: anyNamed('loadLatestAct'),
       )).thenAnswer((_) async => [memA, memB]);
-      when(mockMemNotificationRepository.ship(
-        memId: anyNamed('memId'),
-        memIdsIn: anyNamed('memIdsIn'),
-      )).thenAnswer((_) async => [notificationA, notificationB]);
 
-      final container = loadMemListTestContainer(
-        startOfDay: const TimeOfDay(hour: 6, minute: 0),
-      );
+      final container = loadMemListTestContainer();
       addTearDown(container.dispose);
 
       await container.read(memEntitiesProvider.notifier).loadMemList();
 
-      expect(
-        container
-            .read(memNotificationsProvider)
-            .whereType<SavedMemNotificationEntityV1>(),
-        hasLength(2),
-      );
-
-      verify(mockMemNotificationRepository.ship(
+      verifyNever(mockMemNotificationRepository.ship(
         memId: anyNamed('memId'),
-        memIdsIn: argThat(containsAll([1, 2]), named: 'memIdsIn'),
-      )).called(1);
-
-      expect(sortedMemIds(container), [2, 1]);
+        memIdsIn: anyNamed('memIdsIn'),
+      ));
+      verifyNever(mockMemRepository.repeatedNotificationsByMemId(any));
+      final byId = {
+        for (final mem in container.read(memEntitiesProvider)) mem.id: mem,
+      };
+      expect(byId[1]!.repeatedNotifications, [notificationA]);
+      expect(byId[2]!.repeatedNotifications, [notificationB]);
     });
 
     test('ships the given archived and done, and keeps rows that were absent',

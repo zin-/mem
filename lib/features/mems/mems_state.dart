@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
+import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -41,16 +42,20 @@ class MemEntities extends _$MemEntities
             for (final mem in mems) _keepingRefreshedAct(mem, epochsAtStart),
           ]);
 
-          await upsertSavedMemNotifications(
-            ref,
-            memIdsIn: mems.map((e) => e.id),
-          );
+          await loadRepeatedNotifications(mems.map((e) => e.id));
           await _refreshParentMemIdsWithUndoneChildren();
         },
         {
           'archived': archived,
           'done': done,
         },
+      );
+
+  Future<void> loadRepeatedNotifications(Iterable<int> memIds) => v(
+        () async {
+          await _upsertRepeatedNotifications(await _entitiesFor(memIds));
+        },
+        {'memIds': memIds},
       );
 
   Future<MemEntity?> loadByMemId(int memId) => v(
@@ -201,6 +206,49 @@ class MemEntities extends _$MemEntities
           await _refreshParentMemIdsWithUndoneChildren();
         },
       );
+
+  Future<List<MemEntity>> _entitiesFor(Iterable<int> memIds) async {
+    final entities = <MemEntity>[];
+    for (final memId in memIds) {
+      final existing = _entity(memId);
+      if (existing != null) {
+        entities.add(existing);
+        continue;
+      }
+      final shipped = await _shipOne(
+        MemRepository(),
+        memId,
+        loadLatestAct: true,
+      );
+      if (shipped == null) continue;
+      entities.add(shipped);
+    }
+    return entities;
+  }
+
+  Future<void> _upsertRepeatedNotifications(
+    Iterable<MemEntity> entities,
+  ) async {
+    if (entities.isEmpty) return;
+    final missingIds = [
+      for (final entity in entities)
+        // ship が既に載せている。loadMemList は直後に同じ id を渡すので取り直さない
+        if (entity.repeatedNotifications == null) entity.id,
+    ];
+    final loaded = missingIds.isEmpty
+        ? const <int, List<MemNotificationEntity>>{}
+        : await MemRepository().repeatedNotificationsByMemId(missingIds);
+    upsert([
+      for (final entity in entities)
+        entity.repeatedNotifications == null
+            ? entity.updatedWith(
+                // 行が無い id は未取得の null と分ける
+                repeatedNotifications: () =>
+                    loaded[entity.id] ?? const <MemNotificationEntity>[],
+              )
+            : entity,
+    ]);
+  }
 
   Future<MemEntity?> _shipOne(
     MemRepository repository,
