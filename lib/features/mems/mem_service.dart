@@ -205,16 +205,21 @@ class MemService {
             }
           }
 
+          final savedRepeatedNotifications =
+              returnMemNotifications.nonNulls.toList(growable: false);
+
           return (
             savedMemItems
                 .map((e) => SavedMemItemEntityV1.fromEntityV2(e))
                 .toList(),
-            returnMemNotifications.nonNulls.toList(growable: false),
+            savedRepeatedNotifications,
             savedTarget,
             returnMemPrePosts.nonNulls.toList(growable: false),
             savedMemEntity.updatedWith(
               target: () => savedTarget?.value,
               rates: () => savedRates,
+              // 未取得の null と、消したあとの空を分ける
+              repeatedNotifications: () => savedRepeatedNotifications,
             ),
           );
         },
