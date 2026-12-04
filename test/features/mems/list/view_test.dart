@@ -172,9 +172,11 @@ void main() {
       testWidgets(
           'sticky header uses previous day when repeat time is before start-of-day',
           (tester) async {
-        final saved = _savedMem(1, 'Repeat before 9');
-        final entity = saved;
         final notification = _savedRepeatAtHour(301, 1, 8);
+        final saved = _savedMem(1, 'Repeat before 9').updatedWith(
+          repeatedNotifications: () => [notification.toEntityV2()],
+        );
+        final entity = saved;
         final scrollController = ScrollController();
         addTearDown(scrollController.dispose);
 
@@ -191,9 +193,7 @@ void main() {
                 () => _FakeMemList([entity]),
               ),
               memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification,
-                ]),
+                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
               ),
               memNotificationsByMemIdProvider(1).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
@@ -240,10 +240,6 @@ void main() {
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
                   unsavedNotification,
                 ]),
-              ),
-              savedMemNotificationsProvider.overrideWith(
-                (ref) =>
-                    ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
               ),
               memNotificationsByMemIdProvider(1).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([

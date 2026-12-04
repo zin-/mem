@@ -65,6 +65,7 @@ void main() {
       expect(entity.id, 5);
       expect(entity.type, MemNotificationType.repeatByNDay);
       expect(entity.toDomain().message, 'tuple');
+      expect(entity.toDomain(), isA<RepeatByNDayMemNotification>());
 
       final insertable = convertIntoMemRepeatedNotificationsInsertable(
         MemNotification.by(7, MemNotificationType.repeat, 900, 'ins'),

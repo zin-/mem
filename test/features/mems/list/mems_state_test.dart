@@ -12,10 +12,8 @@ import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -41,68 +39,6 @@ void main() {
     when(mockMemRepository.repeatedNotificationsByMemId(any)).thenAnswer(
       (_) async => <int, List<MemNotificationEntity>>{},
     );
-  });
-
-  group('upsertSavedMemNotifications', () {
-    test('returns without repository call when ids are absent', () async {
-      late Ref ref;
-      final container = ProviderContainer(
-        overrides: [
-          memNotificationsProvider.overrideWith((r) {
-            ref = r;
-            return ListValueStateNotifier([]);
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.read(memNotificationsProvider);
-
-      await upsertSavedMemNotifications(ref);
-
-      verifyNever(mockMemNotificationRepository.ship(
-        memId: anyNamed('memId'),
-        memIdsIn: anyNamed('memIdsIn'),
-      ));
-    });
-
-    test('loads notifications when savedMemNotificationsProvider starts empty',
-        () async {
-      final fixedDate = DateTime(2024, 10, 1);
-      final mem = savedMem(
-        id: 1,
-        name: 'Mem',
-        createdAt: fixedDate,
-        updatedAt: fixedDate,
-      );
-      final notification = repeatAtHourNotificationEntity(
-        id: 1,
-        memId: 1,
-        hour: 8,
-        fixedDate: fixedDate,
-      );
-
-      when(mockMemNotificationRepository.ship(
-        memId: anyNamed('memId'),
-        memIdsIn: anyNamed('memIdsIn'),
-      )).thenAnswer((_) async => [notification]);
-
-      final container = ProviderContainer(
-        overrides: [
-          memEntitiesProvider.overrideWith(() => FakeMemEntities([mem])),
-          preferenceProvider(startOfDayKey)
-              .overrideWith(() => FakeStartOfDayPreference()),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      container.read(savedMemNotificationsProvider);
-      await Future<void>.delayed(Duration.zero);
-
-      verify(mockMemNotificationRepository.ship(
-        memId: anyNamed('memId'),
-        memIdsIn: argThat(contains(1), named: 'memIdsIn'),
-      )).called(1);
-    });
   });
 
   group('loadRepeatedNotifications', () {

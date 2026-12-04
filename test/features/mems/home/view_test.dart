@@ -132,9 +132,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => memEntities),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -205,9 +202,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => memEntities),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -339,9 +333,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -430,9 +421,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -511,9 +499,6 @@ void main() {
             ),
             preferenceProvider(habitualMemsCountKey).overrideWithValue(2),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -593,9 +578,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
-            ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -727,9 +709,6 @@ void main() {
             ),
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities(mems, renameOnReload: true),
-            ),
-            savedMemNotificationsProvider.overrideWith(
-              (ref) => ListValueStateNotifier<SavedMemNotificationEntityV1>([]),
             ),
             for (final mem in mems)
               memNotificationsByMemIdProvider(mem.id).overrideWith(

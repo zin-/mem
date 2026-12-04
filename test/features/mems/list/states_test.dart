@@ -7,7 +7,6 @@ import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -20,7 +19,6 @@ import 'package:mem/framework/date_and_time/date_time_ext.dart';
 void main() {
   group('compareMemListEntries', () {
     final startOfToday = DateTime(2024, 10, 12, 9, 0);
-    const emptyNotifications = <SavedMemNotificationEntityV1>[];
 
     MemEntity finishedMem({
       required int id,
@@ -57,7 +55,6 @@ void main() {
           later,
           earlier,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         lessThan(0),
       );
@@ -72,7 +69,6 @@ void main() {
           archived,
           normal,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         greaterThan(0),
       );
@@ -81,7 +77,6 @@ void main() {
           normal,
           archived,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         lessThan(0),
       );
@@ -96,7 +91,6 @@ void main() {
           done,
           notDone,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         greaterThan(0),
       );
@@ -105,25 +99,26 @@ void main() {
           notDone,
           done,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         lessThan(0),
       );
     });
 
     test('sorts mem with notifyAt before mem without notifyAt', () {
-      final withNotify = finishedMem(id: 1);
-      final withoutNotify = finishedMem(id: 2);
       final notifications = [
-        savedRepeatAtHourNotification(id: 1, memId: 1, hour: 10),
+        savedRepeatAtHourNotification(id: 1, memId: 2, hour: 10),
       ];
+      final withNotify = withSavedNotifications(
+        finishedMem(id: 2),
+        notifications,
+      );
+      final withoutNotify = finishedMem(id: 1);
 
       expect(
         compareMemListEntries(
           withNotify,
           withoutNotify,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
         ),
         lessThan(0),
       );
@@ -132,25 +127,26 @@ void main() {
           withoutNotify,
           withNotify,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
         ),
         greaterThan(0),
       );
     });
 
     test('sorts mem with afterActStarted notification before mem without', () {
-      final withAfter = finishedMem(id: 1);
-      final withoutAfter = finishedMem(id: 2);
       final notifications = [
-        savedAfterActStartedNotification(id: 1, memId: 1),
+        savedAfterActStartedNotification(id: 1, memId: 2),
       ];
+      final withAfter = withSavedNotifications(
+        finishedMem(id: 2),
+        notifications,
+      );
+      final withoutAfter = finishedMem(id: 1);
 
       expect(
         compareMemListEntries(
           withAfter,
           withoutAfter,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
         ),
         lessThan(0),
       );
@@ -159,7 +155,6 @@ void main() {
           withoutAfter,
           withAfter,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
         ),
         greaterThan(0),
       );
@@ -174,7 +169,6 @@ void main() {
           memA,
           memB,
           startOfToday: startOfToday,
-          savedMemNotifications: emptyNotifications,
         ),
         lessThan(0),
       );
@@ -677,34 +671,39 @@ void main() {
     test(
         'sorts a reached daily count with notifyAt against a mem still on today',
         () {
-      final reached = entity(
-        id: 1,
-        end: DateTime(2024, 10, 11, eveningHour),
-        target: countTarget(
-          memId: 1,
-          value: dailyTargetValue,
-          period: Period.aDay,
-          secondsAfterLastAct: hoursUntilToday * hourSeconds,
-        ),
-      );
-      final stillToday = savedMem(
-        id: 2,
-        name: 'Still today',
-        createdAt: DateTime(2024, 10, 1),
-        updatedAt: DateTime(2024, 10, 1),
-      );
       final notifications = [
-        savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
-        savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
+        savedRepeatAtHourNotification(id: 1, memId: 2, hour: notifyHour),
+        savedRepeatAtHourNotification(id: 2, memId: 1, hour: laterNotifyHour),
       ];
+      final reached = withSavedNotifications(
+        entity(
+          id: 2,
+          end: DateTime(2024, 10, 11, eveningHour),
+          target: countTarget(
+            memId: 2,
+            value: dailyTargetValue,
+            period: Period.aDay,
+            secondsAfterLastAct: hoursUntilToday * hourSeconds,
+          ),
+        ),
+        notifications,
+      );
+      final stillToday = withSavedNotifications(
+        savedMem(
+          id: 1,
+          name: 'Still today',
+          createdAt: DateTime(2024, 10, 1),
+          updatedAt: DateTime(2024, 10, 1),
+        ),
+        notifications,
+      );
 
       expect(
         compareMemListEntries(
           reached,
           stillToday,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
-          periodCountByMemId: {1: dailyTargetValue},
+          periodCountByMemId: {2: dailyTargetValue},
         ),
         lessThan(0),
       );
@@ -771,32 +770,37 @@ void main() {
     });
 
     test('sorts a reached weekly count after a mem still on today', () {
-      final reached = entity(
-        id: 1,
-        end: DateTime(2024, 10, 11, laterNotifyHour),
-        target: countTarget(
-          memId: 1,
-          value: weeklyTargetValue,
-          period: Period.aWeek,
-        ),
-      );
-      final stillToday = savedMem(
-        id: 2,
-        name: 'Still today',
-        createdAt: DateTime(2024, 10, 1),
-        updatedAt: DateTime(2024, 10, 1),
-      );
       final notifications = [
         savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
+      final reached = withSavedNotifications(
+        entity(
+          id: 1,
+          end: DateTime(2024, 10, 11, laterNotifyHour),
+          target: countTarget(
+            memId: 1,
+            value: weeklyTargetValue,
+            period: Period.aWeek,
+          ),
+        ),
+        notifications,
+      );
+      final stillToday = withSavedNotifications(
+        savedMem(
+          id: 2,
+          name: 'Still today',
+          createdAt: DateTime(2024, 10, 1),
+          updatedAt: DateTime(2024, 10, 1),
+        ),
+        notifications,
+      );
 
       expect(
         compareMemListEntries(
           reached,
           stillToday,
           startOfToday: startOfToday,
-          savedMemNotifications: notifications,
           periodCountByMemId: {1: weeklyTargetValue},
         ),
         greaterThan(0),
@@ -889,19 +893,24 @@ void main() {
             value: weeklyTargetValue,
             period: Period.aWeek,
           );
-      final early = entity(id: 1, end: end, target: weekly(1));
-      final later = entity(id: 2, end: end, target: weekly(2));
       final notifications = [
-        savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
-        savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
+        savedRepeatAtHourNotification(id: 1, memId: 2, hour: notifyHour),
+        savedRepeatAtHourNotification(id: 2, memId: 1, hour: laterNotifyHour),
       ];
+      final early = withSavedNotifications(
+        entity(id: 2, end: end, target: weekly(2)),
+        notifications,
+      );
+      final later = withSavedNotifications(
+        entity(id: 1, end: end, target: weekly(1)),
+        notifications,
+      );
 
       expect(
         compareMemListEntries(
           early,
           later,
           startOfToday: start,
-          savedMemNotifications: notifications,
           periodCountByMemId: {
             1: weeklyTargetValue,
             2: weeklyTargetValue,
@@ -936,27 +945,32 @@ void main() {
             period: Period.aDay,
             secondsAfterLastAct: 2 * hourSeconds,
           );
-      final earlier = entity(
-        id: 1,
-        end: DateTime(2024, 10, 12, earlyNotifyHour),
-        target: daily(1),
-      );
-      final later = entity(
-        id: 2,
-        end: DateTime(2024, 10, 12, middayHour),
-        target: daily(2),
-      );
       final notifications = [
         savedRepeatAtHourNotification(id: 1, memId: 1, hour: laterNotifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
+      final earlier = withSavedNotifications(
+        entity(
+          id: 1,
+          end: DateTime(2024, 10, 12, earlyNotifyHour),
+          target: daily(1),
+        ),
+        notifications,
+      );
+      final later = withSavedNotifications(
+        entity(
+          id: 2,
+          end: DateTime(2024, 10, 12, middayHour),
+          target: daily(2),
+        ),
+        notifications,
+      );
       const counts = {1: belowDailyTarget, 2: belowDailyTarget};
 
       final listed = compareMemListEntries(
         earlier,
         later,
         startOfToday: startOfToday,
-        savedMemNotifications: notifications,
         periodCountByMemId: counts,
       );
       final byNotifyAt = earlier

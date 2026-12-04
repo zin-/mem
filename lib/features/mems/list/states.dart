@@ -6,7 +6,6 @@ import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/count_period.dart';
@@ -15,8 +14,6 @@ import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/mems/mem_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -139,8 +136,6 @@ class MemList extends _$MemList {
           );
 
           final filtered = ref.watch(_filteredMemsProvider);
-          final savedMemNotifications =
-              ref.watch(savedMemNotificationsProvider);
           final periodCountByMemId =
               ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
 
@@ -150,7 +145,6 @@ class MemList extends _$MemList {
                   a,
                   b,
                   startOfToday: startOfToday,
-                  savedMemNotifications: savedMemNotifications,
                   periodCountByMemId: periodCountByMemId,
                 ),
               )
@@ -163,7 +157,6 @@ int compareMemListEntries(
   MemEntity a,
   MemEntity b, {
   required DateTime startOfToday,
-  required Iterable<SavedMemNotificationEntityV1> savedMemNotifications,
   Map<int, int> periodCountByMemId = const {},
 }) {
   final latestActOfA = a.latestAct;
@@ -189,15 +182,15 @@ int compareMemListEntries(
   }
 
   final memNotificationsOfA =
-      savedMemNotifications.where((e) => e.value.memId == a.id);
+      a.repeatedNotifications?.map((notification) => notification.toDomain());
   final memNotificationsOfB =
-      savedMemNotifications.where((e) => e.value.memId == b.id);
+      b.repeatedNotifications?.map((notification) => notification.toDomain());
 
   final timeOfThis = a
       .toDomain()
       .memListAt(
         startOfToday,
-        memNotificationsOfA.map((e) => e.value),
+        memNotificationsOfA,
         target: a.target,
         rates: a.rates,
         periodCount: periodCountByMemId[a.id] ?? 0,
@@ -207,7 +200,7 @@ int compareMemListEntries(
       .toDomain()
       .memListAt(
         startOfToday,
-        memNotificationsOfB.map((e) => e.value),
+        memNotificationsOfB,
         target: b.target,
         rates: b.rates,
         periodCount: periodCountByMemId[b.id] ?? 0,
@@ -224,41 +217,20 @@ int compareMemListEntries(
     }
   }
 
-  final thisHasAfterActStarted =
-      memNotificationsOfA.where((e) => e.value.isAfterActStarted()).isNotEmpty;
-  final otherHasAfterActStarted =
-      memNotificationsOfB.where((e) => e.value.isAfterActStarted()).isNotEmpty;
+  final thisHasAfterActStarted = memNotificationsOfA
+          ?.where((notification) => notification.isAfterActStarted())
+          .isNotEmpty ??
+      false;
+  final otherHasAfterActStarted = memNotificationsOfB
+          ?.where((notification) => notification.isAfterActStarted())
+          .isNotEmpty ??
+      false;
   if (thisHasAfterActStarted != otherHasAfterActStarted) {
     return thisHasAfterActStarted ? -1 : 1;
   }
 
   return a.id.compareTo(b.id);
 }
-
-final savedMemNotificationsProvider = StateNotifierProvider.autoDispose<
-    ListValueStateNotifier<SavedMemNotificationEntityV1>,
-    List<SavedMemNotificationEntityV1>>(
-  (ref) => v(
-    () => ListValueStateNotifier(
-      ref.watch(
-        memNotificationsProvider.select(
-          (v) => v.whereType<SavedMemNotificationEntityV1>().toList(),
-        ),
-      ),
-      initializer: (current, notifier) => v(
-        () async {
-          if (current.isEmpty) {
-            await upsertSavedMemNotifications(
-              ref,
-              memIdsIn: ref.read(memEntitiesProvider).map((e) => e.id),
-            );
-          }
-        },
-        {'current': current},
-      ),
-    ),
-  ),
-);
 
 final searchTextProvider =
     StateNotifierProvider.autoDispose<ValueStateNotifier<String?>, String?>(

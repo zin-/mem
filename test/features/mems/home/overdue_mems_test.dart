@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/home/overdue_mems.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/targets/target.dart';
@@ -41,12 +40,10 @@ void main() {
 
   List<int> ids(
     Iterable<MemEntity> mems, [
-    Iterable<SavedMemNotificationEntityV1> savedMemNotifications = const [],
     Map<int, int> periodCountByMemId = const {},
   ]) =>
       overdueMems(
         mems,
-        savedMemNotifications,
         now: now,
         startOfToday: startOfToday,
         periodCountByMemId: periodCountByMemId,
@@ -79,17 +76,15 @@ void main() {
 
     test('drops mems whose notifyAt is null', () {
       expect(
-        ids(
-          [
-            plain(1),
-            plain(2),
-            at(3, DateTime(2024, 10, 12, 11)),
-          ],
-          [
-            savedAfterActStartedNotification(id: 1, memId: 2),
-            savedRepeatAtHourNotification(id: 2, memId: 99, hour: 8),
-          ],
-        ),
+        ids([
+          plain(1),
+          plain(2).updatedWith(
+            repeatedNotifications: () => [
+              savedAfterActStartedNotification(id: 1, memId: 2).toEntityV2(),
+            ],
+          ),
+          at(3, DateTime(2024, 10, 12, 11)),
+        ]),
         [3],
       );
     });
@@ -137,15 +132,16 @@ void main() {
           updatedAt: createdAt,
           target: dailyCountTarget,
           latestAct: latestAct,
+        ).updatedWith(
+          repeatedNotifications: () => [
+            savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9)
+                .toEntityV2(),
+          ],
         );
-        final notifications = [
-          savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9),
-        ];
 
         expect(
           ids(
             [dailyCountMem],
-            notifications,
             {1: belowDailyTarget},
           ),
           // end 09:30 + 2h → 11:30, before now
@@ -154,7 +150,6 @@ void main() {
         expect(
           ids(
             [dailyCountMem],
-            notifications,
             {1: dailyTarget},
           ),
           // reached → schedule anchor pushes to tomorrow 09:00

@@ -1,4 +1,3 @@
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 
 class MemsByNotifyAt {
@@ -7,8 +6,7 @@ class MemsByNotifyAt {
   MemsByNotifyAt._(this.mems);
 
   static MemsByNotifyAt of(
-    Iterable<MemEntity> mems,
-    Iterable<SavedMemNotificationEntityV1> savedMemNotifications, {
+    Iterable<MemEntity> mems, {
     required DateTime startOfToday,
     required Map<int, int> periodCountByMemId,
     required bool Function(DateTime notifyAt) include,
@@ -20,7 +18,6 @@ class MemsByNotifyAt {
       }
       final notifyAt = _notifyAtOf(
         mem,
-        savedMemNotifications,
         startOfToday,
         periodCountByMemId,
       );
@@ -43,7 +40,6 @@ class MemsByNotifyAt {
 
   static DateTime? _notifyAtOf(
     MemEntity mem,
-    Iterable<SavedMemNotificationEntityV1> savedMemNotifications,
     DateTime startOfToday,
     Map<int, int> periodCountByMemId,
   ) =>
@@ -51,9 +47,8 @@ class MemsByNotifyAt {
           .toDomain()
           .notifyAt(
             startOfToday,
-            savedMemNotifications
-                .where((notification) => notification.value.memId == mem.id)
-                .map((notification) => notification.value),
+            mem.repeatedNotifications
+                ?.map((notification) => notification.toDomain()),
             mem.latestAct,
             target: mem.target,
             rates: mem.rates,
