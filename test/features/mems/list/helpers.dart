@@ -126,4 +126,4 @@ ProviderContainer memListTestContainer(
 }
 
 List<int> sortedMemIds(ProviderContainer container) =>
-    container.read(memListProvider).map((mem) => mem.id).toList();
+    container.read(memListProviderV1).map((mem) => mem.id).toList();

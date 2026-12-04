@@ -137,7 +137,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
               ),
               memNotificationsProvider.overrideWith(
@@ -179,7 +179,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
               ),
               memNotificationsProvider.overrideWith(
@@ -225,7 +225,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
               ),
               memNotificationsProvider.overrideWith(
@@ -278,7 +278,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
               ),
               memNotificationsProvider.overrideWith(

@@ -104,7 +104,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved1, saved2]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([
                   entity1,
                   entity2,
@@ -139,7 +139,7 @@ void main() {
 
         final container = ProviderScope.containerOf(
             tester.element(find.byType(MemListWidget)));
-        container.read(memListProvider.notifier).state = [entity2, entity1];
+        container.read(memListProviderV1.notifier).state = [entity2, entity1];
         await tester.pumpAndSettle();
 
         await tester.tap(find.byIcon(Icons.play_arrow).first);
@@ -176,7 +176,7 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved1, saved2]),
               ),
-              memListProvider.overrideWith(
+              memListProviderV1.overrideWith(
                 (ref) => ValueStateNotifier<List<MemEntity>>([
                   entity1,
                   entity2,

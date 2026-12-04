@@ -90,7 +90,7 @@ void main() {
       ],
     );
 
-    final subscription = container.listen(memListProvider, (_, __) {});
+    final subscription = container.listen(memListProviderV1, (_, __) {});
     addTearDown(subscription.close);
     await container.read(loadMemListProvider.future);
 

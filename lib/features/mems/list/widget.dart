@@ -24,7 +24,7 @@ class MemListWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final mems = ref.watch(memListProvider);
+          final mems = ref.watch(memListProviderV1);
           final periodCountByMemId =
               ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
 

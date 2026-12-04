@@ -89,11 +89,19 @@ final loadMemListProvider = FutureProvider.autoDispose<void>((ref) {
   );
 });
 
+@Riverpod()
+class MemList extends _$MemList {
+  @override
+  List<MemEntity> build() => d(() => []);
+}
+
 final listPeriodCountByMemIdProvider =
     FutureProvider.autoDispose<Map<int, int>>((ref) {
-  final mems = ref.watch(memEntitiesProvider);
   final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
   final now = DateTime.now();
+
+  final mems = ref.watch(memEntitiesProvider);
+
   final service = ActQueryService();
   return () async {
     final counts = await service.listPeriodCountsByMemId(
@@ -208,7 +216,7 @@ int compareMemListEntries(
   return a.id.compareTo(b.id);
 }
 
-final memListProvider = StateNotifierProvider.autoDispose<
+final memListProviderV1 = StateNotifierProvider.autoDispose<
     ValueStateNotifier<List<MemEntity>>, List<MemEntity>>((ref) {
   ref.listen(loadMemListProvider, (_, __) {});
 
