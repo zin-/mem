@@ -72,7 +72,7 @@ class _ActListState extends ConsumerState<ActList> {
   Widget build(BuildContext context) => v(
         () {
           final memId = widget.memId;
-          final listed = memId == null ? ref.watch(memListProviderV1) : null;
+          final listed = memId == null ? ref.watch(memListProvider) : null;
           final focused =
               memId == null ? null : ref.watch(memByMemIdProvider(memId));
           final ratesByMemId = <int, List<Rate>>{};

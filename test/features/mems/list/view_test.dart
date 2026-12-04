@@ -21,7 +21,6 @@ import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
-import 'package:mem/framework/view/value_state_notifier.dart';
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
@@ -67,6 +66,15 @@ class _FakePreference extends Preference<TimeOfDay> {
   @override
   TimeOfDay build(PreferenceKey<TimeOfDay> key) =>
       const TimeOfDay(hour: 9, minute: 0);
+}
+
+class _FakeMemList extends MemList {
+  _FakeMemList(this._mems);
+
+  final List<MemEntity> _mems;
+
+  @override
+  List<MemEntity> build() => _mems;
 }
 
 MemEntity _savedMem(int id, String name) => savedMem(
@@ -137,8 +145,8 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProviderV1.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
+              memListProvider.overrideWith(
+                () => _FakeMemList([entity]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
@@ -179,8 +187,8 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProviderV1.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
+              memListProvider.overrideWith(
+                () => _FakeMemList([entity]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
@@ -225,8 +233,8 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProviderV1.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
+              memListProvider.overrideWith(
+                () => _FakeMemList([entity]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
@@ -278,8 +286,8 @@ void main() {
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([saved]),
               ),
-              memListProviderV1.overrideWith(
-                (ref) => ValueStateNotifier<List<MemEntity>>([entity]),
+              memListProvider.overrideWith(
+                () => _FakeMemList([entity]),
               ),
               memNotificationsProvider.overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),

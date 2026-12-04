@@ -18,7 +18,6 @@ import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
-import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/widgets/infinite_scroll.dart';
 
 import '../../entity_factories.dart';
@@ -39,6 +38,15 @@ class _FakeMemEntities extends MemEntities {
 
   @override
   Iterable<MemEntity> build() => _initial;
+}
+
+class _FakeMemList extends MemList {
+  _FakeMemList(this._mems);
+
+  final List<MemEntity> _mems;
+
+  @override
+  List<MemEntity> build() => _mems;
 }
 
 class _FakePreference extends Preference<TimeOfDay> {
@@ -115,8 +123,8 @@ Future<void> _pumpActList(
           () => _FakeMemEntities(memList),
         ),
         if (memId == null)
-          memListProviderV1.overrideWith(
-            (ref) => ValueStateNotifier(memList),
+          memListProvider.overrideWith(
+            () => _FakeMemList(memList.toList()),
           ),
         if (actEntities != null)
           actEntitiesProvider.overrideWith(() => actEntities)

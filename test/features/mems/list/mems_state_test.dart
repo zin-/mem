@@ -124,7 +124,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      container.listen(memListProviderV1, (_, __) {});
+      container.listen(memListProvider, (_, __) {});
       await container.read(loadMemListProvider.future);
 
       verify(mockMemRepository.ship(
@@ -157,7 +157,7 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      container.listen(memListProviderV1, (_, __) {});
+      container.listen(memListProvider, (_, __) {});
       await container.read(loadMemListProvider.future);
 
       verify(mockMemRepository.ship(

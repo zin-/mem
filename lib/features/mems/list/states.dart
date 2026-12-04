@@ -89,12 +89,6 @@ final loadMemListProvider = FutureProvider.autoDispose<void>((ref) {
   );
 });
 
-@Riverpod()
-class MemList extends _$MemList {
-  @override
-  List<MemEntity> build() => d(() => []);
-}
-
 final listPeriodCountByMemIdProvider =
     FutureProvider.autoDispose<Map<int, int>>((ref) {
   final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
@@ -216,40 +210,37 @@ int compareMemListEntries(
   return a.id.compareTo(b.id);
 }
 
-final memListProviderV1 = StateNotifierProvider.autoDispose<
-    ValueStateNotifier<List<MemEntity>>, List<MemEntity>>((ref) {
-  ref.listen(loadMemListProvider, (_, __) {});
+@Riverpod()
+class MemList extends _$MemList {
+  @override
+  List<MemEntity> build() => d(
+        () {
+          ref.listen(loadMemListProvider, (_, __) {});
 
-  final filtered = ref.watch(_filteredMemsProvider);
-  final savedMemNotifications = ref.watch(savedMemNotificationsProvider);
-  final periodCountByMemId =
-      ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
+          final filtered = ref.watch(_filteredMemsProvider);
+          final savedMemNotifications =
+              ref.watch(savedMemNotificationsProvider);
+          final periodCountByMemId =
+              ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
 
-  final startOfToday = DateTimeExt.startOfToday(
-    ref.watch(preferenceProvider(startOfDayKey)),
-  );
+          final startOfToday = DateTimeExt.startOfToday(
+            ref.watch(preferenceProvider(startOfDayKey)),
+          );
 
-  return ValueStateNotifier(
-    v(
-      () => filtered
-          .sorted(
-            (a, b) => compareMemListEntries(
-              a,
-              b,
-              startOfToday: startOfToday,
-              savedMemNotifications: savedMemNotifications,
-              periodCountByMemId: periodCountByMemId,
-            ),
-          )
-          .toList(),
-      {
-        'filtered': filtered,
-        'savedMemNotifications': savedMemNotifications,
-        'periodCountByMemId': periodCountByMemId,
-      },
-    ),
-  );
-});
+          return filtered
+              .sorted(
+                (a, b) => compareMemListEntries(
+                  a,
+                  b,
+                  startOfToday: startOfToday,
+                  savedMemNotifications: savedMemNotifications,
+                  periodCountByMemId: periodCountByMemId,
+                ),
+              )
+              .toList();
+        },
+      );
+}
 
 final savedMemNotificationsProvider = StateNotifierProvider.autoDispose<
     ListValueStateNotifier<SavedMemNotificationEntityV1>,

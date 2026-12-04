@@ -19,7 +19,7 @@ class MemListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () => _MemListViewComponent(
-          ref.watch(memListProviderV1).map((e) => e.toDomain()).toList(),
+          ref.watch(memListProvider).map((e) => e.toDomain()).toList(),
           _appBar,
           _itemBuilder,
           _scrollController,

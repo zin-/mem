@@ -206,7 +206,7 @@ void main() {
       final container = memListTestContainer([active, archived, done]);
       addTearDown(container.dispose);
 
-      final subscription = container.listen(memListProviderV1, (_, __) {});
+      final subscription = container.listen(memListProvider, (_, __) {});
       container.read(memListFilterStateProvider.notifier).updatedBy(
             const MemListFilterValue(
               showNotArchived: false,
@@ -252,7 +252,7 @@ void main() {
       );
       final container = memListTestContainer([alpha, beta]);
       addTearDown(container.dispose);
-      final subscription = container.listen(memListProviderV1, (_, __) {});
+      final subscription = container.listen(memListProvider, (_, __) {});
       addTearDown(subscription.close);
 
       expect(sortedMemIds(container), [alpha.id, beta.id]);
@@ -295,7 +295,7 @@ void main() {
       );
       final container = memListTestContainer([archived, done, active, other]);
       addTearDown(container.dispose);
-      final subscription = container.listen(memListProviderV1, (_, __) {});
+      final subscription = container.listen(memListProvider, (_, __) {});
       addTearDown(subscription.close);
 
       expect(sortedMemIds(container), [active.id, other.id]);
@@ -350,7 +350,7 @@ void main() {
       );
       final container = memListTestContainer([neither, memoOnly]);
       addTearDown(container.dispose);
-      final subscription = container.listen(memListProviderV1, (_, __) {});
+      final subscription = container.listen(memListProvider, (_, __) {});
       addTearDown(subscription.close);
 
       expect(sortedMemIds(container), [memoOnly.id, neither.id]);
@@ -528,7 +528,7 @@ void main() {
           memListTestContainer([mem], notifications: [notification]);
       addTearDown(container.dispose);
 
-      final sortedMem = container.read(memListProviderV1).single.toDomain();
+      final sortedMem = container.read(memListProvider).single.toDomain();
       final notificationsForMem = [notification.value];
 
       expect(
