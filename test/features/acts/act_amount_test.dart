@@ -2,13 +2,26 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart';
+import 'package:mem/databases/database.dart' hide Act;
+import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/singleton.dart';
+
+void _expectDerived(
+  List<Act> acts,
+  int memId,
+  int count,
+  Duration recorded,
+) {
+  expect(acts, hasLength(count));
+  expect(ActCount(memId: memId, acts: acts).value, count);
+  expect(ActDuration(memId: memId, acts: acts).value, recorded);
+}
 
 class _FakePreference extends Preference<TimeOfDay> {
   _FakePreference(this.startOfDay);
@@ -113,10 +126,8 @@ void main() {
         viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
-      expect(on30.count.value, 2);
-      expect(on30.duration.value, const Duration(hours: 1));
-      expect(on31.count.value, 1);
-      expect(on31.duration.value, const Duration(hours: 2));
+      _expectDerived(on30, memId, 2, const Duration(hours: 1));
+      _expectDerived(on31, memId, 1, const Duration(hours: 2));
     });
 
     test('startOfDay keeps the next morning on the viewed day', () async {
@@ -142,23 +153,18 @@ void main() {
         viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
-      expect(on30.count.value, 1);
-      expect(on30.duration.value, const Duration(hours: 1));
-      expect(on31.count.value, 1);
-      expect(on31.duration.value, const Duration(hours: 1));
+      _expectDerived(on30, memId, 1, const Duration(hours: 1));
+      _expectDerived(on31, memId, 1, const Duration(hours: 1));
     });
 
-    test('is zero when the viewed day has no acts', () async {
+    test('returns no acts when the viewed day has none', () async {
       final memId = await insertMem();
       final scope = container(const TimeOfDay(hour: 0, minute: 0));
-      final totals = await scope.read(
+      final acts = await scope.read(
         viewedDayActAmountProvider(memId, DateTime(2026, 10, 30)).future,
       );
 
-      expect(totals.count.memId, memId);
-      expect(totals.count.value, 0);
-      expect(totals.duration.memId, memId);
-      expect(totals.duration.value, Duration.zero);
+      expect(acts, isEmpty);
     });
   });
 }

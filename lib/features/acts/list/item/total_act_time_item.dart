@@ -82,7 +82,13 @@ class TotalActTimeListItem extends ConsumerWidget {
   ) {
     if (_rates.isEmpty) return null;
     if (_group.unit == Period.aDay) {
-      return ref.watch(viewedDayActAmountProvider(memId, _group.start!)).value;
+      final acts =
+          ref.watch(viewedDayActAmountProvider(memId, _group.start!)).value;
+      if (acts == null) return null;
+      return (
+        count: ActCount(memId: memId, acts: acts),
+        duration: ActDuration(memId: memId, acts: acts),
+      );
     }
     return (count: groupCount, duration: groupDuration);
   }

@@ -149,7 +149,12 @@ int? _periodCount(WidgetRef ref, int memId) {
   TimeOfDay startOfDay,
 ) {
   final day = DateAndTime.now().logicalDay(startOfDay);
-  return ref.watch(viewedDayActAmountProvider(memId, day)).value;
+  final acts = ref.watch(viewedDayActAmountProvider(memId, day)).value;
+  if (acts == null) return null;
+  return (
+    count: ActCount(memId: memId, acts: acts),
+    duration: ActDuration(memId: memId, acts: acts),
+  );
 }
 
 List<RateProgress> _progress(

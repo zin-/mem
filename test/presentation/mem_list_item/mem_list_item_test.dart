@@ -5,7 +5,6 @@ import '../../entity_factories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/states.dart';
@@ -36,28 +35,21 @@ import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
 
-ActCount _count(int memId, int value) {
-  final at = DateAndTime(2026, 1, 1, 0);
-  return ActCount(
-    memId: memId,
-    acts: [
-      for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
-    ],
-  );
-}
+// 開始と終了が同じなので、件数だけが増えて時間は 0 のまま
+final _countActAt = DateAndTime(2026, 1, 1, 0);
 
-ActDuration _duration(int memId, Duration value) {
-  if (value == Duration.zero) {
-    return ActDuration(memId: memId, acts: const []);
-  }
+List<Act> _countActs(int memId, int value) => [
+      for (var index = 0; index < value; index++)
+        FinishedAct(memId, _countActAt, _countActAt),
+    ];
+
+List<Act> _recordedActs(int memId, Duration value) {
+  // 日付はラベルに出ない。長さだけが記録時間になる
   final start = DateAndTime(2026, 1, 1, 0);
   final end = start.add(value);
-  return ActDuration(
-    memId: memId,
-    acts: [
-      FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
-    ],
-  );
+  return [
+    FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+  ];
 }
 
 class _FakeMemEntities extends MemEntities {
@@ -167,10 +159,7 @@ Future<void> _pumpMemListCount(
           (ref) async => periodCounts ?? {memId: todayCount},
         ),
         viewedDayActAmountProvider(memId, day).overrideWith(
-          (ref) async => (
-            count: _count(memId, todayCount),
-            duration: _duration(memId, Duration.zero),
-          ),
+          (ref) async => _countActs(memId, todayCount),
         ),
       ],
       child: MaterialApp(
@@ -1388,6 +1377,28 @@ void main() {
         expect(find.text('$targetValue'), findsOneWidget);
       });
 
+      testWidgets('shows 0 for a count target when the viewed day has no acts',
+          (tester) async {
+        const targetValue = 2;
+        await _pumpMemListCount(
+          tester,
+          memId: memId,
+          mem: _memEndedDaysBefore(memId, DateTime.daysPerWeek - 1),
+          target: _countTarget(
+            memId,
+            value: targetValue,
+            period: Period.aWeek,
+          ),
+          todayCount: 0,
+          periodCounts: {memId: 0},
+        );
+
+        expect(find.text('0'), findsOneWidget);
+        expect(find.text(' / '), findsNWidgets(2));
+        expect(find.text('$targetValue'), findsOneWidget);
+        expect(find.text('w'), findsOneWidget);
+      });
+
       testWidgets('shows today count while the weekly target is unmet',
           (tester) async {
         const todayCount = 9;
@@ -1548,10 +1559,7 @@ void main() {
                   const TimeOfDay(hour: 0, minute: 0),
                 ),
               ).overrideWith(
-                (ref) async => (
-                  count: _count(memId, todayCount),
-                  duration: _duration(memId, Duration.zero),
-                ),
+                (ref) async => _countActs(memId, todayCount),
               ),
             ],
             child: MaterialApp(
@@ -1649,10 +1657,7 @@ void main() {
                 (ref) async => <int, int>{},
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
-                (ref) async => (
-                  count: _count(memId, 0),
-                  duration: _duration(memId, recorded),
-                ),
+                (ref) async => _recordedActs(memId, recorded),
               ),
             ],
             child: MaterialApp(
@@ -1678,7 +1683,6 @@ void main() {
         const todayRecorded = Duration(minutes: 10);
         const startOfDay = TimeOfDay(hour: 0, minute: 0);
         final day = DateAndTime.now().logicalDay(startOfDay);
-        final at = DateTimeExt.startOfToday(startOfDay);
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -1704,17 +1708,7 @@ void main() {
                 (ref) async => <int, int>{},
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
-                (ref) async => (
-                  count: _count(memId, 0),
-                  duration: _duration(memId, todayRecorded),
-                ),
-              ),
-              viewedPeriodActAmountProvider(memId, Period.aWeek, at)
-                  .overrideWith(
-                (ref) async => (
-                  count: _count(memId, 0),
-                  duration: _duration(memId, weekRecorded),
-                ),
+                (ref) async => _recordedActs(memId, todayRecorded),
               ),
             ],
             child: MaterialApp(
