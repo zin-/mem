@@ -35,7 +35,11 @@ class StateElapsedTime extends StatelessWidget {
       );
 }
 
-typedef RateProgress = ({Rate rate, ActAmount amount});
+typedef RateProgress = ({
+  Rate rate,
+  ActCount? count,
+  ActDuration? duration,
+});
 
 class ActStatusLabels extends StatelessWidget {
   final Act? _act;
@@ -152,8 +156,9 @@ class ActStatusLabels extends StatelessWidget {
         for (final item in _progress)
           if (item.rate.unit == unit && TargetProgressLabel.shows(item.rate))
             TargetProgressLabel(
-              item.amount,
               item.rate,
+              count: item.count,
+              duration: item.duration,
               shownIn: _shownIn,
               act: _act,
             ),

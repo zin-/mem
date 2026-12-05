@@ -5,8 +5,9 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem, Target, Rate;
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_entity.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/features/acts/list/item/total_act_time_item.dart';
@@ -40,6 +41,30 @@ import 'package:mem/l10n/l10n.dart';
 
 const _memId = 2;
 const _memName = 'mem-a';
+
+ActCount _count(int memId, int value) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
+    ],
+  );
+}
+
+ActDuration _duration(int memId, Duration value) {
+  if (value == Duration.zero) {
+    return ActDuration(memId: memId, acts: const []);
+  }
+  final start = DateAndTime(2026, 1, 1, 0);
+  final end = start.add(value);
+  return ActDuration(
+    memId: memId,
+    acts: [
+      FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+    ],
+  );
+}
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _initial;
@@ -174,7 +199,7 @@ void main() {
     _FakeActEntities? actEntities,
     List<SavedActEntityV1>? acts,
     Target? target,
-    ActAmount? dayAmount,
+    ({ActCount count, ActDuration duration})? dayAmount,
   }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -719,7 +744,10 @@ void main() {
           3 * 60 * 60,
           period: Period.aDay,
         ),
-        dayAmount: const ActAmount(1, Duration(minutes: 30)),
+        dayAmount: (
+          count: _count(_memId, 1),
+          duration: _duration(_memId, const Duration(minutes: 30)),
+        ),
       );
 
       expect(find.text('30 m 00 s'), findsOneWidget);

@@ -4,9 +4,10 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period_view.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_status_labels.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
@@ -49,15 +50,17 @@ class TotalActTimeListItem extends ConsumerWidget {
               ? _actions(ref, memId, latestAct)
               : (leading: null, trailing: null);
           final statusAct = _group.isCurrentDay(now) ? latestAct : null;
-          final groupAmount = ActAmount.of(_actList.map((act) => act.value));
-          final amount = _amount(ref, memId, groupAmount);
+          final acts = _actList.map((act) => act.value);
+          final groupCount = ActCount(memId: memId, acts: acts);
+          final groupDuration = ActDuration(memId: memId, acts: acts);
+          final totals = _totals(ref, memId, groupCount, groupDuration);
 
           return ListTile(
             leading: actions.leading,
             title: _title(
               statusAct,
-              amount,
-              groupAmount,
+              totals,
+              groupDuration,
             ),
             subtitle: _mem == null ? null : Text(_mem.name),
             trailing: actions.trailing,
@@ -71,22 +74,23 @@ class TotalActTimeListItem extends ConsumerWidget {
         },
       );
 
-  ActAmount? _amount(
+  ({ActCount count, ActDuration duration})? _totals(
     WidgetRef ref,
     int memId,
-    ActAmount groupAmount,
+    ActCount groupCount,
+    ActDuration groupDuration,
   ) {
     if (_rates.isEmpty) return null;
     if (_group.unit == Period.aDay) {
       return ref.watch(viewedDayActAmountProvider(memId, _group.start!)).value;
     }
-    return groupAmount;
+    return (count: groupCount, duration: groupDuration);
   }
 
   Widget _title(
     Act? statusAct,
-    ActAmount? amount,
-    ActAmount groupAmount,
+    ({ActCount count, ActDuration duration})? totals,
+    ActDuration groupDuration,
   ) {
     final range = _actListRange(_actList.map((act) => act.value));
 
@@ -97,11 +101,17 @@ class TotalActTimeListItem extends ConsumerWidget {
         ActStatusLabels(
           statusAct,
           [
-            if (amount != null)
-              for (final rate in _rates) (rate: rate, amount: amount),
+            if (totals != null)
+              for (final rate in _rates)
+                (
+                  rate: rate,
+                  count: rate.unit == TargetUnit.count ? totals.count : null,
+                  duration:
+                      rate.unit == TargetUnit.time ? totals.duration : null,
+                ),
           ],
           shownIn: _group.unit,
-          time: _groupDuration(groupAmount, amount),
+          time: _groupDuration(groupDuration, totals?.duration),
           centerTime: false,
         ),
         if (range != null)
@@ -115,17 +125,17 @@ class TotalActTimeListItem extends ConsumerWidget {
 
   // 進捗がグループ合計そのもののときは、合計時間を重ねて出さない
   Widget? _groupDuration(
-    ActAmount groupAmount,
-    ActAmount? progress,
+    ActDuration groupDuration,
+    ActDuration? progress,
   ) {
     final showsTime = _rates.any((rate) => rate.unit == TargetUnit.time);
     if (_group.unit != Period.aDay &&
         progress != null &&
-        progress.recorded == groupAmount.recorded &&
+        progress.value == groupDuration.value &&
         showsTime) {
       return null;
     }
-    return Text(groupAmount.recorded.format());
+    return Text(groupDuration.value.format());
   }
 
   ({Widget? leading, Widget? trailing}) _actions(

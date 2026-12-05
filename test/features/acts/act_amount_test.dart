@@ -2,14 +2,12 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act;
-import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/databases/database.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/database/accessor.dart';
-import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/singleton.dart';
 
 class _FakePreference extends Preference<TimeOfDay> {
@@ -22,53 +20,6 @@ class _FakePreference extends Preference<TimeOfDay> {
 }
 
 void main() {
-  group('ActAmount.of', () {
-    test('counts each act and sums recorded durations', () {
-      final amount = ActAmount.of([
-        FinishedAct(
-          1,
-          DateAndTime(2026, 10, 2, 10),
-          DateAndTime(2026, 10, 2, 11, 2, 3),
-        ),
-        PausedAct(1, DateTime(2026, 10, 2, 12)),
-      ]);
-
-      expect(amount.count, 2);
-      expect(
-        amount.recorded,
-        const Duration(hours: 1, minutes: 2, seconds: 3),
-      );
-    });
-
-    test('is zero when there are no acts', () {
-      final amount = ActAmount.of(const <Act>[]);
-
-      expect(amount.count, 0);
-      expect(amount.recorded, Duration.zero);
-    });
-
-    test('ignores a skipped act', () {
-      // 1時間。スキップ側も同じ長さで、足すと実績が2時間になる
-      const finished = Duration(hours: 1);
-      final amount = ActAmount.of([
-        FinishedAct(
-          1,
-          DateAndTime(2026, 10, 2, 10),
-          DateAndTime(2026, 10, 2, 11),
-        ),
-        FinishedAct(
-          1,
-          DateAndTime(2026, 10, 2, 12),
-          DateAndTime(2026, 10, 2, 13),
-          actKind: ActKind.skipped,
-        ),
-      ]);
-
-      expect(amount.count, 1);
-      expect(amount.recorded, finished);
-    });
-  });
-
   group('viewedDayActAmount', () {
     late AppDatabase db;
 
@@ -162,10 +113,10 @@ void main() {
         viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
-      expect(on30.count, 2);
-      expect(on30.recorded, const Duration(hours: 1));
-      expect(on31.count, 1);
-      expect(on31.recorded, const Duration(hours: 2));
+      expect(on30.count.value, 2);
+      expect(on30.duration.value, const Duration(hours: 1));
+      expect(on31.count.value, 1);
+      expect(on31.duration.value, const Duration(hours: 2));
     });
 
     test('startOfDay keeps the next morning on the viewed day', () async {
@@ -191,10 +142,23 @@ void main() {
         viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
-      expect(on30.count, 1);
-      expect(on30.recorded, const Duration(hours: 1));
-      expect(on31.count, 1);
-      expect(on31.recorded, const Duration(hours: 1));
+      expect(on30.count.value, 1);
+      expect(on30.duration.value, const Duration(hours: 1));
+      expect(on31.count.value, 1);
+      expect(on31.duration.value, const Duration(hours: 1));
+    });
+
+    test('is zero when the viewed day has no acts', () async {
+      final memId = await insertMem();
+      final scope = container(const TimeOfDay(hour: 0, minute: 0));
+      final totals = await scope.read(
+        viewedDayActAmountProvider(memId, DateTime(2026, 10, 30)).future,
+      );
+
+      expect(totals.count.memId, memId);
+      expect(totals.count.value, 0);
+      expect(totals.duration.memId, memId);
+      expect(totals.duration.value, Duration.zero);
     });
   });
 }

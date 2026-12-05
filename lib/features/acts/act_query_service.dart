@@ -140,14 +140,20 @@ class ActQueryService {
         },
       );
 
-  Future<ActAmount> amountByMemIdAndPeriod(
+// FIXME Amountだけを取りに行く関数は不要
+// Amountは普通に取得してから利用箇所で導出する
+  Future<({ActCount count, ActDuration duration})> amountByMemIdAndPeriod(
     int memId,
     DateAndTimePeriod? period,
   ) =>
       v(
         () async {
           final acts = await fetchByMemIdAndPeriod(memId, period);
-          return ActAmount.of(acts.map((act) => act.toDomain()));
+          final domains = [for (final act in acts) act.toDomain()];
+          return (
+            count: ActCount(memId: memId, acts: domains),
+            duration: ActDuration(memId: memId, acts: domains),
+          );
         },
         {
           'memId': memId,
