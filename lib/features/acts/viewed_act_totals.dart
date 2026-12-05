@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/features/acts/act_count.dart';
-import 'package:mem/features/acts/act_duration.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';

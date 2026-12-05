@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/features/acts/act_count.dart';
-import 'package:mem/features/acts/act_duration.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/mem_act_breakdown.dart';
 
 void main() {

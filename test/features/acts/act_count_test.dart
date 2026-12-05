@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
 void main() {

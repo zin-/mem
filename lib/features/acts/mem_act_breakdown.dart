@@ -1,5 +1,4 @@
-import 'package:mem/features/acts/act_count.dart';
-import 'package:mem/features/acts/act_duration.dart';
+import 'package:mem/features/acts/act_amount.dart';
 
 class MemActBreakdown {
   final ActCount ownCount;
