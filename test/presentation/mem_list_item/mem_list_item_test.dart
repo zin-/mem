@@ -36,6 +36,30 @@ import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
 
+ActCount _count(int memId, int value) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
+    ],
+  );
+}
+
+ActDuration _duration(int memId, Duration value) {
+  if (value == Duration.zero) {
+    return ActDuration(memId: memId, acts: const []);
+  }
+  final start = DateAndTime(2026, 1, 1, 0);
+  final end = start.add(value);
+  return ActDuration(
+    memId: memId,
+    acts: [
+      FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+    ],
+  );
+}
+
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
   int _doneMemCallCount = 0;
@@ -144,8 +168,8 @@ Future<void> _pumpMemListCount(
         ),
         viewedDayActAmountProvider(memId, day).overrideWith(
           (ref) async => (
-            count: ActCount.from(memId: memId, value: todayCount),
-            duration: ActDuration.from(memId: memId, value: Duration.zero),
+            count: _count(memId, todayCount),
+            duration: _duration(memId, Duration.zero),
           ),
         ),
       ],
@@ -1525,11 +1549,8 @@ void main() {
                 ),
               ).overrideWith(
                 (ref) async => (
-                  count: ActCount.from(memId: memId, value: todayCount),
-                  duration: ActDuration.from(
-                    memId: memId,
-                    value: Duration.zero,
-                  ),
+                  count: _count(memId, todayCount),
+                  duration: _duration(memId, Duration.zero),
                 ),
               ),
             ],
@@ -1629,8 +1650,8 @@ void main() {
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
                 (ref) async => (
-                  count: ActCount.from(memId: memId, value: 0),
-                  duration: ActDuration.from(memId: memId, value: recorded),
+                  count: _count(memId, 0),
+                  duration: _duration(memId, recorded),
                 ),
               ),
             ],
@@ -1684,21 +1705,15 @@ void main() {
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
                 (ref) async => (
-                  count: ActCount.from(memId: memId, value: 0),
-                  duration: ActDuration.from(
-                    memId: memId,
-                    value: todayRecorded,
-                  ),
+                  count: _count(memId, 0),
+                  duration: _duration(memId, todayRecorded),
                 ),
               ),
               viewedPeriodActAmountProvider(memId, Period.aWeek, at)
                   .overrideWith(
                 (ref) async => (
-                  count: ActCount.from(memId: memId, value: 0),
-                  duration: ActDuration.from(
-                    memId: memId,
-                    value: weekRecorded,
-                  ),
+                  count: _count(memId, 0),
+                  duration: _duration(memId, weekRecorded),
                 ),
               ),
             ],

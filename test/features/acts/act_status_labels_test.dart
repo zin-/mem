@@ -9,6 +9,30 @@ import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/modules/live_elapsed_time_text.dart';
 
+ActCount _count(int memId, int value) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
+    ],
+  );
+}
+
+ActDuration _duration(int memId, Duration value) {
+  if (value == Duration.zero) {
+    return ActDuration(memId: memId, acts: const []);
+  }
+  final start = DateAndTime(2026, 1, 1, 0);
+  final end = start.add(value);
+  return ActDuration(
+    memId: memId,
+    acts: [
+      FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+    ],
+  );
+}
+
 void main() {
   const memId = 1;
 
@@ -79,7 +103,7 @@ void main() {
       tester,
       act: ActiveAct(memId, DateAndTime(2026, 10, 30, 10)),
       goal: goal(unit: TargetUnit.count, value: 4),
-      count: ActCount.from(memId: memId, value: 2),
+      count: _count(memId, 2),
     );
 
     expect(find.text('2'), findsOneWidget);
@@ -111,7 +135,7 @@ void main() {
   testWidgets('hides progress when no rate is saved', (tester) async {
     await pump(
       tester,
-      count: ActCount.from(memId: memId, value: 2),
+      count: _count(memId, 2),
     );
 
     expect(find.text(' / '), findsNothing);
@@ -122,10 +146,7 @@ void main() {
     await pump(
       tester,
       goal: goal(unit: TargetUnit.time, value: 2 * 60 * 60),
-      duration: ActDuration.from(
-        memId: memId,
-        value: const Duration(minutes: 30),
-      ),
+      duration: _duration(memId, const Duration(minutes: 30)),
     );
 
     expect(find.text('30 m 00 s'), findsOneWidget);
@@ -144,7 +165,7 @@ void main() {
         DateAndTime.from(runningSince, timeOfDay: runningSince),
       ),
       goal: goal(unit: TargetUnit.time, value: 60 * 60),
-      duration: ActDuration.from(memId: memId, value: Duration.zero),
+      duration: _duration(memId, Duration.zero),
     );
 
     // 進捗と実行中表示が同じ経過を出す。秒はテスト中に進む
@@ -159,10 +180,7 @@ void main() {
         DateTime.now().subtract(const Duration(minutes: 10)),
       ),
       goal: goal(unit: TargetUnit.time, value: 2 * 60 * 60),
-      duration: ActDuration.from(
-        memId: memId,
-        value: const Duration(hours: 1),
-      ),
+      duration: _duration(memId, const Duration(hours: 1)),
     );
 
     expect(find.text('01 h 00 m'), findsOneWidget);

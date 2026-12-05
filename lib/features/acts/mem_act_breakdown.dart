@@ -32,9 +32,8 @@ class MemActBreakdown {
     }
 
     return MemActBreakdown._(
-      countByMemId[memId] ?? ActCount.from(memId: memId, value: 0),
-      durationByMemId[memId] ??
-          ActDuration.from(memId: memId, value: Duration.zero),
+      countByMemId[memId] ?? ActCount(memId: memId, acts: const []),
+      durationByMemId[memId] ?? ActDuration(memId: memId, acts: const []),
       children,
     );
   }
@@ -80,7 +79,7 @@ class MemActBreakdown {
   }
 }
 
-// 和は子の ActCount にしない。孫の記録は孫の mem のものだから
+// 和は子の ActCountV2 にしない。孫の記録は孫の mem のものだから
 class ChildMemActTotal {
   final int memId;
   final int count;

@@ -196,7 +196,7 @@ RateProgress? _progressFor(
         final shown = periodCount >= rate.measure ? 0 : periodCount;
         return (
           rate: rate,
-          count: ActCount.from(memId: memId, value: shown),
+          count: _count(memId, shown),
           duration: null,
         );
       }
@@ -204,6 +204,17 @@ RateProgress? _progressFor(
       if (count == null) return null;
       return (rate: rate, count: count, duration: null);
   }
+}
+
+// 件数は Act の本数。時刻は見ない
+ActCount _count(int memId, int shown) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < shown; index++) FinishedAct(memId, at, at),
+    ],
+  );
 }
 
 Widget _title(

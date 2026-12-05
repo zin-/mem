@@ -13,39 +13,29 @@ void main() {
         DateAndTime(2026, 10, 2, 11),
       );
 
-  group('ActCount', () {
-    test('of counts each act of one mem and ignores a skip', () {
-      final count = ActCount.of([
-        finished(memId),
-        PausedAct(memId, DateTime(2026, 10, 2, 12)),
-        FinishedAct(
-          memId,
-          DateAndTime(2026, 10, 2, 13),
-          DateAndTime(2026, 10, 2, 14),
-          actKind: ActKind.skipped,
-        ),
-      ]);
-
-      expect(count?.memId, memId);
-      expect(count?.value, 2);
-    });
-
-    test('of is null when there are no acts', () {
-      expect(ActCount.of(const <Act>[]), isNull);
-    });
-
-    test('of is null when mem ids differ', () {
-      expect(
-        ActCount.of([
+  group('ActCountV2', () {
+    test('counts acts of the mem and ignores a skip and another mem', () {
+      final count = ActCount(
+        memId: memId,
+        acts: [
           finished(memId),
+          PausedAct(memId, DateTime(2026, 10, 2, 12)),
+          FinishedAct(
+            memId,
+            DateAndTime(2026, 10, 2, 13),
+            DateAndTime(2026, 10, 2, 14),
+            actKind: ActKind.skipped,
+          ),
           finished(otherMemId),
-        ]),
-        isNull,
+        ],
       );
+
+      expect(count.memId, memId);
+      expect(count.value, 2);
     });
 
-    test('from wraps a known count', () {
-      final count = ActCount.from(memId: memId, value: 0);
+    test('is zero when there are no acts', () {
+      final count = ActCount(memId: memId, acts: const <Act>[]);
 
       expect(count.memId, memId);
       expect(count.value, 0);

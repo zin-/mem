@@ -42,6 +42,30 @@ import 'package:mem/l10n/l10n.dart';
 const _memId = 2;
 const _memName = 'mem-a';
 
+ActCount _count(int memId, int value) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
+    ],
+  );
+}
+
+ActDuration _duration(int memId, Duration value) {
+  if (value == Duration.zero) {
+    return ActDuration(memId: memId, acts: const []);
+  }
+  final start = DateAndTime(2026, 1, 1, 0);
+  final end = start.add(value);
+  return ActDuration(
+    memId: memId,
+    acts: [
+      FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+    ],
+  );
+}
+
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _initial;
 
@@ -721,11 +745,8 @@ void main() {
           period: Period.aDay,
         ),
         dayAmount: (
-          count: ActCount.from(memId: _memId, value: 1),
-          duration: ActDuration.from(
-            memId: _memId,
-            value: const Duration(minutes: 30),
-          ),
+          count: _count(_memId, 1),
+          duration: _duration(_memId, const Duration(minutes: 30)),
         ),
       );
 

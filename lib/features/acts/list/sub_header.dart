@@ -56,8 +56,9 @@ class ActListSubHeader extends StatelessWidget {
   var count = 0;
   var recorded = Duration.zero;
   for (final group in acts.groupListsBy((act) => act.memId).values) {
-    count += ActCount.of(group)?.value ?? 0;
-    recorded += ActDuration.of(group)?.value ?? Duration.zero;
+    final memId = group.first.memId;
+    count += ActCount(memId: memId, acts: group).value;
+    recorded += ActDuration(memId: memId, acts: group).value;
   }
   return (count: count, recorded: recorded);
 }

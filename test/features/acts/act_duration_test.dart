@@ -15,39 +15,29 @@ void main() {
         end,
       );
 
-  group('ActDuration', () {
-    test('of sums durations of one mem and ignores a skip', () {
-      final duration = ActDuration.of([
-        finished(memId, DateAndTime(2026, 10, 2, 11, 2, 3)),
-        PausedAct(memId, DateTime(2026, 10, 2, 12)),
-        FinishedAct(
-          memId,
-          DateAndTime(2026, 10, 2, 13),
-          DateAndTime(2026, 10, 2, 14),
-          actKind: ActKind.skipped,
-        ),
-      ]);
-
-      expect(duration?.memId, memId);
-      expect(duration?.value, recorded);
-    });
-
-    test('of is null when there are no acts', () {
-      expect(ActDuration.of(const <Act>[]), isNull);
-    });
-
-    test('of is null when mem ids differ', () {
-      expect(
-        ActDuration.of([
-          finished(memId, DateAndTime(2026, 10, 2, 11)),
+  group('ActDurationV2', () {
+    test('sums durations of the mem and ignores a skip and another mem', () {
+      final duration = ActDuration(
+        memId: memId,
+        acts: [
+          finished(memId, DateAndTime(2026, 10, 2, 11, 2, 3)),
+          PausedAct(memId, DateTime(2026, 10, 2, 12)),
+          FinishedAct(
+            memId,
+            DateAndTime(2026, 10, 2, 13),
+            DateAndTime(2026, 10, 2, 14),
+            actKind: ActKind.skipped,
+          ),
           finished(otherMemId, DateAndTime(2026, 10, 2, 12)),
-        ]),
-        isNull,
+        ],
       );
+
+      expect(duration.memId, memId);
+      expect(duration.value, recorded);
     });
 
-    test('from wraps a known duration', () {
-      final duration = ActDuration.from(memId: memId, value: Duration.zero);
+    test('is zero when there are no acts', () {
+      final duration = ActDuration(memId: memId, acts: const <Act>[]);
 
       expect(duration.memId, memId);
       expect(duration.value, Duration.zero);

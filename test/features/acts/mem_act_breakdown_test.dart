@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/mem_act_breakdown.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 
 void main() {
   const clothesId = 1;
@@ -23,11 +25,29 @@ void main() {
   const topsDuration = Duration(hours: 8);
   const skinnyDuration = Duration(hours: 16);
 
-  ActCount count(int memId, int value) =>
-      ActCount.from(memId: memId, value: value);
+  ActCount count(int memId, int value) {
+    final at = DateAndTime(2026, 1, 1, 0);
+    return ActCount(
+      memId: memId,
+      acts: [
+        for (var index = 0; index < value; index++) FinishedAct(memId, at, at),
+      ],
+    );
+  }
 
-  ActDuration duration(int memId, Duration value) =>
-      ActDuration.from(memId: memId, value: value);
+  ActDuration duration(int memId, Duration value) {
+    if (value == Duration.zero) {
+      return ActDuration(memId: memId, acts: const <Act>[]);
+    }
+    final start = DateAndTime(2026, 1, 1, 0);
+    final end = start.add(value);
+    return ActDuration(
+      memId: memId,
+      acts: [
+        FinishedAct(memId, start, DateAndTime.from(end, timeOfDay: end)),
+      ],
+    );
+  }
 
   group('MemActBreakdown', () {
     test('own stays on the mem and each direct child sums its descendants', () {

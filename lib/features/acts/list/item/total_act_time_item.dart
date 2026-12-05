@@ -51,10 +51,8 @@ class TotalActTimeListItem extends ConsumerWidget {
               : (leading: null, trailing: null);
           final statusAct = _group.isCurrentDay(now) ? latestAct : null;
           final acts = _actList.map((act) => act.value);
-          final groupCount =
-              ActCount.of(acts) ?? ActCount.from(memId: memId, value: 0);
-          final groupDuration = ActDuration.of(acts) ??
-              ActDuration.from(memId: memId, value: Duration.zero);
+          final groupCount = ActCount(memId: memId, acts: acts);
+          final groupDuration = ActDuration(memId: memId, acts: acts);
           final totals = _totals(ref, memId, groupCount, groupDuration);
 
           return ListTile(

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/target_progress_label.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -9,10 +11,35 @@ import 'package:mem/values/dimens.dart';
 
 const _memId = 1;
 
-ActCount _count(int value) => ActCount.from(memId: _memId, value: value);
+ActCount _count(int value) => ActCount(
+      memId: _memId,
+      acts: [
+        for (var index = 0; index < value; index++)
+          FinishedAct(
+            _memId,
+            DateAndTime(2026, 1, 1, 0),
+            DateAndTime(2026, 1, 1, 0),
+          ),
+      ],
+    );
 
-ActDuration _duration(Duration value) =>
-    ActDuration.from(memId: _memId, value: value);
+ActDuration _duration(Duration value) {
+  if (value == Duration.zero) {
+    return ActDuration(memId: _memId, acts: const []);
+  }
+  final start = DateAndTime(2026, 1, 1, 0);
+  final end = start.add(value);
+  return ActDuration(
+    memId: _memId,
+    acts: [
+      FinishedAct(
+        _memId,
+        start,
+        DateAndTime.from(end, timeOfDay: end),
+      ),
+    ],
+  );
+}
 
 void main() {
   const count = 0;

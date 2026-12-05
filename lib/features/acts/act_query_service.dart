@@ -151,10 +151,8 @@ class ActQueryService {
           final acts = await fetchByMemIdAndPeriod(memId, period);
           final domains = [for (final act in acts) act.toDomain()];
           return (
-            count:
-                ActCount.of(domains) ?? ActCount.from(memId: memId, value: 0),
-            duration: ActDuration.of(domains) ??
-                ActDuration.from(memId: memId, value: Duration.zero),
+            count: ActCount(memId: memId, acts: domains),
+            duration: ActDuration(memId: memId, acts: domains),
           );
         },
         {
