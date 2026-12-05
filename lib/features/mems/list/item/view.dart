@@ -143,18 +143,13 @@ int? _periodCount(WidgetRef ref, int memId) {
   return counts.value![memId] ?? 0;
 }
 
-({ActCount count, ActDuration duration})? _dayAmount(
+List<Act>? _viewedDayActs(
   WidgetRef ref,
   int memId,
   TimeOfDay startOfDay,
 ) {
   final day = DateAndTime.now().logicalDay(startOfDay);
-  final acts = ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
-  if (acts == null) return null;
-  return (
-    count: ActCount(memId: memId, acts: acts),
-    duration: ActDuration(memId: memId, acts: acts),
-  );
+  return ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
 }
 
 List<RateProgress> _progress(
@@ -165,19 +160,19 @@ List<RateProgress> _progress(
   TimeOfDay startOfDay,
 ) {
   final memId = mem.id as int;
-  ({ActCount count, ActDuration duration})? day;
+  List<Act>? dayActs;
   var watchedDay = false;
-  ({ActCount count, ActDuration duration})? dayTotals() {
+  List<Act>? viewedDayActs() {
     if (!watchedDay) {
-      day = _dayAmount(ref, memId, startOfDay);
+      dayActs = _viewedDayActs(ref, memId, startOfDay);
       watchedDay = true;
     }
-    return day;
+    return dayActs;
   }
 
   final progress = <RateProgress>[];
   for (final rate in rates) {
-    final item = _progressFor(memId, rate, periodCount, dayTotals);
+    final item = _progressFor(memId, rate, periodCount, viewedDayActs);
     if (item == null) continue;
     progress.add(item);
   }
@@ -188,13 +183,17 @@ RateProgress? _progressFor(
   int memId,
   Rate rate,
   int? periodCount,
-  ({ActCount count, ActDuration duration})? Function() dayTotals,
+  List<Act>? Function() viewedDayActs,
 ) {
   switch (rate.unit) {
     case TargetUnit.time:
-      final duration = dayTotals()?.duration;
-      if (duration == null) return null;
-      return (rate: rate, count: null, duration: duration);
+      final acts = viewedDayActs();
+      if (acts == null) return null;
+      return (
+        rate: rate,
+        count: null,
+        duration: ActDuration(memId: memId, acts: acts),
+      );
     case TargetUnit.count:
       if (rate.isOneDayCount) {
         if (periodCount == null) return null;
@@ -205,9 +204,13 @@ RateProgress? _progressFor(
           duration: null,
         );
       }
-      final count = dayTotals()?.count;
-      if (count == null) return null;
-      return (rate: rate, count: count, duration: null);
+      final acts = viewedDayActs();
+      if (acts == null) return null;
+      return (
+        rate: rate,
+        count: ActCount(memId: memId, acts: acts),
+        duration: null,
+      );
   }
 }
 

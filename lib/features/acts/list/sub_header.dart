@@ -23,42 +23,47 @@ class ActListSubHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => v(
-        () {
-          final shown = _shownTotals(_acts);
-          return Container(
-            padding: defaultPadding,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    _group.label(MaterialLocalizations.of(context)),
-                    style: _subHeaderTextStyle,
-                  ),
-                ),
-                Text(
-                  shown.count.toString(),
+        () => Container(
+          padding: defaultPadding,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  _group.label(MaterialLocalizations.of(context)),
                   style: _subHeaderTextStyle,
                 ),
-                Text(
-                  shown.recorded.format(),
-                  style: _subHeaderTextStyle,
-                ),
-              ],
-            ),
-          );
-        },
+              ),
+              Text(
+                _shownCount(_acts).toString(),
+                style: _subHeaderTextStyle,
+              ),
+              Text(
+                _shownDuration(_acts).format(),
+                style: _subHeaderTextStyle,
+              ),
+            ],
+          ),
+        ),
         {"_group": _group},
       );
 }
 
-({int count, Duration recorded}) _shownTotals(List<Act> acts) {
+Iterable<List<Act>> _actsByMem(List<Act> acts) =>
+    acts.groupListsBy((act) => act.memId).values;
+
+int _shownCount(List<Act> acts) {
   var count = 0;
-  var recorded = Duration.zero;
-  for (final group in acts.groupListsBy((act) => act.memId).values) {
-    final memId = group.first.memId;
-    count += ActCount(memId: memId, acts: group).value;
-    recorded += ActDuration(memId: memId, acts: group).value;
+  for (final group in _actsByMem(acts)) {
+    count += ActCount(memId: group.first.memId, acts: group).value;
   }
-  return (count: count, recorded: recorded);
+  return count;
+}
+
+Duration _shownDuration(List<Act> acts) {
+  var recorded = Duration.zero;
+  for (final group in _actsByMem(acts)) {
+    recorded += ActDuration(memId: group.first.memId, acts: group).value;
+  }
+  return recorded;
 }
