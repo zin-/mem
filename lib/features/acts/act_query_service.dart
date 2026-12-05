@@ -3,7 +3,8 @@ import 'package:mem/databases/database.dart' hide Act, Target;
 import 'package:mem/databases/database.dart' as drift_schema;
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -140,14 +141,22 @@ class ActQueryService {
         },
       );
 
-  Future<ActAmount> amountByMemIdAndPeriod(
+// FIXME Amountだけを取りに行く関数は不要
+// Amountは普通に取得してから利用箇所で導出する
+  Future<({ActCount count, ActDuration duration})> amountByMemIdAndPeriod(
     int memId,
     DateAndTimePeriod? period,
   ) =>
       v(
         () async {
           final acts = await fetchByMemIdAndPeriod(memId, period);
-          return ActAmount.of(acts.map((act) => act.toDomain()));
+          final domains = [for (final act in acts) act.toDomain()];
+          return (
+            count:
+                ActCount.of(domains) ?? ActCount.from(memId: memId, value: 0),
+            duration: ActDuration.of(domains) ??
+                ActDuration.from(memId: memId, value: Duration.zero),
+          );
         },
         {
           'memId': memId,

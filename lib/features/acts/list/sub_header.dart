@@ -1,6 +1,8 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/values/colors.dart';
@@ -23,7 +25,7 @@ class ActListSubHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => v(
         () {
-          final amount = ActAmount.of(_acts);
+          final shown = _shownTotals(_acts);
           return Container(
             padding: defaultPadding,
             child: Row(
@@ -36,11 +38,11 @@ class ActListSubHeader extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  amount.count.toString(),
+                  shown.count.toString(),
                   style: _subHeaderTextStyle,
                 ),
                 Text(
-                  amount.recorded.format(),
+                  shown.recorded.format(),
                   style: _subHeaderTextStyle,
                 ),
               ],
@@ -49,4 +51,14 @@ class ActListSubHeader extends StatelessWidget {
         },
         {"_group": _group},
       );
+}
+
+({int count, Duration recorded}) _shownTotals(List<Act> acts) {
+  var count = 0;
+  var recorded = Duration.zero;
+  for (final group in acts.groupListsBy((act) => act.memId).values) {
+    count += ActCount.of(group)?.value ?? 0;
+    recorded += ActDuration.of(group)?.value ?? Duration.zero;
+  }
+  return (count: count, recorded: recorded);
 }

@@ -1,7 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -43,12 +44,14 @@ class ActsSummary extends SummaryStatistics {
 
   @override
   double getValue(List<dynamic> items) {
-    final amount = ActAmount.of(items as List<Act>);
+    final acts = items as List<Act>;
     switch (_aggregationType) {
       case AggregationType.count:
-        return amount.count.toDouble();
+        return (ActCount.of(acts)?.value ?? 0).toDouble();
       case AggregationType.time:
-        return amount.recorded.inSeconds.toDouble();
+        return (ActDuration.of(acts)?.value ?? Duration.zero)
+            .inSeconds
+            .toDouble();
     }
   }
 

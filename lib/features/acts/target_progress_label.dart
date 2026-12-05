@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -15,18 +16,22 @@ const _tickInterval = Duration(seconds: 1);
 const _approximateMark = '~';
 
 class TargetProgressLabel extends StatefulWidget {
-  final ActAmount _amount;
+  final ActCount? _count;
+  final ActDuration? _duration;
   final Rate _rate;
   final Period _shownIn;
   final Act? _act;
 
   const TargetProgressLabel(
-    this._amount,
     this._rate, {
+    ActCount? count,
+    ActDuration? duration,
     required Period shownIn,
     Act? act,
     super.key,
-  })  : _shownIn = shownIn,
+  })  : _count = count,
+        _duration = duration,
+        _shownIn = shownIn,
         _act = act;
 
   static bool shows(Rate? rate) =>
@@ -42,7 +47,7 @@ class TargetProgressLabel extends StatefulWidget {
   }
 
   String _currentText(DateTime now) => switch (_rate.unit) {
-        TargetUnit.count => _amount.count.toString(),
+        TargetUnit.count => _count!.value.toString(),
         TargetUnit.time => _recordedAt(now).format(),
       };
 
@@ -84,10 +89,11 @@ class TargetProgressLabel extends StatefulWidget {
 
   Duration _recordedAt(DateTime now) {
     final since = _runningSince();
+    final recorded = _duration!.value;
     if (since == null) {
-      return _amount.recorded;
+      return recorded;
     }
-    return _amount.recorded + now.difference(since);
+    return recorded + now.difference(since);
   }
 
   String? _periodLabel() {
@@ -183,7 +189,8 @@ class _TargetProgressLabelState extends State<TargetProgressLabel> {
           );
         },
         {
-          '_amount': widget._amount,
+          '_count': widget._count,
+          '_duration': widget._duration,
           '_rate': widget._rate,
           '_shownIn': widget._shownIn,
           '_act': widget._act,

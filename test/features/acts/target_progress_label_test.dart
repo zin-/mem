@@ -1,11 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/target_progress_label.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/values/dimens.dart';
+
+const _memId = 1;
+
+ActCount _count(int value) => ActCount.from(memId: _memId, value: value);
+
+ActDuration _duration(Duration value) =>
+    ActDuration.from(memId: _memId, value: value);
 
 void main() {
   const count = 0;
@@ -98,7 +106,8 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    required ActAmount amount,
+    ActCount? count,
+    ActDuration? duration,
     required Rate target,
     required Period shownIn,
   }) async {
@@ -106,8 +115,9 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: TargetProgressLabel(
-            amount,
             target,
+            count: count,
+            duration: duration,
             shownIn: shownIn,
           ),
         ),
@@ -120,7 +130,7 @@ void main() {
 
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: dailyCount,
@@ -140,7 +150,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -160,7 +170,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -181,7 +191,7 @@ void main() {
 
     await pump(
       tester,
-      amount: const ActAmount(count, recorded),
+      duration: _duration(recorded),
       target: goal(
         unit: TargetUnit.time,
         value: targetLength.inSeconds,
@@ -198,7 +208,7 @@ void main() {
   testWidgets('scales a daily time target onto a week row', (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      duration: _duration(Duration.zero),
       target: goal(
         unit: TargetUnit.time,
         value: Duration(hours: 1).inSeconds,
@@ -216,7 +226,7 @@ void main() {
   testWidgets('scales a three month count onto a year row', (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: 1,
@@ -235,7 +245,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -255,7 +265,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -274,7 +284,7 @@ void main() {
   testWidgets('shows a down arrow for a less-than count', (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -299,7 +309,7 @@ void main() {
 
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      duration: _duration(Duration.zero),
       target: goal(
         unit: TargetUnit.time,
         value: targetLength.inSeconds,
@@ -324,7 +334,7 @@ void main() {
   testWidgets('shows no bound arrow for an equal target', (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,
@@ -342,7 +352,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: 1,
@@ -364,7 +374,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: 1,
@@ -384,7 +394,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: 1,
@@ -407,7 +417,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: 1,
@@ -429,7 +439,7 @@ void main() {
       (tester) async {
     await pump(
       tester,
-      amount: const ActAmount(count, Duration.zero),
+      count: _count(count),
       target: goal(
         unit: TargetUnit.count,
         value: targetValue,

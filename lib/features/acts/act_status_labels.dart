@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/target_progress_label.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -35,7 +36,11 @@ class StateElapsedTime extends StatelessWidget {
       );
 }
 
-typedef RateProgress = ({Rate rate, ActAmount amount});
+typedef RateProgress = ({
+  Rate rate,
+  ActCount? count,
+  ActDuration? duration,
+});
 
 class ActStatusLabels extends StatelessWidget {
   final Act? _act;
@@ -152,8 +157,9 @@ class ActStatusLabels extends StatelessWidget {
         for (final item in _progress)
           if (item.rate.unit == unit && TargetProgressLabel.shows(item.rate))
             TargetProgressLabel(
-              item.amount,
               item.rate,
+              count: item.count,
+              duration: item.duration,
               shownIn: _shownIn,
               act: _act,
             ),

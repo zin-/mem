@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -142,7 +144,7 @@ int? _periodCount(WidgetRef ref, int memId) {
   return counts.value![memId] ?? 0;
 }
 
-ActAmount? _dayAmount(
+({ActCount count, ActDuration duration})? _dayAmount(
   WidgetRef ref,
   int memId,
   TimeOfDay startOfDay,
@@ -159,9 +161,9 @@ List<RateProgress> _progress(
   TimeOfDay startOfDay,
 ) {
   final memId = mem.id as int;
-  ActAmount? day;
+  ({ActCount count, ActDuration duration})? day;
   var watchedDay = false;
-  ActAmount? dayAmount() {
+  ({ActCount count, ActDuration duration})? dayTotals() {
     if (!watchedDay) {
       day = _dayAmount(ref, memId, startOfDay);
       watchedDay = true;
@@ -171,28 +173,38 @@ List<RateProgress> _progress(
 
   final progress = <RateProgress>[];
   for (final rate in rates) {
-    final amount = _amountFor(rate, periodCount, dayAmount);
-    if (amount == null) continue;
-    progress.add((rate: rate, amount: amount));
+    final item = _progressFor(memId, rate, periodCount, dayTotals);
+    if (item == null) continue;
+    progress.add(item);
   }
   return progress;
 }
 
-ActAmount? _amountFor(
+RateProgress? _progressFor(
+  int memId,
   Rate rate,
   int? periodCount,
-  ActAmount? Function() dayAmount,
+  ({ActCount count, ActDuration duration})? Function() dayTotals,
 ) {
-  if (rate.unit == TargetUnit.time) return dayAmount();
-  if (rate.unit != TargetUnit.count) return null;
-  if (rate.isOneDayCount) {
-    if (periodCount == null) return null;
-    final shown = periodCount >= rate.measure ? 0 : periodCount;
-    return ActAmount(shown, Duration.zero);
+  switch (rate.unit) {
+    case TargetUnit.time:
+      final duration = dayTotals()?.duration;
+      if (duration == null) return null;
+      return (rate: rate, count: null, duration: duration);
+    case TargetUnit.count:
+      if (rate.isOneDayCount) {
+        if (periodCount == null) return null;
+        final shown = periodCount >= rate.measure ? 0 : periodCount;
+        return (
+          rate: rate,
+          count: ActCount.from(memId: memId, value: shown),
+          duration: null,
+        );
+      }
+      final count = dayTotals()?.count;
+      if (count == null) return null;
+      return (rate: rate, count: count, duration: null);
   }
-  final day = dayAmount();
-  if (day == null) return null;
-  return ActAmount(day.count, Duration.zero);
 }
 
 Widget _title(

@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem, Target, Rate;
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
 import 'package:mem/features/acts/act_entity.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/features/acts/list/item/total_act_time_item.dart';
@@ -174,7 +176,7 @@ void main() {
     _FakeActEntities? actEntities,
     List<SavedActEntityV1>? acts,
     Target? target,
-    ActAmount? dayAmount,
+    ({ActCount count, ActDuration duration})? dayAmount,
   }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -719,7 +721,13 @@ void main() {
           3 * 60 * 60,
           period: Period.aDay,
         ),
-        dayAmount: const ActAmount(1, Duration(minutes: 30)),
+        dayAmount: (
+          count: ActCount.from(memId: _memId, value: 1),
+          duration: ActDuration.from(
+            memId: _memId,
+            value: const Duration(minutes: 30),
+          ),
+        ),
       );
 
       expect(find.text('30 m 00 s'), findsOneWidget);

@@ -5,7 +5,9 @@ import '../../entity_factories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/act_count.dart';
+import 'package:mem/features/acts/act_duration.dart';
+import 'package:mem/features/acts/viewed_act_totals.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
@@ -142,7 +144,10 @@ Future<void> _pumpMemListCount(
           (ref) async => periodCounts ?? {memId: todayCount},
         ),
         viewedDayActAmountProvider(memId, day).overrideWith(
-          (ref) async => ActAmount(todayCount, Duration.zero),
+          (ref) async => (
+            count: ActCount.from(memId: memId, value: todayCount),
+            duration: ActDuration.from(memId: memId, value: Duration.zero),
+          ),
         ),
       ],
       child: MaterialApp(
@@ -1520,7 +1525,13 @@ void main() {
                   const TimeOfDay(hour: 0, minute: 0),
                 ),
               ).overrideWith(
-                (ref) async => const ActAmount(todayCount, Duration.zero),
+                (ref) async => (
+                  count: ActCount.from(memId: memId, value: todayCount),
+                  duration: ActDuration.from(
+                    memId: memId,
+                    value: Duration.zero,
+                  ),
+                ),
               ),
             ],
             child: MaterialApp(
@@ -1618,7 +1629,10 @@ void main() {
                 (ref) async => <int, int>{},
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
-                (ref) async => const ActAmount(0, recorded),
+                (ref) async => (
+                  count: ActCount.from(memId: memId, value: 0),
+                  duration: ActDuration.from(memId: memId, value: recorded),
+                ),
               ),
             ],
             child: MaterialApp(
@@ -1670,11 +1684,23 @@ void main() {
                 (ref) async => <int, int>{},
               ),
               viewedDayActAmountProvider(memId, day).overrideWith(
-                (ref) async => const ActAmount(0, todayRecorded),
+                (ref) async => (
+                  count: ActCount.from(memId: memId, value: 0),
+                  duration: ActDuration.from(
+                    memId: memId,
+                    value: todayRecorded,
+                  ),
+                ),
               ),
               viewedPeriodActAmountProvider(memId, Period.aWeek, at)
                   .overrideWith(
-                (ref) async => const ActAmount(0, weekRecorded),
+                (ref) async => (
+                  count: ActCount.from(memId: memId, value: 0),
+                  duration: ActDuration.from(
+                    memId: memId,
+                    value: weekRecorded,
+                  ),
+                ),
               ),
             ],
             child: MaterialApp(
