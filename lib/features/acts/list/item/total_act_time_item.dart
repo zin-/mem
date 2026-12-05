@@ -69,6 +69,7 @@ class TotalActTimeListItem extends ConsumerWidget {
   Widget _title(WidgetRef ref, int memId, Act? statusAct) {
     final rowActs = _actList.map((act) => act.value);
     final range = _actListRange(rowActs);
+    final progressActs = _progressActs(ref, memId, rowActs);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +77,17 @@ class TotalActTimeListItem extends ConsumerWidget {
       children: [
         ActStatusLabels(
           statusAct,
-          _progress(ref, memId, rowActs),
+          _rates,
+          count: (_) {
+            final acts = progressActs;
+            if (acts == null) return null;
+            return ActCount(memId: memId, acts: acts);
+          },
+          duration: (_) {
+            final acts = progressActs;
+            if (acts == null) return null;
+            return ActDuration(memId: memId, acts: acts);
+          },
           shownIn: _group.unit,
           time: _rowTime(memId, rowActs),
           centerTime: false,
@@ -90,33 +101,16 @@ class TotalActTimeListItem extends ConsumerWidget {
     );
   }
 
-  List<RateProgress> _progress(
+  Iterable<Act>? _progressActs(
     WidgetRef ref,
     int memId,
     Iterable<Act> rowActs,
   ) {
-    if (_rates.isEmpty) return const <RateProgress>[];
-
-    final Iterable<Act>? acts;
+    if (_rates.isEmpty) return null;
     if (_group.unit == Period.aDay) {
-      acts = ref.watch(actsByMemIdAndDayProvider(memId, _group.start!)).value;
-    } else {
-      acts = rowActs;
+      return ref.watch(actsByMemIdAndDayProvider(memId, _group.start!)).value;
     }
-    if (acts == null) return const <RateProgress>[];
-
-    return [
-      for (final rate in _rates)
-        (
-          rate: rate,
-          count: rate.unit == TargetUnit.count
-              ? ActCount(memId: memId, acts: acts)
-              : null,
-          duration: rate.unit == TargetUnit.time
-              ? ActDuration(memId: memId, acts: acts)
-              : null,
-        ),
-    ];
+    return rowActs;
   }
 
   // 進捗がグループ合計そのもののときは、合計時間を重ねて出さない
