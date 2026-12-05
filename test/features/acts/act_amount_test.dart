@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
-import 'package:mem/features/acts/viewed_act_totals.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
@@ -33,7 +33,7 @@ class _FakePreference extends Preference<TimeOfDay> {
 }
 
 void main() {
-  group('viewedDayActAmount', () {
+  group('actsByMemIdAndDay', () {
     late AppDatabase db;
 
     setUp(() async {
@@ -120,10 +120,10 @@ void main() {
 
       final scope = container(const TimeOfDay(hour: 0, minute: 0));
       final on30 = await scope.read(
-        viewedDayActAmountProvider(memId, DateTime(2026, 10, 30)).future,
+        actsByMemIdAndDayProvider(memId, DateTime(2026, 10, 30)).future,
       );
       final on31 = await scope.read(
-        viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
+        actsByMemIdAndDayProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
       _expectDerived(on30, memId, 2, const Duration(hours: 1));
@@ -147,10 +147,10 @@ void main() {
 
       final scope = container(const TimeOfDay(hour: 5, minute: 0));
       final on30 = await scope.read(
-        viewedDayActAmountProvider(memId, DateTime(2026, 10, 30)).future,
+        actsByMemIdAndDayProvider(memId, DateTime(2026, 10, 30)).future,
       );
       final on31 = await scope.read(
-        viewedDayActAmountProvider(memId, DateTime(2026, 10, 31)).future,
+        actsByMemIdAndDayProvider(memId, DateTime(2026, 10, 31)).future,
       );
 
       _expectDerived(on30, memId, 1, const Duration(hours: 1));
@@ -161,7 +161,7 @@ void main() {
       final memId = await insertMem();
       final scope = container(const TimeOfDay(hour: 0, minute: 0));
       final acts = await scope.read(
-        viewedDayActAmountProvider(memId, DateTime(2026, 10, 30)).future,
+        actsByMemIdAndDayProvider(memId, DateTime(2026, 10, 30)).future,
       );
 
       expect(acts, isEmpty);

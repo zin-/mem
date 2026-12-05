@@ -7,7 +7,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_status_labels.dart';
-import 'package:mem/features/acts/viewed_act_totals.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
@@ -83,7 +83,7 @@ class TotalActTimeListItem extends ConsumerWidget {
     if (_rates.isEmpty) return null;
     if (_group.unit == Period.aDay) {
       final acts =
-          ref.watch(viewedDayActAmountProvider(memId, _group.start!)).value;
+          ref.watch(actsByMemIdAndDayProvider(memId, _group.start!)).value;
       if (acts == null) return null;
       return (
         count: ActCount(memId: memId, acts: acts),

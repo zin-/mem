@@ -4,7 +4,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
-import 'package:mem/features/acts/viewed_act_totals.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -149,7 +149,7 @@ int? _periodCount(WidgetRef ref, int memId) {
   TimeOfDay startOfDay,
 ) {
   final day = DateAndTime.now().logicalDay(startOfDay);
-  final acts = ref.watch(viewedDayActAmountProvider(memId, day)).value;
+  final acts = ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
   if (acts == null) return null;
   return (
     count: ActCount(memId: memId, acts: acts),

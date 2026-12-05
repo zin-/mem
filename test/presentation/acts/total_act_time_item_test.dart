@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem, Target, Rate;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
-import 'package:mem/features/acts/viewed_act_totals.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/features/acts/list/item/total_act_time_item.dart';
@@ -190,7 +190,7 @@ void main() {
         overrides: [
           ...overrides(latestAct: latestAct, actEntities: actEntities),
           if (dayActs != null)
-            viewedDayActAmountProvider(
+            actsByMemIdAndDayProvider(
               _memId,
               DateTime(
                 resolvedGroupDate.year,

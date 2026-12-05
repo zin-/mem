@@ -5,7 +5,7 @@ import '../../entity_factories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/viewed_act_totals.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
@@ -158,7 +158,7 @@ Future<void> _pumpMemListCount(
         listPeriodCountByMemIdProvider.overrideWith(
           (ref) async => periodCounts ?? {memId: todayCount},
         ),
-        viewedDayActAmountProvider(memId, day).overrideWith(
+        actsByMemIdAndDayProvider(memId, day).overrideWith(
           (ref) async => _countActs(memId, todayCount),
         ),
       ],
@@ -1553,7 +1553,7 @@ void main() {
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => <int, int>{},
               ),
-              viewedDayActAmountProvider(
+              actsByMemIdAndDayProvider(
                 memId,
                 DateAndTime.now().logicalDay(
                   const TimeOfDay(hour: 0, minute: 0),
@@ -1656,7 +1656,7 @@ void main() {
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => <int, int>{},
               ),
-              viewedDayActAmountProvider(memId, day).overrideWith(
+              actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, recorded),
               ),
             ],
@@ -1707,7 +1707,7 @@ void main() {
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => <int, int>{},
               ),
-              viewedDayActAmountProvider(memId, day).overrideWith(
+              actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, todayRecorded),
               ),
             ],
