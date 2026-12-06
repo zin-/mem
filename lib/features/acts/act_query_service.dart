@@ -3,7 +3,6 @@ import 'package:mem/databases/database.dart' hide Act, Target;
 import 'package:mem/databases/database.dart' as drift_schema;
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -133,21 +132,6 @@ class ActQueryService {
                 ..where(_actsInPeriod(_db.acts, memId, period)))
               .getSingle();
           return row.read(countExpr) ?? 0;
-        },
-        {
-          'memId': memId,
-          'period': period,
-        },
-      );
-
-  Future<ActAmount> amountByMemIdAndPeriod(
-    int memId,
-    DateAndTimePeriod? period,
-  ) =>
-      v(
-        () async {
-          final acts = await fetchByMemIdAndPeriod(memId, period);
-          return ActAmount.of(acts.map((act) => act.toDomain()));
         },
         {
           'memId': memId,

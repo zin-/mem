@@ -1,20 +1,16 @@
-import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act, Mem, Target, Rate;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
-import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/list/act_list_group.dart';
 import 'package:mem/features/acts/list/item/total_act_time_item.dart';
 import 'package:mem/features/acts/states.dart';
-import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
-import 'package:mem/framework/singleton.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
@@ -174,7 +170,7 @@ void main() {
     _FakeActEntities? actEntities,
     List<SavedActEntityV1>? acts,
     Target? target,
-    ActAmount? dayAmount,
+    List<Act>? dayActs,
   }) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -189,15 +185,15 @@ void main() {
       ProviderScope(
         overrides: [
           ...overrides(latestAct: latestAct, actEntities: actEntities),
-          if (dayAmount != null)
-            viewedDayActAmountProvider(
+          if (dayActs != null)
+            actsByMemIdAndDayProvider(
               _memId,
               DateTime(
                 resolvedGroupDate.year,
                 resolvedGroupDate.month,
                 resolvedGroupDate.day,
               ),
-            ).overrideWith((ref) async => dayAmount),
+            ).overrideWith((ref) async => dayActs),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -617,23 +613,8 @@ void main() {
     testWidgets(
         'shows that day count and the monthly target to the right of the total',
         (tester) async {
-      const monthCount = 2;
       const dayCount = 1;
       final onTheDay = DateTime(2024, 6, 1, 10);
-      // 6/1 で終わる直近1ヶ月の外で、暦月の中
-      final laterInCalendarMonth = DateTime(2024, 6, 20, 10);
-      final db = await _openMemoryDatabase();
-      await _insertAct(db, memId: _memId, start: onTheDay);
-      await _insertAct(db, memId: _memId, start: laterInCalendarMonth);
-      await _insertAct(
-        db,
-        memId: _memId,
-        start: DateTime(2024, 6, 15, 10),
-        actKind: ActKind.skipped.name,
-      );
-      await _insertAct(db, memId: _memId, start: DateTime(2024, 7, 1, 10));
-      await _insertAct(db,
-          memId: _otherMemId, start: DateTime(2024, 6, 10, 10));
 
       await pumpItem(
         tester,
@@ -641,15 +622,16 @@ void main() {
         groupDate: DateTime(2024, 6, 1),
         target: _target(TargetUnit.count, 5),
         acts: [_finishedAct(onTheDay)],
+        dayActs: [_dayAct(onTheDay)],
       );
 
       expect(find.text('$dayCount'), findsOneWidget);
-      expect(find.text('$monthCount'), findsNothing);
       expect(find.text(' / '), findsNWidgets(2));
       expect(find.text('5'), findsOneWidget);
       expect(find.text('m'), findsOneWidget);
       expect(find.text('0~'), findsNothing);
       expect(find.text('01 h 00 m'), findsOneWidget);
+      expect(find.text(_dayActTime), findsNothing);
       expect(find.byType(LiveElapsedTimeText), findsNothing);
       final row = tester.getRect(
         find
@@ -669,24 +651,9 @@ void main() {
 
     testWidgets('shows that day count and the weekly target on a day row',
         (tester) async {
-      const weekCount = 2;
       const dayCount = 1;
       const targetValue = 3;
       final onTheDay = DateTime(2024, 6, 1, 10);
-      // 月曜始まりの同じ週。6/1 で終わる直近7日の外
-      final laterInCalendarWeek = DateTime(2024, 6, 2, 10);
-      final db = await _openMemoryDatabase();
-      await _insertAct(db, memId: _memId, start: onTheDay);
-      await _insertAct(db, memId: _memId, start: laterInCalendarWeek);
-      await _insertAct(
-        db,
-        memId: _memId,
-        start: DateTime(2024, 5, 29, 10),
-        actKind: ActKind.skipped.name,
-      );
-      await _insertAct(db, memId: _memId, start: DateTime(2024, 6, 3, 10));
-      await _insertAct(db,
-          memId: _otherMemId, start: DateTime(2024, 5, 28, 10));
 
       await pumpItem(
         tester,
@@ -698,14 +665,16 @@ void main() {
           period: Period.aWeek,
         ),
         acts: [_finishedAct(onTheDay)],
+        dayActs: [_dayAct(onTheDay)],
       );
 
       expect(find.text('$dayCount'), findsOneWidget);
-      expect(find.text('$weekCount'), findsNothing);
       expect(find.text(' / '), findsNWidgets(2));
       expect(find.text('$targetValue'), findsOneWidget);
       expect(find.text('w'), findsOneWidget);
       expect(find.text('0~'), findsNothing);
+      expect(find.text('01 h 00 m'), findsOneWidget);
+      expect(find.text(_dayActTime), findsNothing);
     });
 
     testWidgets('shows that day recorded time over the time target',
@@ -719,7 +688,14 @@ void main() {
           3 * 60 * 60,
           period: Period.aDay,
         ),
-        dayAmount: const ActAmount(1, Duration(minutes: 30)),
+        // 10:00 から 30 分。行の合計 1 時間とは別の、その日の記録時間
+        dayActs: [
+          FinishedAct(
+            _memId,
+            DateAndTime(2024, 6, 1, 10),
+            DateAndTime(2024, 6, 1, 10, 30),
+          ),
+        ],
       );
 
       expect(find.text('30 m 00 s'), findsOneWidget);
@@ -766,8 +742,6 @@ void main() {
   });
 }
 
-const _otherMemId = 3;
-
 Target _target(
   TargetUnit unit,
   int value, {
@@ -789,45 +763,21 @@ SavedActEntityV1 _finishedAct(DateTime start) => savedAct(
       createdAt: start,
     );
 
-Future<AppDatabase> _openMemoryDatabase() async {
-  final db = AppDatabase.memory();
-  await Migrator(db).createAll();
-  DriftDatabaseAccessor.reset();
-  Singleton.override<DriftDatabaseAccessor>(
-    DriftDatabaseAccessor.withDatabase(db),
-  );
-  addTearDown(() async {
-    await db.close();
-    DriftDatabaseAccessor.reset();
-  });
-  final createdAt = DateTime(2024, 6, 1);
-  Future<void> insertMem(int id, String name) => db.into(db.mems).insert(
-        MemsCompanion.insert(
-          id: Value(id),
-          name: name,
-          createdAt: createdAt,
-        ),
-      );
-  await insertMem(_memId, _memName);
-  await insertMem(_otherMemId, 'mem-b');
-  return db;
-}
+// 分。行の記録（1時間）と違う長さ。時間テキストが日の Act になっていないことを見る
+const _dayActMinutes = 30;
+const _dayActTime = '30 m 00 s';
 
-Future<void> _insertAct(
-  AppDatabase db, {
-  required int memId,
-  required DateTime start,
-  String? actKind,
-}) =>
-    db.into(db.acts).insert(
-          ActsCompanion.insert(
-            memId: memId,
-            createdAt: start,
-            start: Value(start),
-            end: Value(start.add(const Duration(hours: 1))),
-            actKind: Value(actKind),
-          ),
-        );
+FinishedAct _dayAct(DateTime start) {
+  final end = start.add(const Duration(minutes: _dayActMinutes));
+  DateAndTime at(DateTime value) => DateAndTime(
+        value.year,
+        value.month,
+        value.day,
+        value.hour,
+        value.minute,
+      );
+  return FinishedAct(_memId, at(start), at(end));
+}
 
 String _timeText(WidgetTester tester, DateTime dateTime) =>
     TimeOfDay.fromDateTime(dateTime).format(

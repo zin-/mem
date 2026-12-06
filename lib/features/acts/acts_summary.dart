@@ -43,12 +43,16 @@ class ActsSummary extends SummaryStatistics {
 
   @override
   double getValue(List<dynamic> items) {
-    final amount = ActAmount.of(items as List<Act>);
+    final acts = items as List<Act>;
+    if (acts.isEmpty) return 0;
     switch (_aggregationType) {
       case AggregationType.count:
-        return amount.count.toDouble();
+        return ActCount(memId: acts.first.memId, acts: acts).value.toDouble();
       case AggregationType.time:
-        return amount.recorded.inSeconds.toDouble();
+        return ActDuration(memId: acts.first.memId, acts: acts)
+            .value
+            .inSeconds
+            .toDouble();
     }
   }
 

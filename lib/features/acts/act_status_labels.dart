@@ -35,11 +35,11 @@ class StateElapsedTime extends StatelessWidget {
       );
 }
 
-typedef RateProgress = ({Rate rate, ActAmount amount});
-
 class ActStatusLabels extends StatelessWidget {
   final Act? _act;
-  final List<RateProgress> _progress;
+  final Iterable<Rate> _rates;
+  final ActCount? Function(Rate rate) _count;
+  final ActDuration? Function(Rate rate) _duration;
   final Widget? _leading;
   final Widget? _time;
   final bool _centerTime;
@@ -47,13 +47,17 @@ class ActStatusLabels extends StatelessWidget {
 
   const ActStatusLabels(
     this._act,
-    this._progress, {
+    this._rates, {
+    required ActCount? Function(Rate rate) count,
+    required ActDuration? Function(Rate rate) duration,
     Widget? leading,
     Widget? time,
     bool centerTime = true,
     required Period shownIn,
     super.key,
-  })  : _leading = leading,
+  })  : _count = count,
+        _duration = duration,
+        _leading = leading,
         _time = time,
         _centerTime = centerTime,
         _shownIn = shownIn;
@@ -110,7 +114,7 @@ class ActStatusLabels extends StatelessWidget {
         },
         {
           '_act': _act,
-          '_progress': _progress,
+          '_rates': _rates,
           '_shownIn': _shownIn,
         },
       );
@@ -148,14 +152,37 @@ class ActStatusLabels extends StatelessWidget {
     );
   }
 
-  List<Widget> _labels(TargetUnit unit) => [
-        for (final item in _progress)
-          if (item.rate.unit == unit && TargetProgressLabel.shows(item.rate))
-            TargetProgressLabel(
-              item.amount,
-              item.rate,
-              shownIn: _shownIn,
-              act: _act,
-            ),
-      ];
+  List<Widget> _labels(TargetUnit unit) {
+    Widget? labelFor(Rate rate) {
+      switch (unit) {
+        case TargetUnit.time:
+          final duration = _duration(rate);
+          if (duration == null) return null;
+          return TargetProgressLabel(
+            rate,
+            duration: duration,
+            shownIn: _shownIn,
+            act: _act,
+          );
+        case TargetUnit.count:
+          final count = _count(rate);
+          if (count == null) return null;
+          return TargetProgressLabel(
+            rate,
+            count: count,
+            shownIn: _shownIn,
+            act: _act,
+          );
+      }
+    }
+
+    final labels = <Widget>[];
+    for (final rate in _rates) {
+      if (rate.unit != unit || !TargetProgressLabel.shows(rate)) continue;
+      final label = labelFor(rate);
+      if (label == null) continue;
+      labels.add(label);
+    }
+    return labels;
+  }
 }

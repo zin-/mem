@@ -4,6 +4,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -61,14 +62,9 @@ class MemListItemView extends ConsumerWidget {
             hasUndoneChildren: hasUndoneChildren,
           );
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
-          final periodCount = _periodCount(ref, _mem.id as int);
-          final progress = _progress(
-            ref,
-            _mem,
-            rates,
-            periodCount,
-            startOfDay,
-          );
+          final memId = _mem.id as int;
+          final periodCount = _periodCount(ref, memId);
+          final dayActs = _dayActs(ref, memId, rates, startOfDay);
           final listAt = _needsPeriodCount(target) && periodCount == null
               ? null
               : _mem
@@ -82,12 +78,14 @@ class MemListItemView extends ConsumerWidget {
                   ?.at;
           return _render(
             _mem,
-            () => showMemDetailPage(context, ref, _mem.id as int),
+            () => showMemDetailPage(context, ref, memId),
             _mem.latestAct,
             status,
             hasEnabledNotifications,
             target,
-            progress,
+            rates,
+            (rate) => _countAmount(memId, rate, periodCount, dayActs),
+            (_) => _durationAmount(memId, dayActs),
             listAt,
             _subtitle,
           );
@@ -105,13 +103,15 @@ ListTile _render(
   MemStatus status,
   bool hasEnabledNotifications,
   Target? target,
-  List<RateProgress> progress,
+  Iterable<Rate> rates,
+  ActCount? Function(Rate rate) count,
+  ActDuration? Function(Rate rate) duration,
   DateTime? listAt,
   Widget? subtitle,
 ) =>
     v(
       () => ListTile(
-        title: _title(mem, latestActByMem, progress),
+        title: _title(mem, latestActByMem, rates, count, duration),
         onTap: onTap,
         leading: LeadingIconButton(mem, status),
         tileColor: mem.isArchived ? secondaryGreyColor : null,
@@ -129,7 +129,7 @@ ListTile _render(
         'status': status,
         'hasEnabledNotifications': hasEnabledNotifications,
         'target': target,
-        'progress': progress,
+        'rates': rates,
         'listAt': listAt,
       },
     );
@@ -142,67 +142,73 @@ int? _periodCount(WidgetRef ref, int memId) {
   return counts.value![memId] ?? 0;
 }
 
-ActAmount? _dayAmount(
+List<Act>? _viewedDayActs(
   WidgetRef ref,
   int memId,
   TimeOfDay startOfDay,
 ) {
   final day = DateAndTime.now().logicalDay(startOfDay);
-  return ref.watch(viewedDayActAmountProvider(memId, day)).value;
+  return ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
 }
 
-List<RateProgress> _progress(
+List<Act>? _dayActs(
   WidgetRef ref,
-  Mem mem,
+  int memId,
   Iterable<Rate> rates,
-  int? periodCount,
   TimeOfDay startOfDay,
 ) {
-  final memId = mem.id as int;
-  ActAmount? day;
-  var watchedDay = false;
-  ActAmount? dayAmount() {
-    if (!watchedDay) {
-      day = _dayAmount(ref, memId, startOfDay);
-      watchedDay = true;
-    }
-    return day;
-  }
-
-  final progress = <RateProgress>[];
-  for (final rate in rates) {
-    final amount = _amountFor(rate, periodCount, dayAmount);
-    if (amount == null) continue;
-    progress.add((rate: rate, amount: amount));
-  }
-  return progress;
+  final needsDay = rates.any(
+    (rate) =>
+        rate.unit == TargetUnit.time ||
+        (rate.unit == TargetUnit.count && !rate.isOneDayCount),
+  );
+  if (!needsDay) return null;
+  return _viewedDayActs(ref, memId, startOfDay);
 }
 
-ActAmount? _amountFor(
+ActCount? _countAmount(
+  int memId,
   Rate rate,
   int? periodCount,
-  ActAmount? Function() dayAmount,
+  List<Act>? dayActs,
 ) {
-  if (rate.unit == TargetUnit.time) return dayAmount();
-  if (rate.unit != TargetUnit.count) return null;
   if (rate.isOneDayCount) {
     if (periodCount == null) return null;
     final shown = periodCount >= rate.measure ? 0 : periodCount;
-    return ActAmount(shown, Duration.zero);
+    return _count(memId, shown);
   }
-  final day = dayAmount();
-  if (day == null) return null;
-  return ActAmount(day.count, Duration.zero);
+  if (dayActs == null) return null;
+  return ActCount(memId: memId, acts: dayActs);
+}
+
+ActDuration? _durationAmount(int memId, List<Act>? dayActs) {
+  if (dayActs == null) return null;
+  return ActDuration(memId: memId, acts: dayActs);
+}
+
+// 件数は Act の本数。時刻は見ない
+ActCount _count(int memId, int shown) {
+  final at = DateAndTime(2026, 1, 1, 0);
+  return ActCount(
+    memId: memId,
+    acts: [
+      for (var index = 0; index < shown; index++) FinishedAct(memId, at, at),
+    ],
+  );
 }
 
 Widget _title(
   Mem mem,
   Act? latestAct,
-  List<RateProgress> progress,
+  Iterable<Rate> rates,
+  ActCount? Function(Rate rate) count,
+  ActDuration? Function(Rate rate) duration,
 ) =>
     ActStatusLabels(
       latestAct,
-      progress,
+      rates,
+      count: count,
+      duration: duration,
       leading: MemNameText(mem.id),
       shownIn: Period.aDay,
     );
