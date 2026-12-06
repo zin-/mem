@@ -32,8 +32,8 @@ class ActEntities extends _$ActEntities
       v(
         () async {
           final actEntities = await _actQueryService
-              .fetchByMemIdAndPeriod(
-                memId,
+              .fetchByMemIds(
+                [memId],
                 period.toPeriod(
                   DateAndTime.now(),
                   ref.watch(preferenceProvider(startOfDayKey)),

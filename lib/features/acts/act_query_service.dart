@@ -140,12 +140,6 @@ class ActQueryService {
         },
       );
 
-  Future<List<ActEntity>> fetchByMemIdAndPeriod(
-    int memId,
-    DateAndTimePeriod? period,
-  ) =>
-      fetchByMemIds([memId], period);
-
   Future<List<ActEntity>> fetchByMemIds(
     Iterable<int> memIds,
     DateAndTimePeriod? period,

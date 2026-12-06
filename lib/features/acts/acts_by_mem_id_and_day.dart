@@ -23,8 +23,8 @@ Future<List<Act>> actsByMemIdAndDay(
           actEntitiesProvider.select((acts) => revisionOfMemActs(acts, memId)),
         );
         final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
-        final acts = await ActQueryService().fetchByMemIdAndPeriod(
-          memId,
+        final acts = await ActQueryService().fetchByMemIds(
+          [memId],
           day.dayPeriod(startOfDay),
         );
         return [for (final act in acts) act.toDomain()];

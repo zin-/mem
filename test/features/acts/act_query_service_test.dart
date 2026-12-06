@@ -244,33 +244,6 @@ void main() {
       expect(resolved, same(anchor));
     });
 
-    test('fetchByMemIdAndPeriod excludes skipped for chart', () async {
-      final memId = await insertMem();
-      await insertAct(memId: memId, start: DateTime(2024, 6, 1, 10));
-      await insertAct(
-        memId: memId,
-        start: DateTime(2024, 6, 2, 10),
-        actKind: 'finished',
-      );
-      await insertAct(
-        memId: memId,
-        start: DateTime(2024, 6, 3, 10),
-        actKind: 'skipped',
-      );
-
-      final period = DateAndTimePeriod(
-        start: DateAndTime(2024, 6, 1),
-        end: DateAndTime(2024, 6, 5),
-      );
-      final rows = await query.fetchByMemIdAndPeriod(memId, period);
-
-      expect(rows, hasLength(2));
-      expect(
-        rows.map((e) => e.actKind).toSet(),
-        {null, ActKind.finished},
-      );
-    });
-
     test('activeCount counts started acts that have no end', () async {
       final memId = await insertMem();
 
@@ -355,44 +328,6 @@ void main() {
       expect(
         all.singleWhere((act) => act.memId == memId).start,
         DateAndTime.from(newest, timeOfDay: newest),
-      );
-    });
-
-    test(
-        'fetchByMemIdAndPeriod with null period returns non-skipped acts regardless of date',
-        () async {
-      final memId = await insertMem();
-      final otherMemId = await insertMem();
-      final early = DateTime(2020, 1, 1, 10);
-      final later = DateTime(2026, 12, 31, 10);
-      await insertAct(memId: memId, start: early);
-      await insertAct(
-        memId: memId,
-        start: later,
-        actKind: 'finished',
-      );
-      await insertAct(
-        memId: memId,
-        start: DateTime(2024, 6, 3, 10),
-        actKind: 'skipped',
-      );
-      await insertAct(
-        memId: otherMemId,
-        start: DateTime(2024, 6, 2, 10),
-        actKind: 'finished',
-      );
-
-      final rows = await query.fetchByMemIdAndPeriod(memId, null);
-
-      expect(rows, hasLength(2));
-      expect(rows.map((e) => e.memId).toSet(), {memId});
-      expect(
-        rows.map((e) => e.actKind).toSet(),
-        {null, ActKind.finished},
-      );
-      expect(
-        rows.map((e) => e.start?.year).toSet(),
-        {early.year, later.year},
       );
     });
 
