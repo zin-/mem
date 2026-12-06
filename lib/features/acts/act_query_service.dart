@@ -12,6 +12,7 @@ import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/singleton.dart';
 
@@ -291,16 +292,37 @@ class ActQueryService {
   }) =>
       v(
         () async {
-          final counts = <int, int>{};
+          // ListPeriodCount.of は件数を見ない。判定だけに渡す
+          const ignoredCount = 0;
+          final counted = <({int id, DateAndTimePeriod period})>[];
           for (final mem in mems) {
-            final target = mem.target;
-            if (target == null) continue;
             final period = mem.period;
             if (period == null) continue;
-            final count = await countByMemIdAndPeriod(mem.id, period);
-            if (ListPeriodCount.of(target: target, value: count) != null) {
-              counts[mem.id] = count;
+            if (ListPeriodCount.of(target: mem.target, value: ignoredCount) ==
+                null) {
+              continue;
             }
+            counted.add((id: mem.id, period: period));
+          }
+          if (counted.isEmpty) return {};
+
+          final rows = await fetchByMemIds(
+            counted.map((mem) => mem.id),
+            _countRange(counted.map((mem) => mem.period)),
+          );
+          final rowsByMemId = <int, List<ActEntity>>{};
+          for (final row in rows) {
+            final memId = row.memId;
+            if (memId == null) continue;
+            (rowsByMemId[memId] ??= []).add(row);
+          }
+
+          final counts = <int, int>{};
+          for (final mem in counted) {
+            counts[mem.id] = _countInPeriod(
+              rowsByMemId[mem.id] ?? const [],
+              mem.period,
+            );
           }
           return counts;
         },
@@ -308,6 +330,35 @@ class ActQueryService {
           'mems': mems,
         },
       );
+
+  DateAndTimePeriod? _countRange(Iterable<DateAndTimePeriod> periods) {
+    if (periods.any((period) => period is! WithStartAndEnd)) {
+      return null;
+    }
+    DateAndTime? start;
+    DateAndTime? end;
+    for (final period in periods) {
+      final bounded = period as WithStartAndEnd;
+      if (start == null || bounded.start.isBefore(start)) {
+        start = bounded.start;
+      }
+      if (end == null || bounded.end.isAfter(end)) {
+        end = bounded.end;
+      }
+    }
+    if (start == null || end == null) return null;
+    return DateAndTimePeriod(start: start, end: end);
+  }
+
+  int _countInPeriod(Iterable<ActEntity> acts, DateAndTimePeriod period) {
+    if (period is! WithStartAndEnd) return acts.length;
+    var count = 0;
+    for (final act in acts) {
+      final start = act.start;
+      if (start != null && period.includesStart(start)) count++;
+    }
+    return count;
+  }
 
   ActQueryService._();
 

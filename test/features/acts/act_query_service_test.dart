@@ -600,6 +600,118 @@ void main() {
       );
     });
 
+    test(
+        'listPeriodCountsByMemId counts two mems in different periods, omits out of range, skipped, and other mems, keeps zero, and skips a null period',
+        () async {
+      final earlyMemId = await insertMem();
+      final laterMemId = await insertMem();
+      final emptyMemId = await insertMem();
+      final nullPeriodMemId = await insertMem();
+      final otherMemId = await insertMem();
+      // 早い期間の開始。start は含む
+      final earlyStart = DateTime(2024, 6, 2);
+      // 早い期間の中
+      final earlyInside = DateTime(2024, 6, 2, 10);
+      // 早い期間の中。skipped なので数えない
+      final earlySkipped = DateTime(2024, 6, 2, 15);
+      // 早い期間の終了。end は含まない
+      final earlyEnd = DateTime(2024, 6, 3);
+      // 遅い期間の開始。start は含む
+      final laterStart = DateTime(2024, 6, 4);
+      // 遅い期間の中
+      final laterInside = DateTime(2024, 6, 5, 8);
+      // 遅い期間の終了。end は含まない
+      final laterEnd = DateTime(2024, 6, 6);
+      // 回。1以上の回数目標だけ期間の件数に入る
+      const targetCount = 1;
+      // 時間。開始の直前なので、その期間には入らない
+      const hourBeforeStart = 1;
+      // 件。開始とその中。終了、開始前、skipped は含まない
+      const earlyCount = 2;
+      // 件。遅い期間の中だけ
+      const laterCount = 1;
+      // 件。act が無い mem もキーは残す
+      const emptyCount = 0;
+
+      await insertAct(memId: earlyMemId, start: earlyStart);
+      await insertAct(
+        memId: earlyMemId,
+        start: earlyInside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: earlyMemId,
+        start: earlySkipped,
+        actKind: 'skipped',
+      );
+      await insertAct(
+        memId: earlyMemId,
+        start: earlyStart.subtract(const Duration(hours: hourBeforeStart)),
+      );
+      await insertAct(memId: earlyMemId, start: earlyEnd);
+      await insertAct(
+        memId: laterMemId,
+        start: laterInside,
+        actKind: 'finished',
+      );
+      // 早い期間の中。遅い期間の外なので、遅い mem では数えない
+      await insertAct(memId: laterMemId, start: earlyInside);
+      await insertAct(
+        memId: otherMemId,
+        start: earlyInside,
+        actKind: 'finished',
+      );
+      await insertAct(memId: nullPeriodMemId, start: earlyInside);
+
+      Target countTarget(int memId) => Target(
+            memId: memId,
+            targetType: TargetType.equalTo,
+            targetUnit: TargetUnit.count,
+            value: targetCount,
+            period: Period.aDay,
+          );
+
+      DateAndTimePeriod periodOf(DateTime start, DateTime end) =>
+          DateAndTimePeriod(
+            start: DateAndTime.from(start),
+            end: DateAndTime.from(end),
+          );
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: earlyMemId,
+            target: countTarget(earlyMemId),
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: laterMemId,
+            target: countTarget(laterMemId),
+            period: periodOf(laterStart, laterEnd),
+          ),
+          (
+            id: emptyMemId,
+            target: countTarget(emptyMemId),
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: nullPeriodMemId,
+            target: countTarget(nullPeriodMemId),
+            period: null,
+          ),
+        ],
+      );
+
+      expect(
+        counts,
+        {
+          earlyMemId: earlyCount,
+          laterMemId: laterCount,
+          emptyMemId: emptyCount,
+        },
+      );
+    });
+
     test('listPeriodCountsByMemId skips a mem when the period is null',
         () async {
       final memId = await insertMem();
