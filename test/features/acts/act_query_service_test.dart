@@ -396,6 +396,116 @@ void main() {
       );
     });
 
+    test(
+        'fetchByMemIds returns non-skipped acts of the given mems, including the start and excluding the end',
+        () async {
+      final memId = await insertMem();
+      final otherIncluded = await insertMem();
+      final excludedMem = await insertMem();
+      // 期間の開始。start は含む
+      final periodStart = DateTime(2024, 6, 2);
+      // 期間の中
+      final inside = DateTime(2024, 6, 2, 10);
+      // 期間の終了。end は含まない
+      final periodEnd = DateTime(2024, 6, 3);
+      await insertAct(memId: memId, start: periodStart);
+      await insertAct(
+        memId: memId,
+        start: inside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: memId,
+        start: DateTime(2024, 6, 2, 15),
+        actKind: 'skipped',
+      );
+      await insertAct(
+        memId: memId,
+        start: periodStart.subtract(const Duration(hours: 1)),
+      );
+      await insertAct(memId: memId, start: periodEnd);
+      await insertAct(
+        memId: otherIncluded,
+        start: inside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: excludedMem,
+        start: inside,
+        actKind: 'finished',
+      );
+
+      final rows = await query.fetchByMemIds(
+        [memId, otherIncluded],
+        DateAndTimePeriod(
+          start: DateAndTime.from(periodStart),
+          end: DateAndTime.from(periodEnd),
+        ),
+      );
+
+      expect(
+        rows.map((row) => (row.memId, row.start)).toSet(),
+        {
+          (memId, DateAndTime.from(periodStart, timeOfDay: periodStart)),
+          (memId, DateAndTime.from(inside, timeOfDay: inside)),
+          (
+            otherIncluded,
+            DateAndTime.from(inside, timeOfDay: inside),
+          ),
+        },
+      );
+    });
+
+    test(
+        'fetchByMemIds with null period returns non-skipped acts of the given mems regardless of date',
+        () async {
+      final memId = await insertMem();
+      final otherIncluded = await insertMem();
+      final excludedMem = await insertMem();
+      final early = DateTime(2020, 1, 1, 10);
+      final later = DateTime(2026, 12, 31, 10);
+      await insertAct(memId: memId, start: early);
+      await insertAct(
+        memId: otherIncluded,
+        start: later,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: memId,
+        start: DateTime(2024, 6, 3, 10),
+        actKind: 'skipped',
+      );
+      await insertAct(
+        memId: excludedMem,
+        start: DateTime(2024, 6, 2, 10),
+        actKind: 'finished',
+      );
+
+      final rows = await query.fetchByMemIds(
+        [memId, otherIncluded],
+        null,
+      );
+
+      expect(rows.map((row) => row.memId).toSet(), {memId, otherIncluded});
+      expect(
+        rows.map((row) => row.actKind).toSet(),
+        {null, ActKind.finished},
+      );
+      expect(
+        rows.map((row) => row.start?.year).toSet(),
+        {early.year, later.year},
+      );
+    });
+
+    test('fetchByMemIds with no mem ids returns empty', () async {
+      final memId = await insertMem();
+      await insertAct(memId: memId, start: DateTime(2024, 6, 2, 10));
+
+      final rows = await query.fetchByMemIds(const [], null);
+
+      expect(rows, isEmpty);
+    });
+
     test('countByMemIdAndPeriod counts non-skipped acts inside the range',
         () async {
       final memId = await insertMem();
