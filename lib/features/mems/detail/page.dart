@@ -10,7 +10,6 @@ import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/detail/app_bar/transit_act_list_action.dart';
 import 'package:mem/features/mems/detail/app_bar/transit_chart_action.dart';
-import 'package:mem/features/mems/detail/app_bar/transit_pie_chart_action.dart';
 import 'package:mem/values/colors.dart';
 
 class MemDetailPage extends ConsumerWidget {
@@ -30,9 +29,6 @@ class MemDetailPage extends ConsumerWidget {
           ref.watch(memByMemIdProvider(_memId).select(
             (mem) => mem?.isArchived ?? false,
           )),
-          ref.watch(memByMemIdProvider(_memId).select(
-            (mem) => mem?.childMemIds.isNotEmpty ?? false,
-          )),
         ),
         {
           "_memId": _memId,
@@ -44,13 +40,11 @@ class _MemDetailPage extends StatefulWidget {
   final int? _memId;
   final bool _memIsSaved;
   final bool _memIsArchived;
-  final bool _hasChildren;
 
   const _MemDetailPage(
     this._memId,
     this._memIsSaved,
     this._memIsArchived,
-    this._hasChildren,
   );
 
   @override
@@ -67,8 +61,6 @@ class _MemDetailPageState extends State<_MemDetailPage> {
             actions: widget._memIsSaved
                 ? AppBarActionsBuilder([
                     TransitChartAction(context, widget._memId!),
-                    if (widget._hasChildren)
-                      TransitPieChartAction(context, widget._memId!),
                     TransitActListAction(context, widget._memId!),
                     ArchiveMemAction(widget._memId!),
                     RemoveMemAction(widget._memId!),
@@ -86,7 +78,6 @@ class _MemDetailPageState extends State<_MemDetailPage> {
           "_memId": widget._memId,
           "_memIsSaved": widget._memIsSaved,
           "_memIsArchived": widget._memIsArchived,
-          "_hasChildren": widget._hasChildren,
         },
       );
 }

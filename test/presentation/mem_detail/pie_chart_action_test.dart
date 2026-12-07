@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mem/features/acts/mem_act_breakdown.dart';
-import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
+import 'package:mem/features/acts/act_chart_page.dart';
 import 'package:mem/features/acts/pie_chart/pie_chart_page.dart';
+import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
 import 'package:mem/features/mems/detail/page.dart';
@@ -29,8 +30,11 @@ import '../../entity_factories.dart';
 // 保存済みの親。詳細ルートの id
 const _parentMemId = 1;
 
-// 直下の子。childMemIds にあるときだけ円を出す
+// 直下の子。子があっても詳細からは円へ行かない
 const _childMemId = 2;
+
+// 今の期間と、隣に見える過去。未 stub の offset は実 DB を叩く
+const _stubbedPeriodOffsets = [0, -1, -2];
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _initial;
@@ -87,22 +91,12 @@ List<Override> _overrides(List<int> childMemIds) => [
         () => _FakeHabitualCount(),
       ),
       habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
-      // 円を開いても実 DB を辿らない。読み込み中の表示が終わらない
-      actPieChartProvider.overrideWith((ref, query) {
-        final breakdown = MemActBreakdown.of(
-          memId: query.memId,
-          childIdsByParentId: const {},
-          counts: const [],
-          durations: const [],
-        );
-        if (breakdown == null) {
-          throw StateError('act amounts repeat a mem id');
-        }
-        return ActPieChartLoad.of(
-          breakdown: breakdown,
-          nameByMemId: const {},
-        );
-      }),
+      for (final period in Period.values)
+        for (final offset in _stubbedPeriodOffsets)
+          loadActListProvider(_parentMemId, period, offset).overrideWith(
+            (ref) async {},
+          ),
+      actListProvider(_parentMemId).overrideWith((ref) => []),
     ];
 
 Future<GoRouter> _pumpDetail(
@@ -136,32 +130,27 @@ List<IconData?> _actionIcons(WidgetTester tester) {
 
 void main() {
   testWidgets(
-    'saved mem with children shows a pie icon beside the chart and opens the pie route',
+    'saved mem with children opens the chart from the chart button and does not open a pie route',
     (tester) async {
       final router = await _pumpDetail(
         tester,
         childMemIds: const [_childMemId],
       );
 
+      expect(find.byType(MemDetailPage), findsOneWidget);
+      expect(find.byIcon(Icons.pie_chart), findsNothing);
+      final chartButton = find.widgetWithIcon(IconButton, Icons.show_chart);
       expect(
-        find.byType(MemDetailPage),
-        findsOneWidget,
-      );
-      expect(
-        _actionIcons(tester),
-        [Icons.show_chart, Icons.pie_chart],
-      );
-      final pieButton = find.widgetWithIcon(IconButton, Icons.pie_chart);
-      expect(
-        tester.widget<IconButton>(pieButton).tooltip,
-        buildL10n().actPieChartPageTitle,
+        tester.widget<IconButton>(chartButton).tooltip,
+        buildL10n().actChartPageTitle,
       );
 
-      await tester.tap(pieButton);
+      await tester.tap(chartButton);
       await tester.pumpAndSettle();
 
-      expect(router.state.uri.path, buildMemPiePath(_parentMemId));
-      expect(find.byType(PieChartPage), findsOneWidget);
+      expect(router.state.uri.path, buildMemChartPath(_parentMemId));
+      expect(find.byType(ActChartPage), findsOneWidget);
+      expect(find.byType(PieChartPage), findsNothing);
     },
   );
 
