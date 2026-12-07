@@ -270,6 +270,43 @@ void main() {
     );
 
     testWidgets(
+      'keeps the past period when the body shrinks to one period.',
+      (tester) async {
+        await _pumpPage(
+          tester,
+          memId: 1,
+          memName: 'memName - shrink',
+          screen: _tallScreen,
+        );
+
+        final localizations = _localizations(tester);
+
+        await _flingVisibleChart(tester, _towardPast);
+
+        expect(
+          _visibleRangeLabel(localizations, offset: _previousPeriodOffset),
+          findsOneWidget,
+        );
+
+        tester.view.physicalSize = _oneSlotScreen;
+        await tester.pumpAndSettle();
+
+        expect(
+          _visibleRangeLabel(localizations, offset: _previousPeriodOffset),
+          findsOneWidget,
+        );
+        expect(_visibleRangeLabel(localizations), findsNothing);
+        expect(
+          _visibleRangeLabel(
+            localizations,
+            offset: _twoPeriodsAgoOffset,
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
       'advances one period when two periods are visible.',
       (tester) async {
         await _pumpPage(

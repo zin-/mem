@@ -197,6 +197,62 @@ void main() {
       expect(prior.breakdown.children.single.count, previousBottomsCount);
     },
   );
+
+  test(
+    'a parent cycle is not walked again',
+    () async {
+      final clothes = await MemRepository().receive(Mem(null, '服', null, null));
+      final bottoms =
+          await MemRepository().receive(Mem(null, 'ボトムス', null, null));
+      await MemRepository().receiveParent(
+        MemParent(memId: bottoms.id, parentMemId: clothes.id),
+      );
+      // receiveParent は循環を拒む。保存済みの循環で、辿りが止まらなければ終わらない
+      // createdAt は表の必須列。円グラフは読まない
+      await db.into(db.memParents).insert(
+            MemParentsCompanion.insert(
+              memId: clothes.id,
+              parentMemId: bottoms.id,
+              createdAt: DateTime(2026, 6, 1),
+            ),
+          );
+
+      // Period.all は日付で切らない。1件が自分の回数になる
+      final start = DateAndTime(2026, 6, 1, 0);
+      final end = start.add(actDuration);
+      await ActRepository().receive(
+        FinishedAct(
+          clothes.id,
+          start,
+          DateAndTime.from(end, timeOfDay: end),
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          preferenceProvider(startOfDayKey).overrideWith(
+            () => _FakeStartOfDay(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final loaded = await container.read(
+        actPieChartProvider((
+          memId: clothes.id,
+          period: Period.all,
+          offset: currentOffset,
+        )).future,
+      );
+
+      expect(loaded.breakdown.ownCount.value, clothesCount);
+      expect(loaded.breakdown.children.map((child) => child.memId), [
+        bottoms.id,
+      ]);
+      expect(loaded.breakdown.children.single.count, 0);
+      expect(loaded.nameByMemId.keys, {clothes.id, bottoms.id});
+    },
+  );
 }
 
 class _FakeStartOfDay extends Preference<TimeOfDay> {

@@ -42,6 +42,7 @@ class ActPieChartLoad {
 
     List<Act> actsOf(int id) => actsByMemId[id] ?? const <Act>[];
 
+    // memIds は Set なので、同じ id の ActCount / ActDuration は作られない
     final breakdown = MemActBreakdown.of(
       memId: memId,
       childIdsByParentId: childIdsByParentId,
@@ -51,10 +52,7 @@ class ActPieChartLoad {
       durations: [
         for (final id in memIds) ActDuration(memId: id, acts: actsOf(id)),
       ],
-    );
-    if (breakdown == null) {
-      throw StateError('act amounts repeat a mem id');
-    }
+    )!;
 
     final nameByMemId = <int, String>{};
     final own = await MemRepository().shipById(memId);
