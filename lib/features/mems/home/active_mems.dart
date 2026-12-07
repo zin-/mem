@@ -1,9 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'active_mems.g.dart';
 
 class ActiveMems {
   final List<MemEntity> active;
@@ -56,7 +58,8 @@ class ActiveMems {
   }
 }
 
-final activeMemsProvider = Provider.autoDispose<ActiveMems?>((ref) {
+@riverpod
+ActiveMems? activeMems(Ref ref) {
   ref.listen(loadMemListProvider, (_, __) {});
 
   final mems = ref.watch(memEntitiesProvider);
@@ -70,4 +73,4 @@ final activeMemsProvider = Provider.autoDispose<ActiveMems?>((ref) {
     ),
     {'mems': mems},
   );
-});
+}
