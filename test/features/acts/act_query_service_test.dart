@@ -646,5 +646,91 @@ void main() {
 
       expect(counts, isEmpty);
     });
+
+    test('listPeriodCountsByMemId returns an empty map when given no mems',
+        () async {
+      final counts = await query.listPeriodCountsByMemId(
+        mems: const [],
+      );
+
+      expect(counts, isEmpty);
+    });
+
+    test('listPeriodCountsByMemId counts one mem', () async {
+      final memId = await insertMem();
+      // 期間の開始。start は含む
+      final start = DateTime(2024, 6, 2);
+      // 期間の中
+      final inside = DateTime(2024, 6, 2, 10);
+      // 期間の終了。end は含まない
+      final end = DateTime(2024, 6, 3);
+      // 件。期間の中の1件
+      const oneAct = 1;
+
+      await insertAct(memId: memId, start: inside, actKind: 'finished');
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: memId,
+            period: DateAndTimePeriod(
+              start: DateAndTime.from(start),
+              end: DateAndTime.from(end),
+            ),
+          ),
+        ],
+      );
+
+      expect(counts, {memId: oneAct});
+    });
+
+    test(
+        'listPeriodCountsByMemId uses the later period when the same id is repeated',
+        () async {
+      final memId = await insertMem();
+      // 先の期間の開始。start は含む
+      final earlyStart = DateTime(2024, 6, 2);
+      // 先の期間の中
+      final earlyInside = DateTime(2024, 6, 2, 10);
+      // 先の期間の終了。end は含まない
+      final earlyEnd = DateTime(2024, 6, 3);
+      // 後の期間の開始。start は含む
+      final laterStart = DateTime(2024, 6, 4);
+      // 後の期間の中
+      final laterInside = DateTime(2024, 6, 5, 8);
+      // 後の期間の終了。end は含まない
+      final laterEnd = DateTime(2024, 6, 6);
+      // 件。後の期間の中だけ。先の期間の2件にはならない
+      const laterCount = 1;
+
+      await insertAct(memId: memId, start: earlyStart);
+      await insertAct(memId: memId, start: earlyInside);
+      await insertAct(
+        memId: memId,
+        start: laterInside,
+        actKind: 'finished',
+      );
+
+      DateAndTimePeriod periodOf(DateTime start, DateTime end) =>
+          DateAndTimePeriod(
+            start: DateAndTime.from(start),
+            end: DateAndTime.from(end),
+          );
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: memId,
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: memId,
+            period: periodOf(laterStart, laterEnd),
+          ),
+        ],
+      );
+
+      expect(counts, {memId: laterCount});
+    });
   });
 }

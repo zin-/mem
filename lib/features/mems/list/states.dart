@@ -84,19 +84,22 @@ final listPeriodCountByMemIdProvider =
   final mems = ref.watch(memEntitiesProvider);
 
   return ActQueryService().listPeriodCountsByMemId(
-    mems: mems.map(
-      (mem) => (
-        id: mem.id,
-        period: ListPeriodCount.countedPeriod(
+    mems: [
+      for (final mem in mems)
+        if (ListPeriodCount.countedPeriod(
           target: mem.target,
           rates: mem.rates,
           latestAct: mem.latestAct,
           scheduleAnchorAct: mem.scheduleAnchorAct,
           startOfDay: startOfDay,
           now: now,
-        ),
-      ),
-    ),
+        )
+            case final period?)
+          (
+            id: mem.id,
+            period: period,
+          ),
+    ],
   );
 });
 
