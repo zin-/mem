@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
@@ -13,11 +14,13 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/home_screen.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
+import 'package:mem/values/dimens.dart';
 
 import '../../../entity_factories.dart';
 
@@ -75,6 +78,98 @@ class _FakePreference extends Preference<TimeOfDay> {
       const TimeOfDay(hour: 9, minute: 0);
 }
 
+Future<void> _pumpHome(WidgetTester tester, List<MemEntity> mems) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        preferenceProvider(startOfDayKey).overrideWith(
+          () => _FakePreference(),
+        ),
+        memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
+        for (final mem in mems)
+          memNotificationsByMemIdProvider(mem.id).overrideWith(
+            (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
+          ),
+        habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
+      ],
+      child: MaterialApp(
+        home: HomeScreen(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+bool _insideIconButton(Element element) {
+  var inside = false;
+  element.visitAncestorElements((ancestor) {
+    if (ancestor.widget is IconButton) {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside;
+}
+
+Element? _parentOf(Element element) {
+  Element? parent;
+  element.visitAncestorElements((ancestor) {
+    parent = ancestor;
+    return false;
+  });
+  return parent;
+}
+
+List<Object> _cardMarkers(Finder card) {
+  final result = <Object>[];
+  void visit(Element element) {
+    final widget = element.widget;
+    if (widget is Icon && !_insideIconButton(element)) {
+      final icon = widget.icon;
+      if (icon == Icons.play_arrow || icon == Icons.pause) {
+        result.add(icon as IconData);
+      }
+    } else if (widget is Text && widget.data?.startsWith('Mem ') == true) {
+      result.add(widget.data!);
+    }
+    element.visitChildren(visit);
+  }
+
+  for (final element in card.evaluate()) {
+    visit(element);
+  }
+  return result;
+}
+
+void _expectSectionIcon(Finder card, IconData icon) {
+  final elements = find
+      .descendant(of: card, matching: find.byIcon(icon))
+      .evaluate()
+      .where((element) => !_insideIconButton(element))
+      .toList();
+  expect(elements, hasLength(1));
+  final element = elements.single;
+  final widget = element.widget as Icon;
+  expect(
+    widget.color,
+    Theme.of(element).colorScheme.onSurfaceVariant,
+  );
+  Padding? padding;
+  element.visitAncestorElements((ancestor) {
+    final ancestorWidget = ancestor.widget;
+    if (ancestorWidget is Padding) {
+      padding = ancestorWidget;
+      return false;
+    }
+    return true;
+  });
+  expect(padding?.padding, defaultPadding);
+  final align = _parentOf(element)?.widget;
+  expect(align, isA<Align>());
+  expect((align as Align).alignment, AlignmentDirectional.centerStart);
+}
+
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,6 +185,21 @@ void main() {
         updatedAt: createdAt,
         notifyOn: when,
         notifyAt: when,
+      );
+
+  MemEntity acting(
+    int id,
+    Act latestAct, {
+    DateTime? notifyOn,
+  }) =>
+      savedMem(
+        id: id,
+        name: 'Mem $id',
+        createdAt: createdAt,
+        updatedAt: createdAt,
+        latestAct: latestAct,
+        notifyOn: notifyOn,
+        notifyAt: notifyOn,
       );
 
   HabitualMem habitualMem(
@@ -298,6 +408,122 @@ void main() {
         expect(cardOf(name), same(upcomingCard));
         expect(tileOf(name).tileColor, isNull);
       }
+    },
+  );
+
+  testWidgets(
+    'shows every active mem then every paused mem in one card above overdue',
+    (tester) async {
+      // 件。Upcoming は先の 3 件だけ出す。それより多いと、このカードは件数で切らない
+      const shownInProgressCount = 4;
+      final pastNotify = DateTime(2020, 1, 1, 10);
+      final active = [
+        acting(3, ActiveAct(3, DateAndTime(2024, 10, 12, 13))),
+        acting(
+          1,
+          ActiveAct(1, DateAndTime(2024, 10, 12, 15)),
+          notifyOn: pastNotify,
+        ),
+        acting(4, ActiveAct(4, DateAndTime(2024, 10, 12, 12))),
+        acting(2, ActiveAct(2, DateAndTime(2024, 10, 12, 14))),
+      ];
+      final paused = [
+        acting(7, PausedAct(7, DateTime(2024, 10, 12, 9))),
+        acting(5, PausedAct(5, DateTime(2024, 10, 12, 11))),
+        acting(8, PausedAct(8, DateTime(2024, 10, 12, 8))),
+        acting(6, PausedAct(6, DateTime(2024, 10, 12, 10))),
+      ];
+      expect(active.length, shownInProgressCount);
+      expect(paused.length, shownInProgressCount);
+      final overdue = at(20, DateTime(2020, 1, 2, 10));
+      final upcoming = at(30, DateTime(2099, 1, 1, 10));
+      final mems = [...active, ...paused, overdue, upcoming];
+      // px。既定の高さ 600 だと進行中の 8 件で画面が埋まり、後ろのカードが作られない
+      const homeSurfaceWidth = 800.0;
+      const homeSurfaceHeight = 1600.0;
+      tester.view.physicalSize = const Size(
+        homeSurfaceWidth,
+        homeSurfaceHeight,
+      );
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpHome(tester, mems);
+
+      final cards = find.byType(Card);
+      expect(cards, findsNWidgets(3));
+      expect(
+        _cardMarkers(cards.at(0)),
+        [
+          Icons.play_arrow,
+          'Mem 1',
+          'Mem 2',
+          'Mem 3',
+          'Mem 4',
+          Icons.pause,
+          'Mem 5',
+          'Mem 6',
+          'Mem 7',
+          'Mem 8',
+        ],
+      );
+      _expectSectionIcon(cards.at(0), Icons.play_arrow);
+      _expectSectionIcon(cards.at(0), Icons.pause);
+
+      final inProgressCard = tester.widget<Card>(cards.at(0));
+      expect(inProgressCard.margin, cardMargin);
+      expect(inProgressCard.color, isNull);
+
+      final overdueCard = tester.widget<Card>(cards.at(1));
+      expect(
+        overdueCard.color,
+        warningSurfaceOn(
+          Theme.of(tester.element(cards.at(1))).colorScheme.surface,
+        ),
+      );
+      expect(_cardMarkers(cards.at(1)), ['Mem 20']);
+      expect(_cardMarkers(cards.at(2)), ['Mem 30']);
+      expect(find.text('Mem 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'hides the paused side when there is no paused mem',
+    (tester) async {
+      await _pumpHome(tester, [
+        acting(1, ActiveAct(1, DateAndTime(2024, 10, 12, 8))),
+      ]);
+
+      final card = find.byType(Card);
+      expect(card, findsOneWidget);
+      expect(_cardMarkers(card), [Icons.play_arrow, 'Mem 1']);
+    },
+  );
+
+  testWidgets(
+    'hides the active side when there is no active mem',
+    (tester) async {
+      await _pumpHome(tester, [
+        acting(2, PausedAct(2, DateTime(2024, 10, 12, 9))),
+      ]);
+
+      final card = find.byType(Card);
+      expect(card, findsOneWidget);
+      expect(_cardMarkers(card), [Icons.pause, 'Mem 2']);
+    },
+  );
+
+  testWidgets(
+    'shows no in-progress card when there is no active or paused mem',
+    (tester) async {
+      await _pumpHome(tester, [
+        at(2, DateTime(2099, 1, 1, 10)),
+      ]);
+
+      final cards = find.byType(Card);
+      expect(cards, findsOneWidget);
+      expect(_cardMarkers(cards), ['Mem 2']);
     },
   );
 

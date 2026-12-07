@@ -1,3 +1,4 @@
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 
 class MemsByNotifyAt {
@@ -13,6 +14,10 @@ class MemsByNotifyAt {
   }) {
     final selected = <({MemEntity mem, DateTime notifyAt})>[];
     for (final mem in mems) {
+      final latestAct = mem.latestAct;
+      if (latestAct is ActiveAct || latestAct is PausedAct) {
+        continue;
+      }
       if (mem.isArchived || mem.doneAt != null) {
         continue;
       }
