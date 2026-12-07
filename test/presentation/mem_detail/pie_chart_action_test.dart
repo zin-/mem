@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mem/features/acts/mem_act_breakdown.dart';
+import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
 import 'package:mem/features/acts/pie_chart/pie_chart_page.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
@@ -85,6 +87,22 @@ List<Override> _overrides(List<int> childMemIds) => [
         () => _FakeHabitualCount(),
       ),
       habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
+      // 円を開いても実 DB を辿らない。読み込み中の表示が終わらない
+      actPieChartProvider.overrideWith((ref, memId) {
+        final breakdown = MemActBreakdown.of(
+          memId: memId,
+          childIdsByParentId: const {},
+          counts: const [],
+          durations: const [],
+        );
+        if (breakdown == null) {
+          throw StateError('act amounts repeat a mem id');
+        }
+        return ActPieChartLoad.of(
+          breakdown: breakdown,
+          nameByMemId: const {},
+        );
+      }),
     ];
 
 Future<GoRouter> _pumpDetail(
