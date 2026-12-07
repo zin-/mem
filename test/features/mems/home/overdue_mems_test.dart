@@ -19,6 +19,7 @@ void main() {
     DateTime when, {
     DateTime? doneAt,
     DateTime? archivedAt,
+    Act? latestAct,
   }) =>
       savedMem(
         id: id,
@@ -29,6 +30,7 @@ void main() {
         notifyAt: when,
         doneAt: doneAt,
         archivedAt: archivedAt,
+        latestAct: latestAct,
       );
 
   MemEntity plain(int id) => savedMem(
@@ -41,12 +43,14 @@ void main() {
   List<int> ids(
     Iterable<MemEntity> mems, [
     Map<int, int> periodCountByMemId = const {},
+    Set<int> excludeMemIds = const {},
   ]) =>
       overdueMems(
         mems,
         now: now,
         startOfToday: startOfToday,
         periodCountByMemId: periodCountByMemId,
+        excludeMemIds: excludeMemIds,
       ).map((mem) => mem.id).toList();
 
   group('overdueMems', () {
@@ -154,6 +158,59 @@ void main() {
           ),
           // reached → schedule anchor pushes to tomorrow 09:00
           isEmpty,
+        );
+      },
+    );
+
+    test('drops act search ids and keeps the rest', () {
+      final startedAt = DateAndTime(2024, 10, 12, 8);
+      final finishedEnd = DateAndTime(2024, 10, 12, 9);
+      final acts = [
+        ActiveAct(1, startedAt),
+        PausedAct(2, DateTime(2024, 10, 12, 8)),
+        FinishedAct(4, startedAt, finishedEnd),
+      ];
+      final excludeMemIds = {
+        for (final act in acts)
+          if (act.isActiveOrPaused) act.memId,
+      };
+
+      expect(
+        ids(
+          [
+            at(
+              1,
+              DateTime(2024, 10, 12, 7),
+              latestAct: FinishedAct(1, startedAt, finishedEnd),
+            ),
+            at(2, DateTime(2024, 10, 12, 8)),
+            at(4, DateTime(2024, 10, 12, 5)),
+            at(3, DateTime(2024, 10, 12, 6)),
+          ],
+          const {},
+          excludeMemIds,
+        ),
+        [4, 3],
+      );
+    });
+
+    test(
+      'keeps a mem whose latestAct is active or paused when the act search omits it',
+      () {
+        expect(
+          ids([
+            at(
+              1,
+              DateTime(2024, 10, 12, 8),
+              latestAct: ActiveAct(1, DateAndTime(2024, 10, 12, 8)),
+            ),
+            at(
+              2,
+              DateTime(2024, 10, 12, 9),
+              latestAct: PausedAct(2, DateTime(2024, 10, 12, 9)),
+            ),
+          ]),
+          [1, 2],
         );
       },
     );

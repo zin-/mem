@@ -11,6 +11,11 @@ class ActiveMems {
 
   ActiveMems._(this.active, this.paused);
 
+  Set<int> get memIds => {
+        for (final mem in active) mem.id,
+        for (final mem in paused) mem.id,
+      };
+
   static ActiveMems? of(Iterable<Act> acts, Iterable<MemEntity> mems) {
     final memById = {for (final mem in mems) mem.id: mem};
     final active = <({MemEntity mem, DateTime at})>[];
