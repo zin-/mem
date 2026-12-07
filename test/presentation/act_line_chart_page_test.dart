@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/acts_summary.dart';
-import 'package:mem/features/acts/line_chart/line_chart_page.dart';
+import 'package:mem/features/acts/mem_act_breakdown.dart';
+import 'package:mem/features/acts/act_chart_page.dart';
+import 'package:mem/features/acts/pie_chart/act_pie_chart.dart';
+import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/l10n/l10n.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period_view.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/states.dart';
@@ -21,7 +25,10 @@ import 'package:mem/features/acts/line_chart/line_chart_wrapper.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/values/dimens.dart';
 
-const _name = 'ActLineChartPage test';
+const _name = 'MemChartPage test';
+
+// 直下の子。childMemIds にあるときだけ円のボタンを出す
+const _childMemId = 2;
 
 // px/秒。ページ送りの速度閾値より大きいので、離したページの隣へスナップする
 const _flingSpeed = 1000.0;
@@ -293,6 +300,102 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'without children, has no chart switch button.',
+      (tester) async {
+        await _pumpPage(
+          tester,
+          memId: 1,
+          memName: 'memName - no children',
+        );
+
+        expect(find.byIcon(Icons.pie_chart), findsNothing);
+        expect(find.byIcon(Icons.show_chart), findsNothing);
+        expect(find.byType(LineChartWrapper), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'with children, switches to the pie and keeps the week and the aggregation.',
+      (tester) async {
+        final memName = 'memName - switch';
+
+        await _pumpPage(
+          tester,
+          memId: 1,
+          memName: memName,
+          childMemIds: const [_childMemId],
+        );
+
+        final localizations = _localizations(tester);
+        final l10n = buildL10n();
+
+        expect(find.byType(LineChartWrapper), findsOneWidget);
+        expect(find.byType(ActPieChart), findsNothing);
+        expect(_visibleRangeLabel(localizations), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.pie_chart),
+              )
+              .tooltip,
+          l10n.actPieChartPageTitle,
+        );
+
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(AggregationType.time.name));
+        await tester.pumpAndSettle();
+        await _flingVisibleChart(tester, _towardPast);
+
+        expect(
+          find.text('$memName : ${AggregationType.time.name}'),
+          findsOneWidget,
+        );
+        expect(
+          _visibleRangeLabel(localizations, offset: _previousPeriodOffset),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byIcon(Icons.pie_chart));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ActPieChart), findsOneWidget);
+        expect(find.byType(LineChartWrapper), findsNothing);
+        expect(
+          find.text('$memName : ${AggregationType.time.name}'),
+          findsOneWidget,
+        );
+        expect(
+          _visibleRangeLabel(localizations, offset: _previousPeriodOffset),
+          findsOneWidget,
+        );
+        expect(_visibleRangeLabel(localizations), findsNothing);
+        expect(
+          tester
+              .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.show_chart),
+              )
+              .tooltip,
+          l10n.actChartPageTitle,
+        );
+
+        await tester.tap(find.byIcon(Icons.show_chart));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LineChartWrapper), findsOneWidget);
+        expect(find.byType(ActPieChart), findsNothing);
+        expect(
+          find.text('$memName : ${AggregationType.time.name}'),
+          findsOneWidget,
+        );
+        expect(
+          _visibleRangeLabel(localizations, offset: _previousPeriodOffset),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
 
@@ -301,6 +404,7 @@ Future<void> _pumpPage(
   required int memId,
   required String memName,
   List<Act> acts = const [],
+  List<int> childMemIds = const [],
   Size screen = _oneSlotScreen,
 }) async {
   tester.view.physicalSize = screen;
@@ -310,10 +414,10 @@ Future<void> _pumpPage(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: _overrides(memId, memName, acts),
+      overrides: _overrides(memId, memName, acts, childMemIds: childMemIds),
       child: MaterialApp(
         home: Scaffold(
-          body: ActLineChartPage(memId: memId),
+          body: ActChartPage(memId: memId),
         ),
       ),
     ),
@@ -323,7 +427,7 @@ Future<void> _pumpPage(
 
 MaterialLocalizations _localizations(WidgetTester tester) =>
     MaterialLocalizations.of(
-      tester.element(find.byType(ActLineChartPage)),
+      tester.element(find.byType(ActChartPage)),
     );
 
 String _rangeLabel(
@@ -364,7 +468,13 @@ double _periodBlockHeight(WidgetTester tester) {
   return tester.getSize(block).height;
 }
 
-List<Override> _overrides(int memId, String memName, List<Act> acts) => [
+List<Override> _overrides(
+  int memId,
+  String memName,
+  List<Act> acts, {
+  List<int> childMemIds = const [],
+}) =>
+    [
       for (final period in Period.values)
         for (final offset in _stubbedPeriodOffsets)
           loadActListProvider(memId, period, offset).overrideWith(
@@ -381,8 +491,22 @@ List<Override> _overrides(int memId, String memName, List<Act> acts) => [
           DateTime.now(),
           null,
           target: null,
+          childMemIds: childMemIds,
         )),
       ),
+      actPieChartProvider.overrideWith((ref, query) {
+        final breakdown = MemActBreakdown.of(
+          memId: query.memId,
+          childIdsByParentId: const {},
+          counts: const [],
+          durations: const [],
+        );
+        expect(breakdown, isNotNull);
+        return ActPieChartLoad.of(
+          breakdown: breakdown!,
+          nameByMemId: const {},
+        );
+      }),
       preferenceProvider(startOfDayKey).overrideWith(
         () => _FakePreference(),
       ),

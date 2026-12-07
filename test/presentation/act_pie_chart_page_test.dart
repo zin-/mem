@@ -6,9 +6,12 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_summary.dart';
 import 'package:mem/features/acts/mem_act_breakdown.dart';
+import 'package:mem/features/acts/act_chart_page.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
-import 'package:mem/features/acts/pie_chart/pie_chart_page.dart';
+import 'package:mem/features/acts/states.dart';
+import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/constants.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
@@ -16,6 +19,8 @@ import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/framework/view/value_state_notifier.dart';
+import 'package:mem/values/dimens.dart';
 
 void main() {
   const clothesId = 1;
@@ -34,6 +39,19 @@ void main() {
   // 時間。回数と同じ2の冪。和が別の内訳と重ならない
   const clothesDuration = Duration(hours: 1);
   const bottomsDuration = Duration(hours: 2);
+
+  // 論理px。既定のテスト画面と同じ幅。高さだけを変える
+  const screenWidth = 800.0;
+
+  // physicalSize を論理pxとして使う
+  const devicePixelRatio = 1.0;
+
+  // 論理px。画面高さを1期間の最大高さと同じにすると、AppBar と本文の余白を引いた本文はそれ以下。
+  // 週は1枚。円は1つ
+  const oneSlotScreen = Size(screenWidth, lineChartPeriodMaxHeight);
+
+  // 過去ページの隣まで含む。未 stub の offset は実 DB を叩く
+  const stubbedPeriodOffsets = [0, -1, -2];
 
   ActCount count(int memId, int value) {
     final at = DateAndTime(2026, 1, 1, 0);
@@ -75,12 +93,39 @@ void main() {
   }
 
   Future<void> pumpPage(WidgetTester tester, MemActBreakdown breakdown) async {
+    tester.view.physicalSize = oneSlotScreen;
+    tester.view.devicePixelRatio = devicePixelRatio;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           preferenceProvider(startOfDayKey).overrideWith(
             () => _FakeStartOfDay(),
           ),
+          memByMemIdProvider(clothesId).overrideWith(
+            (ref) => ValueStateNotifier(
+              MemEntity(
+                clothesId,
+                clothesName,
+                null,
+                null,
+                null,
+                DateTime.now(),
+                DateTime.now(),
+                null,
+                target: null,
+                childMemIds: const [bottomsId],
+              ),
+            ),
+          ),
+          for (final period in Period.values)
+            for (final offset in stubbedPeriodOffsets)
+              loadActListProvider(clothesId, period, offset).overrideWith(
+                (ref) => AsyncValue.data(const <Act>[]),
+              ),
+          actListProvider(clothesId).overrideWith((ref) => []),
           actPieChartProvider.overrideWith(
             (ref, _) => ActPieChartLoad.of(
               breakdown: breakdown,
@@ -93,10 +138,12 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: PieChartPage(memId: clothesId),
+          home: ActChartPage(memId: clothesId),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.pie_chart));
     await tester.pumpAndSettle();
   }
 

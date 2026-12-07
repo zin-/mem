@@ -29,12 +29,14 @@ class ActPeriodChartPage extends ConsumerStatefulWidget {
     TimeOfDay startOfDay,
     PageController? pageController,
   ) periodPage;
+  final List<Widget> actions;
 
   const ActPeriodChartPage({
     super.key,
     required this.initialPeriod,
     required this.title,
     required this.periodPage,
+    this.actions = const [],
   });
 
   @override
@@ -130,6 +132,7 @@ class _ActPeriodChartPageState extends ConsumerState<ActPeriodChartPage> {
             appBar: AppBar(
               title: Text(widget.title(ref, _period, _aggregationType)),
               actions: [
+                ...widget.actions,
                 PopupMenuButton<Period>(
                   itemBuilder: (context) => <PopupMenuEntry<Period>>[
                     ...AggregationType.values.map(
