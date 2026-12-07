@@ -90,6 +90,14 @@ void main() {
           find.text("$memName : ${AggregationType.count.name}"),
           findsOneWidget,
         );
+        expect(
+          tester
+              .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.access_time),
+              )
+              .tooltip,
+          AggregationType.time.name,
+        );
         expect(find.byIcon(Icons.chevron_left), findsNothing);
         expect(find.byIcon(Icons.chevron_right), findsNothing);
       },
@@ -172,15 +180,26 @@ void main() {
           memName: memName,
         );
 
-        await tester.tap(find.byIcon(Icons.more_vert));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AggregationType.time.name));
+        await tester.tap(find.byIcon(Icons.access_time));
         await tester.pumpAndSettle();
 
         expect(
           find.text('$memName : ${AggregationType.time.name}'),
           findsOneWidget,
         );
+        expect(
+          tester
+              .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.numbers),
+              )
+              .tooltip,
+          AggregationType.count.name,
+        );
+
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        expect(find.text(AggregationType.count.name), findsNothing);
+        expect(find.text(AggregationType.time.name), findsNothing);
       },
     );
 
@@ -343,9 +362,7 @@ void main() {
           l10n.actPieChartPageTitle,
         );
 
-        await tester.tap(find.byIcon(Icons.more_vert));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AggregationType.time.name));
+        await tester.tap(find.byIcon(Icons.access_time));
         await tester.pumpAndSettle();
         await _flingVisibleChart(tester, _towardPast);
 

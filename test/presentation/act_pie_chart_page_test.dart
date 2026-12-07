@@ -168,9 +168,11 @@ void main() {
       tester.widget<PieChart>(find.byType(PieChart)).data.sections;
 
   Future<void> select(WidgetTester tester, AggregationType type) async {
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(type.name));
+    final icon = switch (type) {
+      AggregationType.count => Icons.numbers,
+      AggregationType.time => Icons.access_time,
+    };
+    await tester.tap(find.byIcon(icon));
     await tester.pumpAndSettle();
   }
 
@@ -213,21 +215,7 @@ void main() {
       expect(find.text(bottomsDuration.format()), findsNothing);
       expect(find.text(Duration.zero.format()), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<PopupMenuItem<Period>>(
-              find.widgetWithText(
-                PopupMenuItem<Period>,
-                AggregationType.count.name,
-              ),
-            )
-            .enabled,
-        isFalse,
-      );
-      await tester.tap(find.text(AggregationType.time.name));
-      await tester.pumpAndSettle();
+      await select(tester, AggregationType.time);
 
       expect(
         find.text('$clothesName : ${AggregationType.time.name}'),

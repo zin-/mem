@@ -118,6 +118,7 @@ class _ActPeriodChartPageState extends ConsumerState<ActPeriodChartPage> {
   Widget build(BuildContext context) => v(
         () {
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
+          final nextAggregation = _aggregationType.toggled();
 
           Widget periodAt(int offset, PageController? pageController) =>
               widget.periodPage(
@@ -133,16 +134,20 @@ class _ActPeriodChartPageState extends ConsumerState<ActPeriodChartPage> {
               title: Text(widget.title(ref, _period, _aggregationType)),
               actions: [
                 ...widget.actions,
+                IconButton(
+                  tooltip: nextAggregation.name,
+                  onPressed: () => setState(
+                    () => _aggregationType = nextAggregation,
+                  ),
+                  icon: Icon(
+                    switch (nextAggregation) {
+                      AggregationType.count => Icons.numbers,
+                      AggregationType.time => Icons.access_time,
+                    },
+                  ),
+                ),
                 PopupMenuButton<Period>(
                   itemBuilder: (context) => <PopupMenuEntry<Period>>[
-                    ...AggregationType.values.map(
-                      (type) => PopupMenuItem<Period>(
-                        enabled: type != _aggregationType,
-                        onTap: () => setState(() => _aggregationType = type),
-                        child: Text(type.name),
-                      ),
-                    ),
-                    const PopupMenuDivider(),
                     ...Period.values.map(
                       (period) => PeriodMenuItem(
                         period: period,
