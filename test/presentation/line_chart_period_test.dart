@@ -163,7 +163,7 @@ Future<void> _pumpPeriod(
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: LineChartPeriod(
+          body: ActLineChart(
             memId: _memId,
             period: period,
             offset: offset,
@@ -179,7 +179,7 @@ Future<void> _pumpPeriod(
 
 MaterialLocalizations _localizations(WidgetTester tester) =>
     MaterialLocalizations.of(
-      tester.element(find.byType(LineChartPeriod)),
+      tester.element(find.byType(ActLineChart)),
     );
 
 String _rangeLabel(

@@ -12,7 +12,7 @@ import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/view/async_value_view.dart';
 import 'package:mem/values/dimens.dart';
 
-class LineChartPeriod extends ConsumerWidget {
+class ActLineChart extends ConsumerWidget {
   final int memId;
   final Period period;
   final int offset;
@@ -20,7 +20,7 @@ class LineChartPeriod extends ConsumerWidget {
   final TimeOfDay startOfDay;
   final PageController? pageController;
 
-  const LineChartPeriod({
+  const ActLineChart({
     super.key,
     required this.memId,
     required this.period,

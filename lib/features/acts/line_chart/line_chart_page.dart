@@ -31,7 +31,7 @@ class ActLineChartPage extends StatelessWidget {
             startOfDay,
             pageController,
           ) {
-            return LineChartPeriod(
+            return ActLineChart(
               memId: memId,
               period: period,
               offset: offset,
