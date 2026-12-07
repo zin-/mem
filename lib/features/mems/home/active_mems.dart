@@ -20,6 +20,8 @@ class ActiveMems {
     final memById = {for (final mem in mems) mem.id: mem};
     final active = <({MemEntity mem, DateTime at})>[];
     final paused = <({MemEntity mem, DateTime at})>[];
+    // active と paused を一度の走査で分ける。並び時刻も同じ走査で取る
+    // where にすると acts を二回歩く
     for (final act in acts) {
       if (!act.isActiveOrPaused) continue;
       final mem = memById[act.memId];
