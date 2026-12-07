@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mem/features/acts/act_period_label.dart';
 import 'package:mem/features/acts/acts_summary.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
-import 'package:mem/framework/date_and_time/date_and_time_period.dart';
-import 'package:mem/framework/date_and_time/date_and_time_period_view.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/view/async_value_view.dart';
 
@@ -43,13 +42,7 @@ class PieChartPeriod extends ConsumerWidget {
             )),
             (loaded) => Column(
               children: [
-                if (selectedPeriod is WithStartAndEnd)
-                  Text(
-                    selectedPeriod.formatCompactRange(
-                      MaterialLocalizations.of(context),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
+                ActPeriodLabel(selectedPeriod),
                 Expanded(
                   child: ActPieChart(
                     loaded.breakdown,

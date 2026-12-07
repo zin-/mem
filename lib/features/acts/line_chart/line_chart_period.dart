@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_period_label.dart';
 import 'package:mem/features/acts/acts_summary.dart';
 import 'package:mem/features/acts/line_chart/chart_vertical_drag.dart';
 import 'package:mem/features/acts/line_chart/line_chart_wrapper.dart';
@@ -8,7 +9,6 @@ import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
-import 'package:mem/framework/date_and_time/date_and_time_period_view.dart';
 import 'package:mem/framework/view/async_value_view.dart';
 import 'package:mem/values/dimens.dart';
 
@@ -68,13 +68,7 @@ class LineChartPeriod extends ConsumerWidget {
         return Flex(
           direction: Axis.vertical,
           children: [
-            if (selectedPeriod is WithStartAndEnd)
-              Text(
-                selectedPeriod.formatCompactRange(
-                  MaterialLocalizations.of(context),
-                ),
-                textAlign: TextAlign.center,
-              ),
+            ActPeriodLabel(selectedPeriod),
             _SummaryStats(actsSummary, aggregationType.format),
             Expanded(
               child: paging == null
