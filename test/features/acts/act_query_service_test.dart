@@ -534,6 +534,57 @@ void main() {
     });
 
     test(
+        'fetchActiveOrPaused omits finished acts and returns only acts whose getter is true',
+        () async {
+      final memId = await insertMem();
+      final activeStart = DateTime(2024, 6, 2, 11);
+      final pausedAt = DateTime(2024, 6, 3, 12);
+      final now = DateTime.now();
+
+      await insertAct(
+        memId: memId,
+        start: DateTime(2024, 6, 1, 10),
+        actKind: 'finished',
+      );
+      await db.into(db.acts).insert(
+            ActsCompanion.insert(
+              memId: memId,
+              createdAt: now,
+              start: Value(DateTime(2024, 6, 4, 9)),
+              end: Value(DateTime(2024, 6, 4, 10)),
+              pausedAt: Value(DateTime(2024, 6, 4, 9, 30)),
+              actKind: const Value('finished'),
+            ),
+          );
+      await db.into(db.acts).insert(
+            ActsCompanion.insert(
+              memId: memId,
+              createdAt: now,
+              start: Value(activeStart),
+            ),
+          );
+      await db.into(db.acts).insert(
+            ActsCompanion.insert(
+              memId: memId,
+              createdAt: now,
+              pausedAt: Value(pausedAt),
+            ),
+          );
+
+      final rows = await query.fetchActiveOrPaused();
+
+      expect(rows, hasLength(2));
+      expect(
+        rows.map((row) => row.toDomain().isActiveOrPaused),
+        everyElement(isTrue),
+      );
+      expect(
+        rows.map((row) => row.start ?? row.pausedAt).toSet(),
+        {activeStart, pausedAt},
+      );
+    });
+
+    test(
         'listPeriodCountsByMemId counts two mems in different periods, omits out of range, skipped, and other mems, keeps zero, and skips a null period',
         () async {
       final earlyMemId = await insertMem();
