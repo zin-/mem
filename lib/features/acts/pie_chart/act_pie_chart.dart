@@ -48,45 +48,54 @@ class ActPieChart extends StatelessWidget {
             (sum, amount) => sum + amount.value,
           );
           final colors = _colors(Theme.of(context).colorScheme);
-          // 短い辺を直径にする。半径を直書きすると画面に追従しない
-          final diameter = MediaQuery.sizeOf(context).shortestSide;
 
           Color colorAt(int index) => colors[index % colors.length];
           String nameAt(_Slice slice) => _nameByMemId[slice.memId] ?? '';
 
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (total > 0)
-                  SizedBox(
-                    height: diameter,
-                    child: PieChart(
-                      PieChartData(
-                        // 扇の半径をそのまま円の半径にする
-                        centerSpaceRadius: 0,
-                        sections: [
-                          for (var index = 0; index < amounts.length; index++)
-                            if (amounts[index].value > 0)
-                              PieChartSectionData(
-                                value: amounts[index].value,
-                                color: colorAt(index),
-                                radius: diameter / 2,
-                                // 数値は扇の中ではなくラベルに出す
-                                showTitle: false,
-                              ),
-                        ],
-                      ),
-                    ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (total > 0)
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // 期間の枠の短い辺を直径にする。画面全体だと下の期間に被る
+                      final diameter = constraints.biggest.shortestSide;
+                      return Center(
+                        child: SizedBox(
+                          width: diameter,
+                          height: diameter,
+                          child: PieChart(
+                            PieChartData(
+                              // 扇の半径をそのまま円の半径にする
+                              centerSpaceRadius: 0,
+                              sections: [
+                                for (var index = 0;
+                                    index < amounts.length;
+                                    index++)
+                                  if (amounts[index].value > 0)
+                                    PieChartSectionData(
+                                      value: amounts[index].value,
+                                      color: colorAt(index),
+                                      radius: diameter / 2,
+                                      // 数値は扇の中ではなくラベルに出す
+                                      showTitle: false,
+                                    ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                for (var index = 0; index < slices.length; index++)
-                  ActPieSliceLabel(
-                    nameAt(slices[index]),
-                    amounts[index].label,
-                    colorAt(index),
-                  ),
-              ],
-            ),
+                ),
+              for (var index = 0; index < slices.length; index++)
+                ActPieSliceLabel(
+                  nameAt(slices[index]),
+                  amounts[index].label,
+                  colorAt(index),
+                ),
+            ],
           );
         },
         {

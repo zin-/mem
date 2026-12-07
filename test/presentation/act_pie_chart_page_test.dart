@@ -9,8 +9,13 @@ import 'package:mem/features/acts/mem_act_breakdown.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart_provider.dart';
 import 'package:mem/features/acts/pie_chart/pie_chart_page.dart';
+import 'package:mem/features/settings/constants.dart';
+import 'package:mem/features/settings/preference/keys.dart';
+import 'package:mem/features/settings/preference/preference_key.dart';
+import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 
 void main() {
   const clothesId = 1;
@@ -73,8 +78,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          preferenceProvider(startOfDayKey).overrideWith(
+            () => _FakeStartOfDay(),
+          ),
           actPieChartProvider.overrideWith(
-            (ref, memId) => ActPieChartLoad.of(
+            (ref, _) => ActPieChartLoad.of(
               breakdown: breakdown,
               nameByMemId: const {
                 clothesId: clothesName,
@@ -162,9 +170,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<PopupMenuItem<AggregationType>>(
+            .widget<PopupMenuItem<Period>>(
               find.widgetWithText(
-                PopupMenuItem<AggregationType>,
+                PopupMenuItem<Period>,
                 AggregationType.count.name,
               ),
             )
@@ -257,4 +265,9 @@ void main() {
       expectLabel(tester, 1, clothesName, Duration.zero.format());
     },
   );
+}
+
+class _FakeStartOfDay extends Preference<TimeOfDay> {
+  @override
+  TimeOfDay build(PreferenceKey<TimeOfDay> key) => defaultStartOfDay;
 }

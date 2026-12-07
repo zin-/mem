@@ -88,9 +88,9 @@ List<Override> _overrides(List<int> childMemIds) => [
       ),
       habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
       // 円を開いても実 DB を辿らない。読み込み中の表示が終わらない
-      actPieChartProvider.overrideWith((ref, memId) {
+      actPieChartProvider.overrideWith((ref, query) {
         final breakdown = MemActBreakdown.of(
-          memId: memId,
+          memId: query.memId,
           childIdsByParentId: const {},
           counts: const [],
           durations: const [],

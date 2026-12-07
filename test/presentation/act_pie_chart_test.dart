@@ -139,10 +139,14 @@ void main() {
         scheme.secondary,
         scheme.tertiary,
       ]);
+      final pieSize = tester.getSize(find.byType(PieChart));
+      expect(pieSize.width, pieSize.height);
       expect(
-        sections.every((section) => section.radius == shortest / 2),
+        sections.every((section) => section.radius == pieSize.shortestSide / 2),
         isTrue,
       );
+      // ラベルが同じ枠を使う。画面の短い辺を直径にするとラベルの分だけはみ出す
+      expect(pieSize.shortestSide, lessThan(shortest));
       expect(sections.every((section) => !section.showTitle), isTrue);
       expect(find.byType(ActPieSliceLabel), findsNWidgets(sections.length));
       expectLabel(tester, 0, bottomsName, '${bottomsCount + jeansCount}');
