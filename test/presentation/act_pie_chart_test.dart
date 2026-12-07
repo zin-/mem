@@ -6,7 +6,6 @@ import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/mem_act_breakdown.dart';
 import 'package:mem/features/acts/pie_chart/act_pie_chart.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
-import 'package:mem/framework/date_and_time/duration_ext.dart';
 
 void main() {
   const clothesId = 1;
@@ -146,14 +145,9 @@ void main() {
       );
       expect(sections.every((section) => !section.showTitle), isTrue);
       expect(find.byType(ActPieSliceLabel), findsNWidgets(sections.length));
-      expectLabel(
-        tester,
-        0,
-        bottomsName,
-        (bottomsDuration + jeansDuration).format(),
-      );
-      expectLabel(tester, 1, topsName, Duration.zero.format());
-      expectLabel(tester, 2, clothesName, clothesDuration.format());
+      expectLabel(tester, 0, bottomsName, '${bottomsCount + jeansCount}');
+      expectLabel(tester, 1, topsName, '$topsCount');
+      expectLabel(tester, 2, clothesName, '$clothesCount');
       expect(find.text(jeansName), findsNothing);
 
       final icons = tester.widgetList<Icon>(find.byIcon(Icons.circle));
@@ -181,8 +175,10 @@ void main() {
 
       expect(find.byType(PieChart), findsNothing);
       expect(find.byType(ActPieSliceLabel), findsNWidgets(2));
-      expectLabel(tester, 0, bottomsName, Duration.zero.format());
-      expectLabel(tester, 1, clothesName, Duration.zero.format());
+      // 回。記録が無いときの整数表示
+      const zeroCountLabel = '0';
+      expectLabel(tester, 0, bottomsName, zeroCountLabel);
+      expectLabel(tester, 1, clothesName, zeroCountLabel);
     },
   );
 }

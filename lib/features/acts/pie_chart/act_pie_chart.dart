@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/acts_summary.dart';
 import 'package:mem/features/acts/mem_act_breakdown.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/framework/date_and_time/duration_ext.dart';
@@ -8,8 +9,14 @@ import 'package:mem/values/dimens.dart';
 class ActPieChart extends StatelessWidget {
   final MemActBreakdown _breakdown;
   final Map<int, String> _nameByMemId;
+  final AggregationType _aggregationType;
 
-  const ActPieChart(this._breakdown, this._nameByMemId, {super.key});
+  const ActPieChart(
+    this._breakdown,
+    this._nameByMemId, {
+    AggregationType aggregationType = AggregationType.count,
+    super.key,
+  }) : _aggregationType = aggregationType;
 
   List<_Slice> _slices() => [
         for (final child in _breakdown.children)
@@ -33,7 +40,13 @@ class ActPieChart extends StatelessWidget {
   Widget build(BuildContext context) => v(
         () {
           final slices = _slices();
-          final total = slices.fold<int>(0, (sum, slice) => sum + slice.count);
+          final amounts = [
+            for (final slice in slices) slice.amount(_aggregationType),
+          ];
+          final total = amounts.fold(
+            0.0,
+            (sum, amount) => sum + amount.value,
+          );
           final colors = _colors(Theme.of(context).colorScheme);
           // 短い辺を直径にする。半径を直書きすると画面に追従しない
           final diameter = MediaQuery.sizeOf(context).shortestSide;
@@ -53,14 +66,15 @@ class ActPieChart extends StatelessWidget {
                         // 扇の半径をそのまま円の半径にする
                         centerSpaceRadius: 0,
                         sections: [
-                          for (var index = 0; index < slices.length; index++)
-                            PieChartSectionData(
-                              value: slices[index].count.toDouble(),
-                              color: colorAt(index),
-                              radius: diameter / 2,
-                              // 記録時間は扇の中ではなくラベルに出す
-                              showTitle: false,
-                            ),
+                          for (var index = 0; index < amounts.length; index++)
+                            if (amounts[index].value > 0)
+                              PieChartSectionData(
+                                value: amounts[index].value,
+                                color: colorAt(index),
+                                radius: diameter / 2,
+                                // 数値は扇の中ではなくラベルに出す
+                                showTitle: false,
+                              ),
                         ],
                       ),
                     ),
@@ -68,7 +82,7 @@ class ActPieChart extends StatelessWidget {
                 for (var index = 0; index < slices.length; index++)
                   ActPieSliceLabel(
                     nameAt(slices[index]),
-                    slices[index].duration,
+                    amounts[index].label,
                     colorAt(index),
                   ),
               ],
@@ -78,16 +92,17 @@ class ActPieChart extends StatelessWidget {
         {
           '_breakdown': _breakdown,
           '_nameByMemId': _nameByMemId,
+          '_aggregationType': _aggregationType,
         },
       );
 }
 
 class ActPieSliceLabel extends StatelessWidget {
   final String _name;
-  final Duration _duration;
+  final String _amount;
   final Color _color;
 
-  const ActPieSliceLabel(this._name, this._duration, this._color, {super.key});
+  const ActPieSliceLabel(this._name, this._amount, this._color, {super.key});
 
   @override
   Widget build(BuildContext context) => v(
@@ -107,12 +122,12 @@ class ActPieSliceLabel extends StatelessWidget {
               ),
             ),
             const SizedBox(width: defaultComponentPadding),
-            Text(_duration.format()),
+            Text(_amount),
           ],
         ),
         {
           '_name': _name,
-          '_duration': _duration,
+          '_amount': _amount,
           '_color': _color,
         },
       );
@@ -124,4 +139,16 @@ class _Slice {
   final Duration duration;
 
   const _Slice(this.memId, this.count, this.duration);
+
+  ({double value, String label}) amount(AggregationType aggregation) =>
+      switch (aggregation) {
+        AggregationType.count => (
+            value: count.toDouble(),
+            label: count.toString(),
+          ),
+        AggregationType.time => (
+            value: duration.inSeconds.toDouble(),
+            label: duration.format(),
+          ),
+      };
 }
