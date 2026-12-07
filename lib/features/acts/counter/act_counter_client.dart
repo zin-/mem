@@ -20,7 +20,7 @@ class ActCounterClient {
             ActCounterEntity.from(
               (await _memRepository.shipById(memId).then((v) => v.toDomain())),
               await _actQueryService.fetchByMemIds(
-                [memId],
+                {memId},
                 ActCounter.period(DateAndTime.now()),
               ),
             ),
@@ -46,7 +46,7 @@ class ActCounterClient {
             ActCounterEntity.from(
               await _memRepository.shipById(memId).then((v) => v.toDomain()),
               await _actQueryService.fetchByMemIds(
-                [memId],
+                {memId},
                 ActCounter.period(when),
               ),
             ),

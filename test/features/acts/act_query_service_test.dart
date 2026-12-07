@@ -369,7 +369,7 @@ void main() {
       );
 
       final rows = await query.fetchByMemIds(
-        [memId, otherIncluded],
+        {memId, otherIncluded},
         DateAndTimePeriod(
           start: DateAndTime.from(periodStart),
           end: DateAndTime.from(periodEnd),
@@ -415,7 +415,7 @@ void main() {
       );
 
       final rows = await query.fetchByMemIds(
-        [memId, otherIncluded],
+        {memId, otherIncluded},
         null,
       );
 
@@ -434,7 +434,7 @@ void main() {
       final memId = await insertMem();
       await insertAct(memId: memId, start: DateTime(2024, 6, 2, 10));
 
-      final rows = await query.fetchByMemIds(const [], null);
+      final rows = await query.fetchByMemIds(const {}, null);
 
       expect(rows, isEmpty);
     });

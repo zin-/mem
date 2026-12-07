@@ -24,7 +24,7 @@ Future<List<Act>> actsByMemIdAndDay(
         );
         final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
         final acts = await ActQueryService().fetchByMemIds(
-          [memId],
+          {memId},
           day.dayPeriod(startOfDay),
         );
         return [for (final act in acts) act.toDomain()];

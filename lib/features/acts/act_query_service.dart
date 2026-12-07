@@ -128,7 +128,7 @@ class ActQueryService {
           final countExpr = countAll();
           final row = await (_db.selectOnly(_db.acts)
                 ..addColumns([countExpr])
-                ..where(_actsInPeriod(_db.acts, [memId], period)))
+                ..where(_actsInPeriod(_db.acts, {memId}, period)))
               .getSingle();
           return row.read(countExpr) ?? 0;
         },
@@ -139,15 +139,14 @@ class ActQueryService {
       );
 
   Future<List<ActEntity>> fetchByMemIds(
-    Iterable<int> memIds,
+    Set<int> memIds,
     DateAndTimePeriod? period,
   ) =>
       v(
         () async {
-          final list = memIds.toSet().toList();
-          if (list.isEmpty) return [];
+          if (memIds.isEmpty) return [];
           final rows = await (_db.select(_db.acts)
-                ..where((t) => _actsInPeriod(t, list, period)))
+                ..where((t) => _actsInPeriod(t, memIds, period)))
               .get();
           return rows.map(ActEntity.fromTuple).toList();
         },
@@ -159,7 +158,7 @@ class ActQueryService {
 
   Expression<bool> _actsInPeriod(
     Acts table,
-    Iterable<int> memIds,
+    Set<int> memIds,
     DateAndTimePeriod? period,
   ) {
     final matched =
@@ -295,7 +294,7 @@ class ActQueryService {
           final memIdColumn = _db.acts.memId;
           final matched = byId.entries
               .map(
-                (mem) => _actsInPeriod(_db.acts, [mem.key], mem.value),
+                (mem) => _actsInPeriod(_db.acts, {mem.key}, mem.value),
               )
               .reduce((left, right) => left | right);
           final rows = await (_db.selectOnly(_db.acts)

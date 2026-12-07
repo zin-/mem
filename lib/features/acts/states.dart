@@ -31,18 +31,16 @@ class ActEntities extends _$ActEntities
   }) =>
       v(
         () async {
-          final actEntities = await _actQueryService
-              .fetchByMemIds(
-                [memId],
-                period.toPeriod(
-                  DateAndTime.now(),
-                  ref.watch(preferenceProvider(startOfDayKey)),
-                  offset: offset,
-                ),
-              )
-              .then(
-                (v) => v.map((e) => SavedActEntityV1.fromEntityV2(e)).toList(),
-              );
+          final actEntities = await _actQueryService.fetchByMemIds(
+            {memId},
+            period.toPeriod(
+              DateAndTime.now(),
+              ref.watch(preferenceProvider(startOfDayKey)),
+              offset: offset,
+            ),
+          ).then(
+            (v) => v.map((e) => SavedActEntityV1.fromEntityV2(e)).toList(),
+          );
 
           upsert(actEntities);
 
