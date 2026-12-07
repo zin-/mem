@@ -196,24 +196,6 @@ class ActQueryService {
         },
       );
 
-  Future<List<ActEntity>> fetchActiveOrPaused() => v(
-        () async {
-          final rows = await (_db.select(_db.acts)
-                ..where(
-                  (t) =>
-                      (t.end.isNull() & t.start.isNotNull()) |
-                      (t.end.isNull() &
-                          t.start.isNull() &
-                          t.pausedAt.isNotNull()),
-                ))
-              .get();
-          return [
-            for (final entity in rows.map(ActEntity.fromTuple))
-              if (entity.toDomain().isActiveOrPaused) entity,
-          ];
-        },
-      );
-
   Future<Act?> resolveScheduleAnchorForNotifications({
     required int memId,
     required Act? latestAct,
