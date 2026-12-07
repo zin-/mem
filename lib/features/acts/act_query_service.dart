@@ -6,7 +6,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/targets/target.dart';
@@ -129,7 +128,7 @@ class ActQueryService {
           final countExpr = countAll();
           final row = await (_db.selectOnly(_db.acts)
                 ..addColumns([countExpr])
-                ..where(_actsInPeriod(_db.acts, memId, period)))
+                ..where(_actsInPeriod(_db.acts, {memId}, period)))
               .getSingle();
           return row.read(countExpr) ?? 0;
         },
@@ -139,30 +138,31 @@ class ActQueryService {
         },
       );
 
-  Future<List<ActEntity>> fetchByMemIdAndPeriod(
-    int memId,
+  Future<List<ActEntity>> fetchByMemIds(
+    Set<int> memIds,
     DateAndTimePeriod? period,
   ) =>
       v(
         () async {
+          if (memIds.isEmpty) return [];
           final rows = await (_db.select(_db.acts)
-                ..where((t) => _actsInPeriod(t, memId, period)))
+                ..where((t) => _actsInPeriod(t, memIds, period)))
               .get();
           return rows.map(ActEntity.fromTuple).toList();
         },
         {
-          'memId': memId,
+          'memIds': memIds,
           'period': period,
         },
       );
 
   Expression<bool> _actsInPeriod(
     Acts table,
-    int memId,
+    Set<int> memIds,
     DateAndTimePeriod? period,
   ) {
     final matched =
-        table.memId.equals(memId) & actExcludingSkippedForPerformance(table);
+        table.memId.isIn(memIds) & actExcludingSkippedForPerformance(table);
     if (period is! WithStartAndEnd) {
       return matched;
     }
@@ -276,23 +276,36 @@ class ActQueryService {
     required Iterable<
             ({
               int id,
-              Target? target,
               DateAndTimePeriod? period,
             })>
         mems,
   }) =>
       v(
         () async {
-          final counts = <int, int>{};
+          final byId = <int, DateAndTimePeriod>{};
           for (final mem in mems) {
-            final target = mem.target;
-            if (target == null) continue;
             final period = mem.period;
             if (period == null) continue;
-            final count = await countByMemIdAndPeriod(mem.id, period);
-            if (ListPeriodCount.of(target: target, value: count) != null) {
-              counts[mem.id] = count;
-            }
+            byId[mem.id] = period;
+          }
+          if (byId.isEmpty) return {};
+
+          final countExpr = countAll();
+          final memIdColumn = _db.acts.memId;
+          final matched = byId.entries
+              .map(
+                (mem) => _actsInPeriod(_db.acts, {mem.key}, mem.value),
+              )
+              .reduce((left, right) => left | right);
+          final rows = await (_db.selectOnly(_db.acts)
+                ..addColumns([memIdColumn, countExpr])
+                ..where(matched)
+                ..groupBy([memIdColumn]))
+              .get();
+
+          final counts = {for (final id in byId.keys) id: 0};
+          for (final row in rows) {
+            counts[row.read(memIdColumn)!] = row.read(countExpr)!;
           }
           return counts;
         },

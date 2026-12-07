@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/list/list_period_count.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 
 void main() {
   group('ListPeriodCount', () {
@@ -21,6 +23,39 @@ void main() {
           targetUnit: TargetUnit.count,
           value: value,
           period: period,
+        );
+
+    final latestAct = Act.by(
+      1,
+      startWhen: DateAndTime(2026, 11, 8, 12),
+      endWhen: DateAndTime(2026, 11, 8, 13),
+    );
+
+    // 回。1日2回以上なので日次の回数になり、週の目標値にもなる
+    const threeTimes = 3;
+
+    Rate countRate({required PeriodUnit periodUnit}) => Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: threeTimes,
+          periodUnit: periodUnit,
+        );
+
+    final dailyCount = countRate(periodUnit: PeriodUnit.day);
+    final weekly = countRate(periodUnit: PeriodUnit.week);
+
+    DateAndTimePeriod? counted({
+      Target? target,
+      Iterable<Rate> rates = const [],
+      Act? act,
+    }) =>
+        ListPeriodCount.countedPeriod(
+          target: target,
+          rates: rates,
+          latestAct: act,
+          startOfDay: startOfDay,
+          now: now,
         );
 
     test('of is null when the target is not a positive count', () {
@@ -60,11 +95,6 @@ void main() {
     });
 
     test('period for a week ends on startOfToday', () {
-      final latestAct = Act.by(
-        1,
-        startWhen: DateAndTime(2026, 11, 8, 12),
-        endWhen: DateAndTime(2026, 11, 8, 13),
-      );
       final period = ListPeriodCount.period(
         target: countTarget(period: Period.aWeek),
         latestAct: latestAct,
@@ -74,6 +104,96 @@ void main() {
 
       expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('period is null when the target period is neither a day nor a week',
+        () {
+      expect(
+        ListPeriodCount.period(
+          target: countTarget(period: Period.aMonth),
+          latestAct: null,
+          startOfDay: startOfDay,
+          now: now,
+        ),
+        isNull,
+      );
+    });
+
+    test('countedPeriod uses a day count target and ignores rates', () {
+      final period = counted(
+        target: countTarget(period: Period.aDay),
+        rates: [weekly],
+        act: latestAct,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 9, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod uses a week count target and ignores rates', () {
+      final period = counted(
+        target: countTarget(period: Period.aWeek),
+        rates: [dailyCount],
+        act: latestAct,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test(
+        'countedPeriod falls through when a count target period is neither a day nor a week',
+        () {
+      final period = counted(
+        target: countTarget(period: Period.aMonth),
+        rates: [weekly],
+        act: latestAct,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod falls through a time target to rates', () {
+      // 分。時間目標なので、日の期間があっても回数には使わない
+      const sixtyMinutes = 60;
+      final period = counted(
+        target: Target(
+          memId: 1,
+          targetType: TargetType.equalTo,
+          targetUnit: TargetUnit.time,
+          value: sixtyMinutes,
+          period: Period.aDay,
+        ),
+        rates: [weekly],
+        act: latestAct,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod uses the daily count before other rates', () {
+      final period = counted(
+        rates: [weekly, dailyCount],
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 9, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod uses CountPeriod when there is no daily count', () {
+      final period = counted(
+        rates: [weekly],
+        act: latestAct,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod is null when there is nothing to count', () {
+      expect(counted(), isNull);
     });
   });
 }

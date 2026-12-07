@@ -5,8 +5,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/acts_summary.dart';
-import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -244,33 +242,6 @@ void main() {
       expect(resolved, same(anchor));
     });
 
-    test('fetchByMemIdAndPeriod excludes skipped for chart', () async {
-      final memId = await insertMem();
-      await insertAct(memId: memId, start: DateTime(2024, 6, 1, 10));
-      await insertAct(
-        memId: memId,
-        start: DateTime(2024, 6, 2, 10),
-        actKind: 'finished',
-      );
-      await insertAct(
-        memId: memId,
-        start: DateTime(2024, 6, 3, 10),
-        actKind: 'skipped',
-      );
-
-      final period = DateAndTimePeriod(
-        start: DateAndTime(2024, 6, 1),
-        end: DateAndTime(2024, 6, 5),
-      );
-      final rows = await query.fetchByMemIdAndPeriod(memId, period);
-
-      expect(rows, hasLength(2));
-      expect(
-        rows.map((e) => e.actKind).toSet(),
-        {null, ActKind.finished},
-      );
-    });
-
     test('activeCount counts started acts that have no end', () async {
       final memId = await insertMem();
 
@@ -359,15 +330,76 @@ void main() {
     });
 
     test(
-        'fetchByMemIdAndPeriod with null period returns non-skipped acts regardless of date',
+        'fetchByMemIds returns non-skipped acts of the given mems, including the start and excluding the end',
         () async {
       final memId = await insertMem();
-      final otherMemId = await insertMem();
+      final otherIncluded = await insertMem();
+      final excludedMem = await insertMem();
+      // 期間の開始。start は含む
+      final periodStart = DateTime(2024, 6, 2);
+      // 期間の中
+      final inside = DateTime(2024, 6, 2, 10);
+      // 期間の終了。end は含まない
+      final periodEnd = DateTime(2024, 6, 3);
+      await insertAct(memId: memId, start: periodStart);
+      await insertAct(
+        memId: memId,
+        start: inside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: memId,
+        start: DateTime(2024, 6, 2, 15),
+        actKind: 'skipped',
+      );
+      await insertAct(
+        memId: memId,
+        start: periodStart.subtract(const Duration(hours: 1)),
+      );
+      await insertAct(memId: memId, start: periodEnd);
+      await insertAct(
+        memId: otherIncluded,
+        start: inside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: excludedMem,
+        start: inside,
+        actKind: 'finished',
+      );
+
+      final rows = await query.fetchByMemIds(
+        {memId, otherIncluded},
+        DateAndTimePeriod(
+          start: DateAndTime.from(periodStart),
+          end: DateAndTime.from(periodEnd),
+        ),
+      );
+
+      expect(
+        rows.map((row) => (row.memId, row.start)).toSet(),
+        {
+          (memId, DateAndTime.from(periodStart, timeOfDay: periodStart)),
+          (memId, DateAndTime.from(inside, timeOfDay: inside)),
+          (
+            otherIncluded,
+            DateAndTime.from(inside, timeOfDay: inside),
+          ),
+        },
+      );
+    });
+
+    test(
+        'fetchByMemIds with null period returns non-skipped acts of the given mems regardless of date',
+        () async {
+      final memId = await insertMem();
+      final otherIncluded = await insertMem();
+      final excludedMem = await insertMem();
       final early = DateTime(2020, 1, 1, 10);
       final later = DateTime(2026, 12, 31, 10);
       await insertAct(memId: memId, start: early);
       await insertAct(
-        memId: memId,
+        memId: otherIncluded,
         start: later,
         actKind: 'finished',
       );
@@ -377,23 +409,34 @@ void main() {
         actKind: 'skipped',
       );
       await insertAct(
-        memId: otherMemId,
+        memId: excludedMem,
         start: DateTime(2024, 6, 2, 10),
         actKind: 'finished',
       );
 
-      final rows = await query.fetchByMemIdAndPeriod(memId, null);
+      final rows = await query.fetchByMemIds(
+        {memId, otherIncluded},
+        null,
+      );
 
-      expect(rows, hasLength(2));
-      expect(rows.map((e) => e.memId).toSet(), {memId});
+      expect(rows.map((row) => row.memId).toSet(), {memId, otherIncluded});
       expect(
-        rows.map((e) => e.actKind).toSet(),
+        rows.map((row) => row.actKind).toSet(),
         {null, ActKind.finished},
       );
       expect(
-        rows.map((e) => e.start?.year).toSet(),
+        rows.map((row) => row.start?.year).toSet(),
         {early.year, later.year},
       );
+    });
+
+    test('fetchByMemIds with no mem ids returns empty', () async {
+      final memId = await insertMem();
+      await insertAct(memId: memId, start: DateTime(2024, 6, 2, 10));
+
+      final rows = await query.fetchByMemIds(const {}, null);
+
+      expect(rows, isEmpty);
     });
 
     test('countByMemIdAndPeriod counts non-skipped acts inside the range',
@@ -490,6 +533,104 @@ void main() {
       );
     });
 
+    test(
+        'listPeriodCountsByMemId counts two mems in different periods, omits out of range, skipped, and other mems, keeps zero, and skips a null period',
+        () async {
+      final earlyMemId = await insertMem();
+      final laterMemId = await insertMem();
+      final emptyMemId = await insertMem();
+      final nullPeriodMemId = await insertMem();
+      final otherMemId = await insertMem();
+      // 早い期間の開始。start は含む
+      final earlyStart = DateTime(2024, 6, 2);
+      // 早い期間の中
+      final earlyInside = DateTime(2024, 6, 2, 10);
+      // 早い期間の中。skipped なので数えない
+      final earlySkipped = DateTime(2024, 6, 2, 15);
+      // 早い期間の終了。end は含まない
+      final earlyEnd = DateTime(2024, 6, 3);
+      // 遅い期間の開始。start は含む
+      final laterStart = DateTime(2024, 6, 4);
+      // 遅い期間の中
+      final laterInside = DateTime(2024, 6, 5, 8);
+      // 遅い期間の終了。end は含まない
+      final laterEnd = DateTime(2024, 6, 6);
+      // 時間。開始の直前なので、その期間には入らない
+      const hourBeforeStart = 1;
+      // 件。開始とその中。終了、開始前、skipped は含まない
+      const earlyCount = 2;
+      // 件。遅い期間の中だけ
+      const laterCount = 1;
+      // 件。act が無い mem もキーは残す
+      const emptyCount = 0;
+
+      await insertAct(memId: earlyMemId, start: earlyStart);
+      await insertAct(
+        memId: earlyMemId,
+        start: earlyInside,
+        actKind: 'finished',
+      );
+      await insertAct(
+        memId: earlyMemId,
+        start: earlySkipped,
+        actKind: 'skipped',
+      );
+      await insertAct(
+        memId: earlyMemId,
+        start: earlyStart.subtract(const Duration(hours: hourBeforeStart)),
+      );
+      await insertAct(memId: earlyMemId, start: earlyEnd);
+      await insertAct(
+        memId: laterMemId,
+        start: laterInside,
+        actKind: 'finished',
+      );
+      // 早い期間の中。遅い期間の外なので、遅い mem では数えない
+      await insertAct(memId: laterMemId, start: earlyInside);
+      await insertAct(
+        memId: otherMemId,
+        start: earlyInside,
+        actKind: 'finished',
+      );
+      await insertAct(memId: nullPeriodMemId, start: earlyInside);
+
+      DateAndTimePeriod periodOf(DateTime start, DateTime end) =>
+          DateAndTimePeriod(
+            start: DateAndTime.from(start),
+            end: DateAndTime.from(end),
+          );
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: earlyMemId,
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: laterMemId,
+            period: periodOf(laterStart, laterEnd),
+          ),
+          (
+            id: emptyMemId,
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: nullPeriodMemId,
+            period: null,
+          ),
+        ],
+      );
+
+      expect(
+        counts,
+        {
+          earlyMemId: earlyCount,
+          laterMemId: laterCount,
+          emptyMemId: emptyCount,
+        },
+      );
+    });
+
     test('listPeriodCountsByMemId skips a mem when the period is null',
         () async {
       final memId = await insertMem();
@@ -498,19 +639,98 @@ void main() {
         mems: [
           (
             id: memId,
-            target: Target(
-              memId: memId,
-              targetType: TargetType.equalTo,
-              targetUnit: TargetUnit.count,
-              value: 2,
-              period: Period.aDay,
-            ),
             period: null,
           ),
         ],
       );
 
       expect(counts, isEmpty);
+    });
+
+    test('listPeriodCountsByMemId returns an empty map when given no mems',
+        () async {
+      final counts = await query.listPeriodCountsByMemId(
+        mems: const [],
+      );
+
+      expect(counts, isEmpty);
+    });
+
+    test('listPeriodCountsByMemId counts one mem', () async {
+      final memId = await insertMem();
+      // 期間の開始。start は含む
+      final start = DateTime(2024, 6, 2);
+      // 期間の中
+      final inside = DateTime(2024, 6, 2, 10);
+      // 期間の終了。end は含まない
+      final end = DateTime(2024, 6, 3);
+      // 件。期間の中の1件
+      const oneAct = 1;
+
+      await insertAct(memId: memId, start: inside, actKind: 'finished');
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: memId,
+            period: DateAndTimePeriod(
+              start: DateAndTime.from(start),
+              end: DateAndTime.from(end),
+            ),
+          ),
+        ],
+      );
+
+      expect(counts, {memId: oneAct});
+    });
+
+    test(
+        'listPeriodCountsByMemId uses the later period when the same id is repeated',
+        () async {
+      final memId = await insertMem();
+      // 先の期間の開始。start は含む
+      final earlyStart = DateTime(2024, 6, 2);
+      // 先の期間の中
+      final earlyInside = DateTime(2024, 6, 2, 10);
+      // 先の期間の終了。end は含まない
+      final earlyEnd = DateTime(2024, 6, 3);
+      // 後の期間の開始。start は含む
+      final laterStart = DateTime(2024, 6, 4);
+      // 後の期間の中
+      final laterInside = DateTime(2024, 6, 5, 8);
+      // 後の期間の終了。end は含まない
+      final laterEnd = DateTime(2024, 6, 6);
+      // 件。後の期間の中だけ。先の期間の2件にはならない
+      const laterCount = 1;
+
+      await insertAct(memId: memId, start: earlyStart);
+      await insertAct(memId: memId, start: earlyInside);
+      await insertAct(
+        memId: memId,
+        start: laterInside,
+        actKind: 'finished',
+      );
+
+      DateAndTimePeriod periodOf(DateTime start, DateTime end) =>
+          DateAndTimePeriod(
+            start: DateAndTime.from(start),
+            end: DateAndTime.from(end),
+          );
+
+      final counts = await query.listPeriodCountsByMemId(
+        mems: [
+          (
+            id: memId,
+            period: periodOf(earlyStart, earlyEnd),
+          ),
+          (
+            id: memId,
+            period: periodOf(laterStart, laterEnd),
+          ),
+        ],
+      );
+
+      expect(counts, {memId: laterCount});
     });
   });
 }
