@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/acts_summary.dart';
-import 'package:mem/features/acts/line_chart/line_chart_period.dart';
+import 'package:mem/features/acts/line_chart/act_line_chart.dart';
 import 'package:mem/features/acts/line_chart/line_chart_wrapper.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/settings/constants.dart';
