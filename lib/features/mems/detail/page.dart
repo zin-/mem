@@ -41,7 +41,11 @@ class _MemDetailPage extends StatefulWidget {
   final bool _memIsSaved;
   final bool _memIsArchived;
 
-  const _MemDetailPage(this._memId, this._memIsSaved, this._memIsArchived);
+  const _MemDetailPage(
+    this._memId,
+    this._memIsSaved,
+    this._memIsArchived,
+  );
 
   @override
   State<_MemDetailPage> createState() => _MemDetailPageState();

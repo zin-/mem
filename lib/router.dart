@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:mem/features/acts/counter/act_counter_configure.dart';
-import 'package:mem/features/acts/line_chart/line_chart_page.dart';
+import 'package:mem/features/acts/act_chart_page.dart';
 import 'package:mem/features/dev/page.dart';
 import 'package:mem/features/settings/page.dart';
 import 'package:mem/home_screen.dart';
@@ -37,10 +37,10 @@ GoRouter buildRouter([String? initialPath = _homePath]) => GoRouter(
                 routes: [
                   GoRoute(
                     path: _memChartPath,
-                    builder: (context, state) => ActLineChartPage(
+                    builder: (context, state) => ActChartPage(
                       memId: int.parse(state.pathParameters[_memIdKey]!),
                     ),
-                  )
+                  ),
                 ]),
             GoRoute(
               path: settingsPath,

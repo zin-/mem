@@ -3,6 +3,7 @@
   "appTitle": "Mem",
 
   "actChartPageTitle": "Chart",
+  "actPieChartPageTitle": "Pie chart",
   "timePeriod": "対象期間",
 
   "homeDestinationLabel": "Home",

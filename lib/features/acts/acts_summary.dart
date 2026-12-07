@@ -10,7 +10,12 @@ import 'package:mem/framework/statistics/summary_statistics.dart';
 
 enum AggregationType {
   count,
-  time,
+  time;
+
+  AggregationType toggled() => switch (this) {
+        AggregationType.count => AggregationType.time,
+        AggregationType.time => AggregationType.count,
+      };
 }
 
 extension AggregationTypeFormat on AggregationType {
