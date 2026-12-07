@@ -11,15 +11,19 @@ class ActiveMems {
 
   ActiveMems._(this.active, this.paused);
 
-  static ActiveMems? of(Iterable<MemEntity> mems) {
+  static ActiveMems? of(Iterable<Act> acts, Iterable<MemEntity> mems) {
+    final memById = {for (final mem in mems) mem.id: mem};
     final active = <({MemEntity mem, DateTime at})>[];
     final paused = <({MemEntity mem, DateTime at})>[];
-    for (final mem in mems) {
-      final latestAct = mem.latestAct;
-      if (latestAct is ActiveAct) {
-        active.add((mem: mem, at: latestAct.period!.start!));
-      } else if (latestAct is PausedAct) {
-        paused.add((mem: mem, at: latestAct.pausedAt!));
+    for (final act in acts) {
+      if (!act.isActiveOrPaused) continue;
+      final mem = memById[act.memId];
+      if (mem == null) continue;
+      final shown = mem.updatedWith(latestAct: () => act);
+      if (act is ActiveAct) {
+        active.add((mem: shown, at: act.period!.start!));
+      } else if (act is PausedAct) {
+        paused.add((mem: shown, at: act.pausedAt!));
       }
     }
     if (active.isEmpty && paused.isEmpty) {
@@ -50,7 +54,13 @@ final activeMemsProvider = Provider.autoDispose<ActiveMems?>((ref) {
 
   final mems = ref.watch(memEntitiesProvider);
   return v(
-    () => ActiveMems.of(mems),
+    () => ActiveMems.of(
+      [
+        for (final mem in mems)
+          if (mem.latestAct case final act?) act,
+      ],
+      mems,
+    ),
     {'mems': mems},
   );
 });
