@@ -155,12 +155,13 @@ void main() {
       expect(find.text(jeansName), findsNothing);
 
       final pieTop = tester.getRect(find.byType(PieChart)).top;
+      // 凡例と円は隙間なく隣り合う。最後の下端は円の上端と一致する
       expect(
         [
           for (var index = 0; index < sections.length; index++)
             tester.getRect(find.byType(ActPieSliceLabel).at(index)).bottom,
         ],
-        everyElement(lessThan(pieTop)),
+        everyElement(lessThanOrEqualTo(pieTop)),
       );
 
       final icons = tester.widgetList<Icon>(find.byIcon(Icons.circle));

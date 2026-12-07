@@ -55,6 +55,12 @@ class ActPieChart extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              for (var index = 0; index < slices.length; index++)
+                ActPieSliceLabel(
+                  nameAt(slices[index]),
+                  amounts[index].label,
+                  colorAt(index),
+                ),
               if (total > 0)
                 Expanded(
                   child: LayoutBuilder(
@@ -88,12 +94,6 @@ class ActPieChart extends StatelessWidget {
                       );
                     },
                   ),
-                ),
-              for (var index = 0; index < slices.length; index++)
-                ActPieSliceLabel(
-                  nameAt(slices[index]),
-                  amounts[index].label,
-                  colorAt(index),
                 ),
             ],
           );
