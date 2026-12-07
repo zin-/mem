@@ -6,7 +6,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/targets/target.dart';
@@ -279,23 +278,16 @@ class ActQueryService {
     required Iterable<
             ({
               int id,
-              Target? target,
               DateAndTimePeriod? period,
             })>
         mems,
   }) =>
       v(
         () async {
-          // ListPeriodCount.of は件数を見ない。判定だけに渡す
-          const ignoredCount = 0;
           final counted = <({int id, DateAndTimePeriod period})>[];
           for (final mem in mems) {
             final period = mem.period;
             if (period == null) continue;
-            if (ListPeriodCount.of(target: mem.target, value: ignoredCount) ==
-                null) {
-              continue;
-            }
             counted.add((id: mem.id, period: period));
           }
           if (counted.isEmpty) return {};

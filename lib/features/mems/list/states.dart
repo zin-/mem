@@ -8,11 +8,8 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/count_period.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/list_period_count.dart';
-import 'package:mem/features/mems/today_act_count.dart';
-import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
@@ -86,42 +83,21 @@ final listPeriodCountByMemIdProvider =
 
   final mems = ref.watch(memEntitiesProvider);
 
-  final service = ActQueryService();
-  return () async {
-    final counts = await service.listPeriodCountsByMemId(
-      mems: mems.map((mem) {
-        final target = mem.target;
-        return (
-          id: mem.id,
-          target: target,
-          period: target == null
-              ? null
-              : ListPeriodCount.period(
-                  target: target,
-                  latestAct: mem.latestAct,
-                  scheduleAnchorAct: mem.scheduleAnchorAct,
-                  startOfDay: startOfDay,
-                  now: now,
-                ),
-        );
-      }),
-    );
-    for (final mem in mems) {
-      if (counts.containsKey(mem.id)) continue;
-      final period = NotifyRate.of(mem.rates).dailyCount != null
-          ? TodayActCount.period(now, startOfDay)
-          : CountPeriod.of(
-              rates: mem.rates,
-              latestAct: mem.latestAct,
-              scheduleAnchorAct: mem.scheduleAnchorAct,
-              startOfDay: startOfDay,
-              now: now,
-            )?.period;
-      if (period == null) continue;
-      counts[mem.id] = await service.countByMemIdAndPeriod(mem.id, period);
-    }
-    return counts;
-  }();
+  return ActQueryService().listPeriodCountsByMemId(
+    mems: mems.map(
+      (mem) => (
+        id: mem.id,
+        period: ListPeriodCount.countedPeriod(
+          target: mem.target,
+          rates: mem.rates,
+          latestAct: mem.latestAct,
+          scheduleAnchorAct: mem.scheduleAnchorAct,
+          startOfDay: startOfDay,
+          now: now,
+        ),
+      ),
+    ),
+  );
 });
 
 @Riverpod()

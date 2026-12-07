@@ -5,8 +5,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/acts_summary.dart';
-import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -557,8 +555,6 @@ void main() {
       final laterInside = DateTime(2024, 6, 5, 8);
       // 遅い期間の終了。end は含まない
       final laterEnd = DateTime(2024, 6, 6);
-      // 回。1以上の回数目標だけ期間の件数に入る
-      const targetCount = 1;
       // 時間。開始の直前なので、その期間には入らない
       const hourBeforeStart = 1;
       // 件。開始とその中。終了、開始前、skipped は含まない
@@ -598,14 +594,6 @@ void main() {
       );
       await insertAct(memId: nullPeriodMemId, start: earlyInside);
 
-      Target countTarget(int memId) => Target(
-            memId: memId,
-            targetType: TargetType.equalTo,
-            targetUnit: TargetUnit.count,
-            value: targetCount,
-            period: Period.aDay,
-          );
-
       DateAndTimePeriod periodOf(DateTime start, DateTime end) =>
           DateAndTimePeriod(
             start: DateAndTime.from(start),
@@ -616,22 +604,18 @@ void main() {
         mems: [
           (
             id: earlyMemId,
-            target: countTarget(earlyMemId),
             period: periodOf(earlyStart, earlyEnd),
           ),
           (
             id: laterMemId,
-            target: countTarget(laterMemId),
             period: periodOf(laterStart, laterEnd),
           ),
           (
             id: emptyMemId,
-            target: countTarget(emptyMemId),
             period: periodOf(earlyStart, earlyEnd),
           ),
           (
             id: nullPeriodMemId,
-            target: countTarget(nullPeriodMemId),
             period: null,
           ),
         ],
@@ -655,13 +639,6 @@ void main() {
         mems: [
           (
             id: memId,
-            target: Target(
-              memId: memId,
-              targetType: TargetType.equalTo,
-              targetUnit: TargetUnit.count,
-              value: 2,
-              period: Period.aDay,
-            ),
             period: null,
           ),
         ],
