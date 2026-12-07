@@ -2,9 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/home/active_mems.dart';
-import 'package:mem/features/mems/list/item/view.dart';
-import 'package:mem/features/mems/mem_entity.dart';
-import 'package:mem/values/dimens.dart';
+import 'package:mem/features/mems/home/home_mems_card.dart';
 
 class ActiveMemsView extends ConsumerWidget {
   const ActiveMemsView({super.key});
@@ -17,41 +15,9 @@ class ActiveMemsView extends ConsumerWidget {
             return const SizedBox.shrink();
           }
 
-          final iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
-          List<Widget> section(IconData icon, List<MemEntity> mems) {
-            if (mems.isEmpty) return const [];
-            return [
-              Padding(
-                padding: defaultPadding,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Icon(
-                    icon,
-                    color: iconColor,
-                  ),
-                ),
-              ),
-              for (final mem in mems)
-                MemListItemView(
-                  mem.toDomain(),
-                  key: ValueKey(mem.id),
-                ),
-            ];
-          }
-
-          return Card(
-            margin: cardMargin,
-            clipBehavior: Clip.antiAlias,
-            semanticContainer: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...section(Icons.play_arrow, grouped.active),
-                ...section(Icons.pause, grouped.paused),
-              ],
-            ),
+          return HomeMemsCard(
+            [...grouped.active, ...grouped.paused],
+            icon: Icons.play_arrow,
           );
         },
       );

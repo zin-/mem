@@ -461,7 +461,6 @@ void main() {
           'Mem 2',
           'Mem 3',
           'Mem 4',
-          Icons.pause,
           'Mem 5',
           'Mem 6',
           'Mem 7',
@@ -469,7 +468,6 @@ void main() {
         ],
       );
       _expectSectionIcon(cards.at(0), Icons.play_arrow);
-      _expectSectionIcon(cards.at(0), Icons.pause);
 
       final inProgressCard = tester.widget<Card>(cards.at(0));
       expect(inProgressCard.margin, cardMargin);
@@ -502,7 +500,7 @@ void main() {
   );
 
   testWidgets(
-    'hides the active side when there is no active mem',
+    'shows paused mems on the play card when there is no active mem',
     (tester) async {
       await _pumpHome(tester, [
         acting(2, PausedAct(2, DateTime(2024, 10, 12, 9))),
@@ -510,7 +508,8 @@ void main() {
 
       final card = find.byType(Card);
       expect(card, findsOneWidget);
-      expect(_cardMarkers(card), [Icons.pause, 'Mem 2']);
+      expect(_cardMarkers(card), [Icons.play_arrow, 'Mem 2']);
+      _expectSectionIcon(card, Icons.play_arrow);
     },
   );
 
