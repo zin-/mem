@@ -154,6 +154,15 @@ void main() {
       expectLabel(tester, 2, clothesName, '$clothesCount');
       expect(find.text(jeansName), findsNothing);
 
+      final pieTop = tester.getRect(find.byType(PieChart)).top;
+      expect(
+        [
+          for (var index = 0; index < sections.length; index++)
+            tester.getRect(find.byType(ActPieSliceLabel).at(index)).bottom,
+        ],
+        everyElement(lessThan(pieTop)),
+      );
+
       final icons = tester.widgetList<Icon>(find.byIcon(Icons.circle));
       expect(
         icons.map((icon) => icon.color),
