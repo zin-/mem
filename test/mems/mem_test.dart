@@ -28,7 +28,7 @@ void main() => group('Mem', () {
         expect(mem.undone().scheduleAnchorAct, same(anchor));
       });
 
-      group('notifyAt', () {
+      group('dueAt', () {
         final startOfToday = DateTime(2024, 10, 12, 9, 0);
 
         test('uses period end when start is before today', () {
@@ -43,7 +43,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -60,7 +60,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 10),
           );
         });
@@ -74,7 +74,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 8),
           );
         });
@@ -96,7 +96,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications)?.at,
+            mem.dueAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 20, 10),
           );
         });
@@ -125,7 +125,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications)?.at,
+            mem.dueAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 19, 9, 0),
           );
         });
@@ -155,7 +155,7 @@ void main() => group('Mem', () {
 
           expect(
             mem
-                .notifyAt(
+                .dueAt(
                   DateTime(2024, 10, 12),
                   notifications,
                 )
@@ -180,7 +180,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(
+            mem.dueAt(
               startOfToday,
               [
                 MemNotification.by(
@@ -213,16 +213,16 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 15),
           );
           expect(
-            mem.notifyAt(startOfToday, null)?.at,
+            mem.dueAt(startOfToday, null)?.at,
             DateTime(2024, 10, 12, 15),
           );
         });
 
-        test('keeps notifyAt when a skipped act has no end', () {
+        test('keeps dueAt when a skipped act has no end', () {
           final mem = Mem(
             1,
             'm',
@@ -232,7 +232,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 20, 10),
           );
         });

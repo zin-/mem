@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
-import 'package:mem/features/mems/mem_notify_at.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
@@ -21,7 +21,7 @@ class MemNotifications {
     DateTime now, {
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
+    int periodCount = 0,
   }) =>
       v(
         () {
@@ -45,7 +45,7 @@ class MemNotifications {
                   now,
                   target: target,
                   rates: rates,
-                  todayCount: todayCount,
+                  periodCount: periodCount,
                 )
               : null;
           if (nextAt == null) return CancelSchedule(id);
@@ -66,7 +66,7 @@ class MemNotifications {
           'now': now,
           'target': target,
           'rates': rates,
-          'todayCount': todayCount,
+          'periodCount': periodCount,
         },
       );
 
@@ -77,17 +77,17 @@ class MemNotifications {
     DateTime now, {
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
+    int periodCount = 0,
   }) =>
       v(
-        () => MemNotifyAt.repeat(
+        () => MemDueAt.repeat(
           mem: mem,
           memNotifications: memNotifications,
           startOfDay: startOfDay,
           now: now,
           target: target,
           rates: rates,
-          todayCount: todayCount,
+          periodCount: periodCount,
         )?.at,
         {
           'mem': mem,
@@ -96,7 +96,7 @@ class MemNotifications {
           'now': now,
           'target': target,
           'rates': rates,
-          'todayCount': todayCount,
+          'periodCount': periodCount,
         },
       );
 }

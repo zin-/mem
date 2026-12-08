@@ -12,15 +12,14 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
-class MemNotifyAt {
+class MemDueAt {
   final DateTime at;
 
-  MemNotifyAt._(this.at);
+  MemDueAt._(this.at);
 
-  static MemNotifyAt? from(DateTime? at) =>
-      at == null ? null : MemNotifyAt._(at);
+  static MemDueAt? from(DateTime? at) => at == null ? null : MemDueAt._(at);
 
-  static MemNotifyAtSchedule of({
+  static MemDueAtSchedule of({
     required Mem mem,
     required DateTime startOfToday,
     Iterable<MemNotification>? memNotifications,
@@ -44,7 +43,7 @@ class MemNotifyAt {
       rates,
     );
     final periodAt = _periodAtValue(mem.period, startOfToday);
-    return MemNotifyAtSchedule._(
+    return MemDueAtSchedule._(
       _laterOf(periodAt, withBase),
       mem: mem,
       withBase: withBase,
@@ -57,14 +56,14 @@ class MemNotifyAt {
     );
   }
 
-  static MemNotifyAt? repeat({
+  static MemDueAt? repeat({
     required Mem mem,
     required Iterable<MemNotification> memNotifications,
     required TimeOfDay startOfDay,
     required DateTime now,
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
+    int periodCount = 0,
   }) {
     final latestAct = mem.latestAct;
     final scheduleAnchor = mem.resolvedScheduleAnchor;
@@ -103,7 +102,7 @@ class MemNotifyAt {
       startOfDay: startOfDay,
       target: target,
       rates: rates,
-      todayCount: todayCount,
+      periodCount: periodCount,
       latestAct: latestAct,
     );
 
@@ -119,7 +118,7 @@ class MemNotifyAt {
       notifyAt = notifyAt?.add(const Duration(days: 1));
     }
 
-    return MemNotifyAt._(notifyAt!);
+    return MemDueAt._(notifyAt!);
   }
 
   static DateTime? _choose({
@@ -128,7 +127,7 @@ class MemNotifyAt {
     required TimeOfDay startOfDay,
     required Target? target,
     required Iterable<Rate> rates,
-    required int todayCount,
+    required int periodCount,
     required Act? latestAct,
   }) {
     final notify = NotifyRate.of(rates);
@@ -139,7 +138,7 @@ class MemNotifyAt {
     if (goal == null) {
       return withBase;
     }
-    if (todayCount >= goal || latestAct?.isSkipped == true) {
+    if (periodCount >= goal || latestAct?.isSkipped == true) {
       return withBase;
     }
 
@@ -270,7 +269,7 @@ class MemNotifyAt {
   }
 }
 
-class MemNotifyAtSchedule {
+class MemDueAtSchedule {
   final DateTime? at;
   final Mem _mem;
   final DateTime? _withBase;
@@ -281,7 +280,7 @@ class MemNotifyAtSchedule {
   final Target? _target;
   final Iterable<Rate> _rates;
 
-  MemNotifyAtSchedule._(
+  MemDueAtSchedule._(
     this.at, {
     required Mem mem,
     required DateTime? withBase,
@@ -302,17 +301,17 @@ class MemNotifyAtSchedule {
 
   DateTime? after({required int periodCount}) {
     final latestAct = _mem.latestAct;
-    final chosen = MemNotifyAt._choose(
+    final chosen = MemDueAt._choose(
       withBase: _withBase,
       withoutBase: _withoutBase,
       startOfDay: TimeOfDay.fromDateTime(_startOfToday),
       target: _target,
       rates: _rates,
-      todayCount: periodCount,
+      periodCount: periodCount,
       latestAct: latestAct,
     );
-    final candidate = MemNotifyAt._afterSkipFloor(
-      MemNotifyAt._laterOf(_periodAt, chosen),
+    final candidate = MemDueAt._afterSkipFloor(
+      MemDueAt._laterOf(_periodAt, chosen),
       latestAct,
       _scheduledNotifications,
       _rates,
@@ -329,7 +328,7 @@ class MemNotifyAtSchedule {
       return notifyAt;
     }
     final startOfDay = TimeOfDay.fromDateTime(_startOfToday);
-    if (!MemNotifyAt._sameLogicalDay(notifyAt, _startOfToday, startOfDay)) {
+    if (!MemDueAt._sameLogicalDay(notifyAt, _startOfToday, startOfDay)) {
       return notifyAt;
     }
 

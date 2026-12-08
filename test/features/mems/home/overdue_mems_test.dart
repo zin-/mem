@@ -54,7 +54,7 @@ void main() {
       ).map((mem) => mem.id).toList();
 
   group('overdueMems', () {
-    test('returns every notifyAt before now in ascending order', () {
+    test('returns every dueAt before now in ascending order', () {
       expect(
         ids([
           at(1, DateTime(2024, 10, 12, 8)),
@@ -67,7 +67,7 @@ void main() {
       );
     });
 
-    test('drops notifyAt after now and notifyAt equal to now', () {
+    test('drops dueAt after now and dueAt equal to now', () {
       expect(
         ids([
           at(1, DateTime(2024, 10, 12, 11)),
@@ -78,7 +78,7 @@ void main() {
       );
     });
 
-    test('drops mems whose notifyAt is null', () {
+    test('drops mems whose dueAt is null', () {
       expect(
         ids([
           plain(1),
@@ -104,7 +104,7 @@ void main() {
       );
     });
 
-    test('orders the same notifyAt by ascending id', () {
+    test('orders the same dueAt by ascending id', () {
       final when = DateTime(2024, 10, 12, 8);
 
       expect(ids([at(5, when), at(2, when)]), [2, 5]);

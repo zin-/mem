@@ -1,41 +1,41 @@
 import 'package:mem/features/mems/mem_entity.dart';
 
-class MemsByNotifyAt {
+class MemsByDueAt {
   final List<MemEntity> mems;
 
-  MemsByNotifyAt._(this.mems);
+  MemsByDueAt._(this.mems);
 
-  static MemsByNotifyAt of(
+  static MemsByDueAt of(
     Iterable<MemEntity> mems, {
     required DateTime startOfToday,
     required Map<int, int> periodCountByMemId,
-    required bool Function(DateTime notifyAt) include,
+    required bool Function(DateTime dueAt) include,
   }) {
-    final selected = <({MemEntity mem, DateTime notifyAt})>[];
+    final selected = <({MemEntity mem, DateTime dueAt})>[];
     for (final mem in mems) {
       if (mem.isArchived || mem.doneAt != null) {
         continue;
       }
-      final notifyAt = mem
-          .notifyAt(
+      final dueAt = mem
+          .dueAt(
             startOfToday,
             periodCount: periodCountByMemId[mem.id] ?? 0,
           )
           ?.at;
-      if (notifyAt == null || !include(notifyAt)) {
+      if (dueAt == null || !include(dueAt)) {
         continue;
       }
-      selected.add((mem: mem, notifyAt: notifyAt));
+      selected.add((mem: mem, dueAt: dueAt));
     }
 
     selected.sort((a, b) {
-      final compared = a.notifyAt.compareTo(b.notifyAt);
+      final compared = a.dueAt.compareTo(b.dueAt);
       if (compared != 0) {
         return compared;
       }
       return a.mem.id.compareTo(b.mem.id);
     });
 
-    return MemsByNotifyAt._(selected.map((entry) => entry.mem).toList());
+    return MemsByDueAt._(selected.map((entry) => entry.mem).toList());
   }
 }

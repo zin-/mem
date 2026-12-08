@@ -5,7 +5,7 @@ import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
-import 'package:mem/features/mems/mem_notify_at.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
@@ -71,16 +71,16 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         scheduleAnchorAct: scheduleAnchorAct,
       );
 
-  MemNotifyAt? notifyAt(
+  MemDueAt? dueAt(
     DateTime startOfToday, {
     required int periodCount,
   }) =>
-      toDomain().notifyAt(
+      toDomain().dueAt(
         startOfToday,
         _repeatedNotifications(),
         target: target,
         rates: rates,
-        todayCount: periodCount,
+        periodCount: periodCount,
       );
 
   DateAndTime? memListSectionDate(
@@ -92,7 +92,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         _repeatedNotifications(),
         target: target,
         rates: rates,
-        todayCount: periodCount,
+        periodCount: periodCount,
       );
 
   Iterable<MemNotification>? _repeatedNotifications() =>

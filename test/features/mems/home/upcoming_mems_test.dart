@@ -52,7 +52,7 @@ void main() {
       ).map((mem) => mem.id).toList();
 
   group('upcomingMems', () {
-    test('returns the three soonest notifyAt in ascending order', () {
+    test('returns the three soonest dueAt in ascending order', () {
       expect(
         ids([
           at(1, DateTime(2024, 10, 12, 15)),
@@ -69,7 +69,7 @@ void main() {
       );
     });
 
-    test('drops notifyAt before now and keeps notifyAt equal to now', () {
+    test('drops dueAt before now and keeps dueAt equal to now', () {
       expect(
         ids([
           at(1, DateTime(2024, 10, 12, 11)),
@@ -80,7 +80,7 @@ void main() {
       );
     });
 
-    test('drops mems whose notifyAt is null', () {
+    test('drops mems whose dueAt is null', () {
       expect(
         ids([
           plain(1),
@@ -106,7 +106,7 @@ void main() {
       );
     });
 
-    test('orders the same notifyAt by ascending id', () {
+    test('orders the same dueAt by ascending id', () {
       final when = DateTime(2024, 10, 12, 15);
 
       expect(ids([at(5, when), at(2, when)]), [2, 5]);
@@ -124,7 +124,7 @@ void main() {
     });
 
     test(
-      'orders by notifyAt that uses target and todayCount like the mem list',
+      'orders by dueAt that uses target and periodCount like the mem list',
       () {
         const intervalSeconds = 2 * 60 * 60;
         const dailyTarget = 4;

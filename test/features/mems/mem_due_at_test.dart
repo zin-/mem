@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
-import 'package:mem/features/mems/mem_notify_at.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -36,7 +36,7 @@ void main() {
 
   test('of stays on today and after moves off today when weekly count is met',
       () {
-    final schedule = MemNotifyAt.of(
+    final schedule = MemDueAt.of(
       mem: Mem(1, 'm', null, null),
       startOfToday: startOfToday,
       memNotifications: dailyAtNine,
@@ -51,7 +51,7 @@ void main() {
   });
 
   test('after moves a met count to the next day when nothing is scheduled', () {
-    final schedule = MemNotifyAt.of(
+    final schedule = MemDueAt.of(
       mem: Mem(
         1,
         'm',

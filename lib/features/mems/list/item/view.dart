@@ -68,7 +68,7 @@ class MemListItemView extends ConsumerWidget {
           final listAt = _needsPeriodCount(target) && periodCount == null
               ? null
               : _mem
-                  .memListAt(
+                  .dueAt(
                     DateTimeExt.startOfToday(startOfDay),
                     notifications,
                     target: target,

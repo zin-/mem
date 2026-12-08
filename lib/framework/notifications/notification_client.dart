@@ -166,7 +166,7 @@ class NotificationClient {
               period: TodayActCount.period(clock, startOfDay),
               targets: _targetRepository,
             );
-            final todayCount = notify.dailyCount == null
+            final periodCount = notify.dailyCount == null
                 ? today?.value ?? 0
                 : await _actQueryService.countByMemIdAndPeriod(
                     mem.id!,
@@ -187,7 +187,7 @@ class NotificationClient {
                 clock,
                 target: today?.target,
                 rates: rates,
-                todayCount: todayCount,
+                periodCount: periodCount,
               )
             ].map((e) {
               _scheduleClient.receive(e);
