@@ -17,7 +17,6 @@ class ActiveMemsView extends ConsumerWidget {
 
           return HomeMemsCard(
             [...grouped.active, ...grouped.paused],
-            icon: Icons.play_arrow,
           );
         },
       );

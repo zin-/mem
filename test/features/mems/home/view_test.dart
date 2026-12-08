@@ -112,15 +112,6 @@ bool _insideIconButton(Element element) {
   return inside;
 }
 
-Element? _parentOf(Element element) {
-  Element? parent;
-  element.visitAncestorElements((ancestor) {
-    parent = ancestor;
-    return false;
-  });
-  return parent;
-}
-
 List<Object> _cardMarkers(Finder card) {
   final result = <Object>[];
   void visit(Element element) {
@@ -140,34 +131,6 @@ List<Object> _cardMarkers(Finder card) {
     visit(element);
   }
   return result;
-}
-
-void _expectSectionIcon(Finder card, IconData icon) {
-  final elements = find
-      .descendant(of: card, matching: find.byIcon(icon))
-      .evaluate()
-      .where((element) => !_insideIconButton(element))
-      .toList();
-  expect(elements, hasLength(1));
-  final element = elements.single;
-  final widget = element.widget as Icon;
-  expect(
-    widget.color,
-    Theme.of(element).colorScheme.onSurfaceVariant,
-  );
-  Padding? padding;
-  element.visitAncestorElements((ancestor) {
-    final ancestorWidget = ancestor.widget;
-    if (ancestorWidget is Padding) {
-      padding = ancestorWidget;
-      return false;
-    }
-    return true;
-  });
-  expect(padding?.padding, defaultPadding);
-  final align = _parentOf(element)?.widget;
-  expect(align, isA<Align>());
-  expect((align as Align).alignment, AlignmentDirectional.centerStart);
 }
 
 void main() {
@@ -456,7 +419,6 @@ void main() {
       expect(
         _cardMarkers(cards.at(0)),
         [
-          Icons.play_arrow,
           'Mem 1',
           'Mem 2',
           'Mem 3',
@@ -467,7 +429,6 @@ void main() {
           'Mem 8',
         ],
       );
-      _expectSectionIcon(cards.at(0), Icons.play_arrow);
 
       final inProgressCard = tester.widget<Card>(cards.at(0));
       expect(inProgressCard.margin, cardMargin);
@@ -495,12 +456,12 @@ void main() {
 
       final card = find.byType(Card);
       expect(card, findsOneWidget);
-      expect(_cardMarkers(card), [Icons.play_arrow, 'Mem 1']);
+      expect(_cardMarkers(card), ['Mem 1']);
     },
   );
 
   testWidgets(
-    'shows paused mems on the play card when there is no active mem',
+    'shows a paused mem in the in-progress card when there is no active mem',
     (tester) async {
       await _pumpHome(tester, [
         acting(2, PausedAct(2, DateTime(2024, 10, 12, 9))),
@@ -508,8 +469,7 @@ void main() {
 
       final card = find.byType(Card);
       expect(card, findsOneWidget);
-      expect(_cardMarkers(card), [Icons.play_arrow, 'Mem 2']);
-      _expectSectionIcon(card, Icons.play_arrow);
+      expect(_cardMarkers(card), ['Mem 2']);
     },
   );
 
