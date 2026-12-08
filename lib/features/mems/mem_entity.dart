@@ -87,13 +87,10 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     DateTime startOfToday, {
     required int periodCount,
   }) =>
-      toDomain().memListSectionDate(
+      dueAt(
         startOfToday,
-        _repeatedNotifications(),
-        target: target,
-        rates: rates,
         periodCount: periodCount,
-      );
+      )?.sectionDate(startOfToday, _repeatedNotifications());
 
   Iterable<MemNotification>? _repeatedNotifications() =>
       repeatedNotifications?.map((notification) => notification.toDomain());

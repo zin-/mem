@@ -19,6 +19,21 @@ class MemDueAt {
 
   static MemDueAt? from(DateTime? at) => at == null ? null : MemDueAt._(at);
 
+  DateAndTime sectionDate(
+    DateTime startOfToday,
+    Iterable<MemNotification>? memNotifications,
+  ) {
+    final day = DateAndTime(at.year, at.month, at.day);
+    final scheduled = memNotifications?.where((e) => !e.isAfterActStarted());
+    if (scheduled != null &&
+        scheduled.isNotEmpty &&
+        TimeOfDay.fromDateTime(at)
+            .isBefore(TimeOfDay.fromDateTime(startOfToday))) {
+      return day.subtract(const Duration(days: 1));
+    }
+    return day;
+  }
+
   static MemDueAtSchedule of({
     required Mem mem,
     required DateTime startOfToday,

@@ -69,34 +69,14 @@ class Mem {
     Target? target,
     Iterable<Rate> rates = const [],
     int periodCount = 0,
-  }) {
-    final at = dueAt(
-      startOfToday,
-      memNotifications,
-      target: target,
-      rates: rates,
-      periodCount: periodCount,
-    )?.at;
-    if (at == null) return null;
-    final scheduledNotifications = memNotifications?.where(
-      (e) => !e.isAfterActStarted(),
-    );
-    if (scheduledNotifications != null &&
-        scheduledNotifications.isNotEmpty &&
-        TimeOfDay.fromDateTime(at)
-            .isBefore(TimeOfDay.fromDateTime(startOfToday))) {
-      return DateAndTime(
-        at.year,
-        at.month,
-        at.day,
-      ).subtract(const Duration(days: 1));
-    }
-    return DateAndTime(
-      at.year,
-      at.month,
-      at.day,
-    );
-  }
+  }) =>
+      dueAt(
+        startOfToday,
+        memNotifications,
+        target: target,
+        rates: rates,
+        periodCount: periodCount,
+      )?.sectionDate(startOfToday, memNotifications);
 
   MemDueAt? dueAt(
     DateTime startOfToday,
