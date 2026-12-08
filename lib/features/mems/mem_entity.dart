@@ -1,12 +1,15 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_notify_at.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/repository/entity.dart';
 import 'package:mem/framework/view/identifiable.dart';
@@ -67,6 +70,33 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         latestAct: latestAct,
         scheduleAnchorAct: scheduleAnchorAct,
       );
+
+  MemNotifyAt? notifyAt(
+    DateTime startOfToday, {
+    required int periodCount,
+  }) =>
+      toDomain().notifyAt(
+        startOfToday,
+        _repeatedNotifications(),
+        target: target,
+        rates: rates,
+        todayCount: periodCount,
+      );
+
+  DateAndTime? memListSectionDate(
+    DateTime startOfToday, {
+    required int periodCount,
+  }) =>
+      toDomain().memListSectionDate(
+        startOfToday,
+        _repeatedNotifications(),
+        target: target,
+        rates: rates,
+        todayCount: periodCount,
+      );
+
+  Iterable<MemNotification>? _repeatedNotifications() =>
+      repeatedNotifications?.map((notification) => notification.toDomain());
 
   // rates が空のときは旧 target を 1 件の Rate として出す
   Iterable<Rate> get progressRates {

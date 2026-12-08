@@ -98,7 +98,6 @@ class Mem {
           notifyAt(
             startOfToday,
             memNotifications,
-            latestAct,
             target: target,
             rates: rates,
             todayCount: periodCount,
@@ -116,8 +115,7 @@ class Mem {
 
   MemNotifyAt? notifyAt(
     DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications,
-    Act? latestAct, {
+    Iterable<MemNotification>? memNotifications, {
     Target? target,
     Iterable<Rate> rates = const [],
     int todayCount = 0,
@@ -125,19 +123,17 @@ class Mem {
       v(
         () => MemNotifyAt.from(
           MemNotifyAt.of(
-            period: period,
-            scheduleAnchor: resolvedScheduleAnchor,
+            mem: this,
             startOfToday: startOfToday,
             memNotifications: memNotifications,
             target: target,
             rates: rates,
-          ).after(latestAct, periodCount: todayCount),
+          ).after(periodCount: todayCount),
         ),
         {
           'this': this,
           'startOfToday': startOfToday,
           'memNotifications': memNotifications,
-          'latestAct': latestAct,
           'target': target,
           'rates': rates,
           'todayCount': todayCount,

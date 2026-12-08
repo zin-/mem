@@ -35,10 +35,15 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: skippedLatest(),
+          ),
           notifications,
           startOfDay,
-          skippedLatest(),
-          null,
           now,
         ),
         DateTime(2024, 10, 13, 1, 2),
@@ -57,10 +62,16 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: skippedLatest(),
+            scheduleAnchorAct: finishedAnchor(),
+          ),
           notifications,
           startOfDay,
-          skippedLatest(),
-          finishedAnchor(),
           now,
         ),
         DateTime(2024, 10, 13, 9, 0),
@@ -89,7 +100,6 @@ void main() {
         mem,
         startOfDay,
         notifications,
-        skippedLatest(),
         now,
       );
 
@@ -121,7 +131,6 @@ void main() {
         mem,
         startOfDay,
         notifications,
-        active,
         now,
       );
 

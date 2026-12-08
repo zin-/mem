@@ -16,11 +16,12 @@ class MemsByNotifyAt {
       if (mem.isArchived || mem.doneAt != null) {
         continue;
       }
-      final notifyAt = _notifyAtOf(
-        mem,
-        startOfToday,
-        periodCountByMemId,
-      );
+      final notifyAt = mem
+          .notifyAt(
+            startOfToday,
+            periodCount: periodCountByMemId[mem.id] ?? 0,
+          )
+          ?.at;
       if (notifyAt == null || !include(notifyAt)) {
         continue;
       }
@@ -37,22 +38,4 @@ class MemsByNotifyAt {
 
     return MemsByNotifyAt._(selected.map((entry) => entry.mem).toList());
   }
-
-  static DateTime? _notifyAtOf(
-    MemEntity mem,
-    DateTime startOfToday,
-    Map<int, int> periodCountByMemId,
-  ) =>
-      mem
-          .toDomain()
-          .notifyAt(
-            startOfToday,
-            mem.repeatedNotifications
-                ?.map((notification) => notification.toDomain()),
-            mem.latestAct,
-            target: mem.target,
-            rates: mem.rates,
-            todayCount: periodCountByMemId[mem.id] ?? 0,
-          )
-          ?.at;
 }

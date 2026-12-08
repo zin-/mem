@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_notify_at.dart';
@@ -19,9 +18,7 @@ class MemNotifications {
     Mem mem,
     TimeOfDay startOfDay,
     Iterable<MemNotification> memNotifications,
-    Act? latestAct,
     DateTime now, {
-    Act? scheduleAnchor,
     Target? target,
     Iterable<Rate> rates = const [],
     int todayCount = 0,
@@ -42,10 +39,9 @@ class MemNotifications {
               span.stepsPastSkip;
           final nextAt = hasRepeat
               ? nextRepeatNotifyAt(
+                  mem,
                   memNotifications,
                   startOfDay,
-                  latestAct,
-                  scheduleAnchor ?? mem.resolvedScheduleAnchor,
                   now,
                   target: target,
                   rates: rates,
@@ -67,7 +63,6 @@ class MemNotifications {
           'mem': mem,
           'startOfDay': startOfDay,
           'memNotifications': memNotifications,
-          'latestAct': latestAct,
           'now': now,
           'target': target,
           'rates': rates,
@@ -76,10 +71,9 @@ class MemNotifications {
       );
 
   static DateTime? nextRepeatNotifyAt(
+    Mem mem,
     Iterable<MemNotification> memNotifications,
     TimeOfDay startOfDay,
-    Act? latestAct,
-    Act? scheduleAnchor,
     DateTime now, {
     Target? target,
     Iterable<Rate> rates = const [],
@@ -87,20 +81,18 @@ class MemNotifications {
   }) =>
       v(
         () => MemNotifyAt.repeat(
+          mem: mem,
           memNotifications: memNotifications,
           startOfDay: startOfDay,
-          latestAct: latestAct,
-          scheduleAnchor: scheduleAnchor,
           now: now,
           target: target,
           rates: rates,
           todayCount: todayCount,
         )?.at,
         {
+          'mem': mem,
           'memNotifications': memNotifications,
           'startOfDay': startOfDay,
-          'latestAct': latestAct,
-          'scheduleAnchor': scheduleAnchor,
           'now': now,
           'target': target,
           'rates': rates,

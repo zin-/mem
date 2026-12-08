@@ -583,7 +583,7 @@ void main() {
         DateAndTime(2024, 10, 11),
       );
       expect(
-        sortedMem.notifyAt(sortStartOfToday, notificationsForMem, null)?.at,
+        sortedMem.notifyAt(sortStartOfToday, notificationsForMem)?.at,
         DateTime(2024, 10, 12, 8, 0),
       );
     });
@@ -1033,7 +1033,6 @@ void main() {
             notifications
                 .where((e) => e.value.memId == earlier.id)
                 .map((e) => e.value),
-            earlier.latestAct,
             target: earlier.target,
             todayCount: belowDailyTarget,
           )!
@@ -1046,7 +1045,6 @@ void main() {
                   notifications
                       .where((e) => e.value.memId == later.id)
                       .map((e) => e.value),
-                  later.latestAct,
                   target: later.target,
                   todayCount: belowDailyTarget,
                 )!

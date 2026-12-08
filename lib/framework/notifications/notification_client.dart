@@ -176,14 +176,19 @@ class NotificationClient {
             final atList = [
               ...mem.periodSchedules(startOfDay),
               MemNotifications.periodicScheduleOf(
-                mem,
+                Mem(
+                  mem.id,
+                  mem.name,
+                  mem.doneAt,
+                  mem.period,
+                  latestAct: latestAct,
+                  scheduleAnchorAct: scheduleAnchor,
+                ),
                 startOfDay,
                 await _memNotificationRepository
                     .ship(memId: mem.id!)
                     .then((v) => v.map((e) => e.toDomain())),
-                latestAct,
                 clock,
-                scheduleAnchor: scheduleAnchor,
                 target: today?.target,
                 rates: rates,
                 todayCount: todayCount,

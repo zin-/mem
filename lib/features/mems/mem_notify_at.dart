@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -20,13 +21,13 @@ class MemNotifyAt {
       at == null ? null : MemNotifyAt._(at);
 
   static MemNotifyAtSchedule of({
-    required DateAndTimePeriod? period,
-    required Act? scheduleAnchor,
+    required Mem mem,
     required DateTime startOfToday,
     Iterable<MemNotification>? memNotifications,
     Target? target,
     Iterable<Rate> rates = const [],
   }) {
+    final scheduleAnchor = mem.resolvedScheduleAnchor;
     final scheduledNotifications = memNotifications
         ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
         .toList();
@@ -42,9 +43,10 @@ class MemNotifyAt {
       null,
       rates,
     );
-    final periodAt = _periodAtValue(period, startOfToday);
+    final periodAt = _periodAtValue(mem.period, startOfToday);
     return MemNotifyAtSchedule._(
       _laterOf(periodAt, withBase),
+      mem: mem,
       withBase: withBase,
       withoutBase: withoutBase,
       periodAt: periodAt,
@@ -56,15 +58,16 @@ class MemNotifyAt {
   }
 
   static MemNotifyAt? repeat({
+    required Mem mem,
     required Iterable<MemNotification> memNotifications,
     required TimeOfDay startOfDay,
-    required Act? latestAct,
-    required Act? scheduleAnchor,
     required DateTime now,
     Target? target,
     Iterable<Rate> rates = const [],
     int todayCount = 0,
   }) {
+    final latestAct = mem.latestAct;
+    final scheduleAnchor = mem.resolvedScheduleAnchor;
     final span = NotifyDaySpan.of(memNotifications, rates: rates);
     if (latestAct?.isActive == true) return null;
     if (memNotifications.where((e) => !e.isAfterActStarted()).isEmpty &&
@@ -269,6 +272,7 @@ class MemNotifyAt {
 
 class MemNotifyAtSchedule {
   final DateTime? at;
+  final Mem _mem;
   final DateTime? _withBase;
   final DateTime? _withoutBase;
   final DateTime? _periodAt;
@@ -279,6 +283,7 @@ class MemNotifyAtSchedule {
 
   MemNotifyAtSchedule._(
     this.at, {
+    required Mem mem,
     required DateTime? withBase,
     required DateTime? withoutBase,
     required DateTime? periodAt,
@@ -286,7 +291,8 @@ class MemNotifyAtSchedule {
     required Iterable<MemNotification>? scheduledNotifications,
     required Target? target,
     required Iterable<Rate> rates,
-  })  : _withBase = withBase,
+  })  : _mem = mem,
+        _withBase = withBase,
         _withoutBase = withoutBase,
         _periodAt = periodAt,
         _startOfToday = startOfToday,
@@ -294,7 +300,8 @@ class MemNotifyAtSchedule {
         _target = target,
         _rates = rates;
 
-  DateTime? after(Act? act, {required int periodCount}) {
+  DateTime? after({required int periodCount}) {
+    final latestAct = _mem.latestAct;
     final chosen = MemNotifyAt._choose(
       withBase: _withBase,
       withoutBase: _withoutBase,
@@ -302,11 +309,11 @@ class MemNotifyAtSchedule {
       target: _target,
       rates: _rates,
       todayCount: periodCount,
-      latestAct: act,
+      latestAct: latestAct,
     );
     final candidate = MemNotifyAt._afterSkipFloor(
       MemNotifyAt._laterOf(_periodAt, chosen),
-      act,
+      latestAct,
       _scheduledNotifications,
       _rates,
     );
@@ -342,9 +349,8 @@ class MemNotifyAtSchedule {
   static bool _isClearedTarget(Rate rate) =>
       rate.unit == TargetUnit.count &&
       switch (rate.periodUnit) {
-        PeriodUnit.day =>
-          rate.periodUnitCount > minimumNaturalAmount &&
-              (rate.amount ?? 0) > minimumNaturalAmount,
+        PeriodUnit.day => rate.periodUnitCount > minimumNaturalAmount &&
+            (rate.amount ?? 0) > minimumNaturalAmount,
         PeriodUnit.week || PeriodUnit.month || PeriodUnit.year => true,
         PeriodUnit.minute || PeriodUnit.hour || PeriodUnit.all => false,
       };

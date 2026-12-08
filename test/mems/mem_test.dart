@@ -43,7 +43,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.notifyAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -60,7 +60,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.notifyAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 10),
           );
         });
@@ -74,7 +74,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.notifyAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 8),
           );
         });
@@ -96,7 +96,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications, null)?.at,
+            mem.notifyAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 20, 10),
           );
         });
@@ -125,7 +125,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications, mem.latestAct)?.at,
+            mem.notifyAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 19, 9, 0),
           );
         });
@@ -158,7 +158,6 @@ void main() => group('Mem', () {
                 .notifyAt(
                   DateTime(2024, 10, 12),
                   notifications,
-                  mem.latestAct,
                 )
                 ?.at,
             DateTime(2024, 10, 13, 1, 2),
@@ -181,20 +180,17 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem
-                .notifyAt(
-                  startOfToday,
-                  [
-                    MemNotification.by(
-                      1,
-                      MemNotificationType.repeat,
-                      3600,
-                      'repeat at 01:00',
-                    ),
-                  ],
-                  mem.latestAct,
-                )
-                ?.at,
+            mem.notifyAt(
+              startOfToday,
+              [
+                MemNotification.by(
+                  1,
+                  MemNotificationType.repeat,
+                  3600,
+                  'repeat at 01:00',
+                ),
+              ],
+            )?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -217,11 +213,11 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], mem.latestAct)?.at,
+            mem.notifyAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 15),
           );
           expect(
-            mem.notifyAt(startOfToday, null, mem.latestAct)?.at,
+            mem.notifyAt(startOfToday, null)?.at,
             DateTime(2024, 10, 12, 15),
           );
         });
@@ -236,7 +232,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], mem.latestAct)?.at,
+            mem.notifyAt(startOfToday, [])?.at,
             DateTime(2024, 10, 20, 10),
           );
         });

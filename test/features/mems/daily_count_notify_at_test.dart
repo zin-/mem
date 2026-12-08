@@ -87,10 +87,9 @@ void main() {
     List<MemNotification>? notifications,
   }) =>
       MemNotifications.nextRepeatNotifyAt(
+        memWith(latest, anchor: anchor),
         notifications ?? dailyAtNine,
         startOfDay,
-        latest,
-        anchor ?? latest,
         now,
         target: target,
         rates: rates,
@@ -290,16 +289,16 @@ void main() {
     test('is null when there is no repeat notification', () {
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [],
           startOfDay,
-          doneToday,
-          doneToday,
           DateTime(2026, 11, 9, 8),
         ),
         isNull,
       );
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [
             MemNotification.by(
               1,
@@ -309,8 +308,6 @@ void main() {
             ),
           ],
           startOfDay,
-          doneToday,
-          doneToday,
           DateTime(2026, 11, 9, 8),
         ),
         isNull,
@@ -327,6 +324,7 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [
             MemNotification.by(
               1,
@@ -336,8 +334,6 @@ void main() {
             ),
           ],
           dayStart,
-          doneToday,
-          doneToday,
           now,
         ),
         DateTime(2026, 11, 11, dayStart.hour, dayStart.minute),
