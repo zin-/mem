@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/features/mems/home/active_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -89,6 +90,7 @@ class HabitualMems {
     Iterable<MemEntity> mems, {
     required DateTime now,
     required Duration timeRadius,
+    Set<int> excludeMemIds = const {},
   }) {
     final ordered = acts.toList()
       ..sort((a, b) {
@@ -120,6 +122,7 @@ class HabitualMems {
 
     final ranked = <HabitualMem>[];
     for (final mem in mems) {
+      if (excludeMemIds.contains(mem.id)) continue;
       final matched = actsByMemId[mem.id];
       if (matched == null) continue;
       ranked.add(HabitualMem.of(mem, _rank(matched, now: now)));
@@ -197,6 +200,8 @@ final habitualMemsProvider =
   ref.listen(loadMemListProvider, (_, __) {});
 
   final mems = ref.watch(memEntitiesProvider);
+  final excludeMemIds =
+      ref.watch(activeMemsProvider)?.memIds ?? const <int>{};
   final timeRadius = Duration(
     hours: ref.watch(preferenceProvider(habitualMemsTimeRadiusKey)),
   );
@@ -215,6 +220,7 @@ final habitualMemsProvider =
         mems,
         now: now,
         timeRadius: timeRadius,
+        excludeMemIds: excludeMemIds,
       ).mems;
     },
     {
@@ -222,6 +228,7 @@ final habitualMemsProvider =
       'now': now,
       'timeRadius': timeRadius,
       'lookback': lookback,
+      'excludeMemIds': excludeMemIds,
     },
   );
 });

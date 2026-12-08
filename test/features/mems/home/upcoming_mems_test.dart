@@ -41,12 +41,14 @@ void main() {
   List<int> ids(
     Iterable<MemEntity> mems, [
     Map<int, int> periodCountByMemId = const {},
+    Set<int> excludeMemIds = const {},
   ]) =>
       upcomingMems(
         mems,
         now: now,
         startOfToday: startOfToday,
         periodCountByMemId: periodCountByMemId,
+        excludeMemIds: excludeMemIds,
       ).map((mem) => mem.id).toList();
 
   group('upcomingMems', () {
@@ -173,5 +175,36 @@ void main() {
         );
       },
     );
+
+    test('drops act search ids then keeps the next three', () {
+      final startedAt = DateAndTime(2024, 10, 12, 8);
+      final acts = [
+        ActiveAct(1, startedAt),
+        FinishedAct(
+          3,
+          startedAt,
+          DateAndTime(2024, 10, 12, 9),
+        ),
+      ];
+      final excludeMemIds = {
+        for (final act in acts)
+          if (act.isActiveOrPaused) act.memId,
+      };
+
+      expect(
+        ids(
+          [
+            at(1, DateTime(2024, 10, 12, 13)),
+            at(2, DateTime(2024, 10, 12, 14)),
+            at(3, DateTime(2024, 10, 12, 15)),
+            at(4, DateTime(2024, 10, 12, 16)),
+            at(5, DateTime(2024, 10, 12, 17)),
+          ],
+          const {},
+          excludeMemIds,
+        ),
+        [2, 3, 4],
+      );
+    });
   });
 }

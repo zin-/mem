@@ -38,6 +38,7 @@ void main() {
     int id, {
     DateTime? doneAt,
     DateTime? archivedAt,
+    Act? latestAct,
   }) =>
       savedMem(
         id: id,
@@ -46,6 +47,7 @@ void main() {
         updatedAt: createdAt,
         doneAt: doneAt,
         archivedAt: archivedAt,
+        latestAct: latestAct,
       );
 
   List<int> ids(
@@ -53,12 +55,14 @@ void main() {
     Iterable<MemEntity> mems, {
     DateTime? at,
     Duration timeRadius = defaultTimeRadius,
+    Set<int> excludeMemIds = const {},
   }) =>
       HabitualMems.of(
         acts,
         mems,
         now: at ?? now,
         timeRadius: timeRadius,
+        excludeMemIds: excludeMemIds,
       ).mems.map((habitualMem) => habitualMem.mem.id).toList();
 
   group('HabitualMems', () {
@@ -88,6 +92,41 @@ void main() {
         const Duration(hours: 1, minutes: 30),
       );
       expect(habitualMem.rank.totalCount, 2);
+    });
+
+    test('drops act search ids before ranking and keeps the rest', () {
+      final startedAt = DateAndTime(2026, 11, 13, 14);
+      final search = [
+        ActiveAct(1, startedAt),
+        PausedAct(2, DateTime(2026, 11, 13, 14)),
+        FinishedAct(4, startedAt, DateAndTime(2026, 11, 13, 15)),
+      ];
+      final excludeMemIds = {
+        for (final act in search)
+          if (act.isActiveOrPaused) act.memId,
+      };
+
+      expect(
+        ids(
+          [
+            // 除外対象の方が長い。残る並びは落としたあとの時間順
+            spanning(1, friday, const Duration(hours: 2)),
+            spanning(2, friday, const Duration(hours: 1)),
+            spanning(3, friday, const Duration(minutes: 45)),
+            spanning(4, friday, const Duration(minutes: 30)),
+            spanning(5, friday, const Duration(minutes: 20)),
+          ],
+          [
+            mem(1, archivedAt: DateTime(2026, 6, 2)),
+            mem(2, doneAt: DateTime(2026, 6, 3)),
+            mem(3),
+            mem(4),
+            mem(5, latestAct: ActiveAct(5, startedAt)),
+          ],
+          excludeMemIds: excludeMemIds,
+        ),
+        [3, 4, 5],
+      );
     });
 
     test('includes archived and done mems', () {

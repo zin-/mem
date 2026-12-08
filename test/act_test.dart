@@ -14,6 +14,7 @@ void main() => group(
             expect(act, isA<ActiveAct>());
             expect(act.isActive, isTrue);
             expect(act.isFinished, isFalse);
+            expect(act.isActiveOrPaused, isTrue);
           });
 
           test('Finish.', () {
@@ -44,6 +45,7 @@ void main() => group(
             expect(act, isA<FinishedAct>());
             expect(act.isActive, isFalse);
             expect(act.isFinished, isTrue);
+            expect(act.isActiveOrPaused, isFalse);
           });
 
           test('Finish.', () {
@@ -79,6 +81,7 @@ void main() => group(
             expect(act, isA<PausedAct>());
             expect(act.isActive, isFalse);
             expect(act.isFinished, isFalse);
+            expect(act.isActiveOrPaused, isTrue);
           });
 
           test('Finish.', () {

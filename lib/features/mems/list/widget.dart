@@ -2,7 +2,6 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_sticky_header/flutter_sticky_header.dart';
-import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
@@ -63,10 +62,7 @@ class _MemListWidget extends StatelessWidget {
           final l10n = buildL10n(context);
 
           final hasActMemList = _memList.groupListsBy(
-            (mem) {
-              final latestAct = mem.latestAct;
-              return latestAct is ActiveAct || latestAct is PausedAct;
-            },
+            (mem) => mem.latestAct?.isActiveOrPaused ?? false,
           );
 
           return RefreshIndicator(

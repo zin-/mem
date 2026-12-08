@@ -14,9 +14,10 @@ List<MemEntity> upcomingMems(
   required DateTime now,
   required DateTime startOfToday,
   Map<int, int> periodCountByMemId = const {},
+  Set<int> excludeMemIds = const {},
 }) =>
     MemsByNotifyAt.of(
-      mems,
+      mems.where((mem) => !excludeMemIds.contains(mem.id)),
       startOfToday: startOfToday,
       periodCountByMemId: periodCountByMemId,
       include: (notifyAt) => !notifyAt.isBefore(now),

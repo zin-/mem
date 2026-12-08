@@ -84,6 +84,8 @@ abstract class Act {
 
   bool get isActive => period?.start != null && period?.end == null;
 
+  bool get isActiveOrPaused => this is ActiveAct || this is PausedAct;
+
   bool get isFinished => period?.start != null && period?.end != null;
 
   bool get isSkipped => actKind == ActKind.skipped;
