@@ -176,11 +176,7 @@ class NotificationClient {
             final atList = [
               ...mem.periodSchedules(startOfDay),
               MemNotifications.periodicScheduleOf(
-                Mem(
-                  mem.id,
-                  mem.name,
-                  mem.doneAt,
-                  mem.period,
+                mem.withActs(
                   latestAct: latestAct,
                   scheduleAnchorAct: scheduleAnchor,
                 ),

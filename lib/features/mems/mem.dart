@@ -46,6 +46,19 @@ class Mem {
   Mem withPeriod(DateAndTimePeriod? period) => Mem(id, name, doneAt, period,
       latestAct: latestAct, scheduleAnchorAct: scheduleAnchorAct);
 
+  Mem withActs({
+    required Act? latestAct,
+    required Act? scheduleAnchorAct,
+  }) =>
+      Mem(
+        id,
+        name,
+        doneAt,
+        period,
+        latestAct: latestAct,
+        scheduleAnchorAct: scheduleAnchorAct,
+      );
+
   Act? get resolvedScheduleAnchor => scheduleAnchorForNotifications(
         latestAct: latestAct,
         scheduleAnchorAct: scheduleAnchorAct,
