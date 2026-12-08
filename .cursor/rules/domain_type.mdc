@@ -8,7 +8,7 @@ alwaysApply: true
 
 作れないときは `null` を返す。コンストラクタは外から呼べないようにし、生成は `of` に置く。
 
-親が膨らむなら、サブドメインとして親が持つ。`Mem.notifyAt` は `MemNotifyAt` を返す。
+親が膨らむなら、サブドメインとして親が持つ。`Mem.dueAt` は `MemDueAt` を返す。
 
 ドメイン型の手続きは、ファイル私有でもトップレベル関数にしない。その型の private メソッドにする。
 
@@ -16,30 +16,30 @@ alwaysApply: true
 
 ## Example(具体例)
 
-**❌ 通知時刻を関数で返す:**
+**❌ 次にやる日時を関数で返す:**
 
 ```dart
-DateTime? dailyCountNotifyAt({
+DateTime? dailyCountDueAt({
   required DateTime? withBase,
   required DateTime? withoutBase,
 }) { /* ... */ }
 ```
 
-**✅ 通知時刻は型が持つ:**
+**✅ 次にやる日時は型が持つ:**
 
 ```dart
-class MemNotifyAt {
+class MemDueAt {
   final DateTime at;
 
-  MemNotifyAt._(this.at);
+  MemDueAt._(this.at);
 
-  static MemNotifyAt? of({
+  static MemDueAt? of({
     required DateTime? withBase,
     required DateTime? withoutBase,
   }) {
     final at = /* withBase か withoutBase */;
     if (at == null) return null;
-    return MemNotifyAt._(at);
+    return MemDueAt._(at);
   }
 }
 ```
@@ -79,5 +79,5 @@ class ActListGroup {
 - `no_meta`（テスト用の公開）
 - `NextAtAfterLastAct`
 - `CountTarget`
-- `MemNotifyAt`
+- `MemDueAt`
 - `ActListGroup`
