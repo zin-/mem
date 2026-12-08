@@ -103,9 +103,9 @@ void main() {
         now,
       );
 
-      expect(schedule, isA<PeriodicSchedule>());
+      expect(schedule, isA<TimedSchedule>());
       expect(
-        (schedule as PeriodicSchedule).startAt,
+        (schedule as TimedSchedule).startAt,
         DateTime(2024, 10, 13, 9, 0),
       );
     });

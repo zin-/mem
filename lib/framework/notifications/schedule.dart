@@ -67,20 +67,3 @@ class TimedSchedule extends Schedule {
       'params': params,
     });
 }
-
-class PeriodicSchedule extends TimedSchedule {
-  final Duration duration;
-
-  PeriodicSchedule(
-    super.id,
-    super.startAt,
-    this.duration,
-    super.params,
-  );
-
-  @override
-  Map<String, dynamic> get toMap => super.toMap
-    ..addAll({
-      'duration': duration,
-    });
-}

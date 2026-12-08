@@ -103,7 +103,7 @@ Future<void> scheduleCallback(
           final mem = await MemRepository()
               .shipById(memId)
               .then((entity) => entity.toDomain());
-          // MemDueAt.repeat は now と同時刻なら同じ表示時刻を返す
+          // 同時刻だと次の one-shot は同じ表示時刻を返す
           const justAfterFire = Duration(microseconds: 1);
           await NotificationClient().registerMemNotifications(
             mem,

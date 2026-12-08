@@ -17,7 +17,7 @@ import 'package:mem/values/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  // 秒。09:30。発火時刻と同時刻だと MemDueAt.repeat は同じ時刻を返す
+  // 秒。09:30。発火時刻と同時刻だと次の one-shot は同じ時刻を返す
   const repeatAtSeconds = 9 * 60 * 60 + 30 * 60;
   // 実行時刻より十分先。DateTime.now() ではこの翌日にならない
   final firedAt = DateTime(2099, 1, 1, 9, 30);
