@@ -1,8 +1,10 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
+import 'package:mem/framework/notifications/schedule.dart';
 import 'package:test/test.dart';
 
 void main() => group('Mem', () {
@@ -236,6 +238,38 @@ void main() => group('Mem', () {
             DateTime(2024, 10, 20, 10),
           );
         });
+      });
+
+      test('periodSchedules places an all-day period on the day boundary', () {
+        // 時。一日の開始。終日の開始通知はこの時刻
+        const startHour = 9;
+        // 分。開始は時ちょうど
+        const startMinute = 0;
+        // 時。終日の終了は、翌日の開始の1分前
+        const endHour = 8;
+        // 分。終日の終了は、翌日の開始の1分前
+        const endMinute = 59;
+        const startOfDay = TimeOfDay(hour: startHour, minute: startMinute);
+        final mem = Mem(
+          1,
+          'm',
+          null,
+          DateAndTimePeriod(
+            start: DateAndTime(2024, 10, 12),
+            end: DateAndTime(2024, 10, 15),
+          ),
+        );
+
+        final schedules = mem.periodSchedules(startOfDay).toList();
+
+        expect(
+          (schedules[0] as TimedSchedule).startAt,
+          DateTime(2024, 10, 12, startHour, startMinute),
+        );
+        expect(
+          (schedules[1] as TimedSchedule).startAt,
+          DateTime(2024, 10, 16, endHour, endMinute),
+        );
       });
     });
 

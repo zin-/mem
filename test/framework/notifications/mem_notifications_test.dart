@@ -136,5 +136,31 @@ void main() {
 
       expect(schedule, isA<CancelSchedule>());
     });
+
+    test('periodicScheduleOf keeps a weekday repeat as one shot', () {
+      // 曜日。now（2024-10-12 は土曜）の翌日
+      const sunday = DateTime.sunday;
+      final notifications = [
+        MemNotification.by(
+          1,
+          MemNotificationType.repeatByDayOfWeek,
+          sunday,
+          'sunday',
+        ),
+      ];
+
+      final schedule = MemNotifications.periodicScheduleOf(
+        Mem(1, 'm', null, null),
+        startOfDay,
+        notifications,
+        now,
+      );
+
+      expect(schedule, isA<TimedSchedule>());
+      expect(
+        (schedule as TimedSchedule).startAt,
+        DateTime(2024, 10, 13, startOfDay.hour, startOfDay.minute),
+      );
+    });
   });
 }

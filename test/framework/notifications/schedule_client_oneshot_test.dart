@@ -25,6 +25,21 @@ void main() {
 
   late _RecordingAlarmScheduler scheduler;
 
+  test('Schedule toMap carries id, and TimedSchedule adds the fire time', () {
+    final timed = TimedSchedule(id, startAt, params);
+
+    expect(CancelSchedule(id).toMap, {'id': id});
+    expect(timed.toMap, {
+      'id': id,
+      'startAt': startAt,
+      'params': params,
+    });
+    expect(
+      () => timed.updatedWith((_) {}),
+      throwsUnimplementedError,
+    );
+  });
+
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
