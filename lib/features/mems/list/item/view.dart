@@ -116,8 +116,6 @@ ListTile _render(
             (mem.period == null && dueAt == null
                 ? null
                 : MemListItemSubtitle(mem.id as int, dueAt)),
-        // 曜日と n 日ごとの文言を出さないので、期間と時刻は 2 行に収まる
-        isThreeLine: false,
       ),
       {
         'mem': mem,

@@ -682,8 +682,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse);
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
     });
 
@@ -777,7 +775,6 @@ void main() {
 
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
       expect(listTile.subtitle, isNull);
-      expect(listTile.isThreeLine, isFalse);
     });
 
     testWidgets(
@@ -824,8 +821,6 @@ void main() {
       expect(find.byIcon(Icons.stop), findsOneWidget);
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse); // mem.periodがnullなのでfalse
     });
 
     testWidgets(
@@ -868,104 +863,6 @@ void main() {
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse); // mem.periodがnullなのでfalse
-    });
-
-    testWidgets(
-        'displays active act with period and notifications enabled - isThreeLine false',
-        (tester) async {
-      final activeAct = ActiveAct(
-          memId,
-          DateAndTime.from(
-              DateTime.now().subtract(const Duration(minutes: 5))));
-      final memWithPeriod = Mem(memId, 'Mem with Period', null,
-          DateAndTimePeriod(start: DateAndTime.now()),
-          latestAct: activeAct);
-      final now = DateTime.now();
-      final notification = savedMemNotification(
-          id: 1,
-          memId: memId,
-          type: MemNotificationType.repeat,
-          timeOfDaySeconds: 9 * 60 * 60,
-          message: 'Repeat',
-          createdAt: now,
-          updatedAt: now);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            memEntitiesProvider.overrideWith(
-              () => _FakeMemEntities([
-                _memWithNotification(memWithPeriod, notification),
-              ]),
-            ),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: MemListItemView(memWithPeriod),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // アクティブなアクトがある場合、タイトルにLiveElapsedTimeTextが表示される
-      expect(find.byType(LiveElapsedTimeText), findsOneWidget);
-      // leadingにpauseボタンが表示される
-      expect(find.byIcon(Icons.pause), findsOneWidget);
-      // trailingにstopボタンが表示される
-      expect(find.byIcon(Icons.stop), findsOneWidget);
-      // subtitleが表示される
-      expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse);
-    });
-
-    testWidgets(
-        'displays paused act with period and notifications enabled - isThreeLine false',
-        (tester) async {
-      final pausedAct =
-          PausedAct(memId, DateTime.now().subtract(const Duration(minutes: 5)));
-      final memWithPeriod = Mem(memId, 'Mem with Period', null,
-          DateAndTimePeriod(start: DateAndTime.now()),
-          latestAct: pausedAct);
-      final now = DateTime.now();
-      final notification = savedMemNotification(
-          id: 1,
-          memId: memId,
-          type: MemNotificationType.repeat,
-          timeOfDaySeconds: 9 * 60 * 60,
-          message: 'Repeat',
-          createdAt: now,
-          updatedAt: now);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            memEntitiesProvider.overrideWith(
-              () => _FakeMemEntities([
-                _memWithNotification(memWithPeriod, notification),
-              ]),
-            ),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: MemListItemView(memWithPeriod),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // leadingにcloseボタンが表示される
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      // trailingにplayボタンが表示される
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-      // subtitleが表示される
-      expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse);
     });
 
     group('callbacks', () {
