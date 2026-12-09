@@ -32,6 +32,7 @@ import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/modules/live_elapsed_time_text.dart';
 import 'package:mem/features/acts/act_entity.dart';
+import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
 
@@ -482,6 +483,92 @@ void main() {
         find.text(
           const TimeOfDay(hour: entityNotifyHour, minute: 0).format(context),
         ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'hides weekday and every-n-day labels and shows the repeat clock',
+        (tester) async {
+      // 時。一覧に出す繰り返し時刻
+      const notifyHour = 9;
+      // 日。2日ごと
+      const everyNDays = 2;
+      final now = DateTime.now();
+
+      SavedMemNotificationEntityV1 notification({
+        required int id,
+        required MemNotificationType type,
+        required int time,
+      }) =>
+          savedMemNotification(
+            id: id,
+            memId: memId,
+            type: type,
+            timeOfDaySeconds: time,
+            message: type.name,
+            createdAt: now,
+            updatedAt: now,
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            memNotificationsByMemIdProvider(memId).overrideWith(
+              (ref) => throw StateError('memNotificationsByMemIdProvider'),
+            ),
+            memEntitiesProvider.overrideWith(
+              () => _FakeMemEntities([
+                savedMemFromDomain(baseMem).updatedWith(
+                  repeatedNotifications: () => [
+                    notification(
+                      id: 1,
+                      type: MemNotificationType.repeatByDayOfWeek,
+                      time: DateTime.monday,
+                    ).toEntityV2(),
+                    notification(
+                      id: 2,
+                      type: MemNotificationType.repeatByDayOfWeek,
+                      time: DateTime.sunday,
+                    ).toEntityV2(),
+                    notification(
+                      id: 3,
+                      type: MemNotificationType.repeatByNDay,
+                      time: everyNDays,
+                    ).toEntityV2(),
+                    notification(
+                      id: 4,
+                      type: MemNotificationType.repeat,
+                      time: notifyHour * Duration.secondsPerHour,
+                    ).toEntityV2(),
+                  ],
+                ),
+              ]),
+            ),
+            preferenceProvider(startOfDayKey)
+                .overrideWith(() => _FakeStartOfDay()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: MemListItemView(baseMem),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(MemListItemSubtitle));
+      final l10n = buildL10n(context);
+      expect(find.text('Sun, Mon'), findsNothing);
+      expect(
+        find.text(l10n.repeatEveryNDayNotificationText('$everyNDays')),
+        findsNothing,
+      );
+      expect(
+        find.text(const TimeOfDay(hour: notifyHour, minute: 0).format(context)),
         findsOneWidget,
       );
     });
