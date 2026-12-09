@@ -32,6 +32,7 @@ import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/modules/live_elapsed_time_text.dart';
 import 'package:mem/features/acts/act_entity.dart';
+import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
 
@@ -486,6 +487,92 @@ void main() {
       );
     });
 
+    testWidgets(
+        'hides weekday and every-n-day labels and shows the repeat clock',
+        (tester) async {
+      // 時。一覧に出す繰り返し時刻
+      const notifyHour = 9;
+      // 日。2日ごと
+      const everyNDays = 2;
+      final now = DateTime.now();
+
+      SavedMemNotificationEntityV1 notification({
+        required int id,
+        required MemNotificationType type,
+        required int time,
+      }) =>
+          savedMemNotification(
+            id: id,
+            memId: memId,
+            type: type,
+            timeOfDaySeconds: time,
+            message: type.name,
+            createdAt: now,
+            updatedAt: now,
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            memNotificationsByMemIdProvider(memId).overrideWith(
+              (ref) => throw StateError('memNotificationsByMemIdProvider'),
+            ),
+            memEntitiesProvider.overrideWith(
+              () => _FakeMemEntities([
+                savedMemFromDomain(baseMem).updatedWith(
+                  repeatedNotifications: () => [
+                    notification(
+                      id: 1,
+                      type: MemNotificationType.repeatByDayOfWeek,
+                      time: DateTime.monday,
+                    ).toEntityV2(),
+                    notification(
+                      id: 2,
+                      type: MemNotificationType.repeatByDayOfWeek,
+                      time: DateTime.sunday,
+                    ).toEntityV2(),
+                    notification(
+                      id: 3,
+                      type: MemNotificationType.repeatByNDay,
+                      time: everyNDays,
+                    ).toEntityV2(),
+                    notification(
+                      id: 4,
+                      type: MemNotificationType.repeat,
+                      time: notifyHour * Duration.secondsPerHour,
+                    ).toEntityV2(),
+                  ],
+                ),
+              ]),
+            ),
+            preferenceProvider(startOfDayKey)
+                .overrideWith(() => _FakeStartOfDay()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            home: Scaffold(
+              body: MemListItemView(baseMem),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(MemListItemSubtitle));
+      final l10n = buildL10n(context);
+      expect(find.text('Sun, Mon'), findsNothing);
+      expect(
+        find.text(l10n.repeatEveryNDayNotificationText('$everyNDays')),
+        findsNothing,
+      );
+      expect(
+        find.text(const TimeOfDay(hour: notifyHour, minute: 0).format(context)),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('displays checkmark when mem is done', (tester) async {
       final doneMem = Mem(memId, 'Done Mem', DateTime.now(), null);
 
@@ -595,8 +682,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue);
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
     });
 
@@ -690,7 +775,6 @@ void main() {
 
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
       expect(listTile.subtitle, isNull);
-      expect(listTile.isThreeLine, isFalse);
     });
 
     testWidgets(
@@ -737,8 +821,6 @@ void main() {
       expect(find.byIcon(Icons.stop), findsOneWidget);
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse); // mem.periodがnullなのでfalse
     });
 
     testWidgets(
@@ -781,104 +863,6 @@ void main() {
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isFalse); // mem.periodがnullなのでfalse
-    });
-
-    testWidgets(
-        'displays active act with period and notifications enabled - isThreeLine true',
-        (tester) async {
-      final activeAct = ActiveAct(
-          memId,
-          DateAndTime.from(
-              DateTime.now().subtract(const Duration(minutes: 5))));
-      final memWithPeriod = Mem(memId, 'Mem with Period', null,
-          DateAndTimePeriod(start: DateAndTime.now()),
-          latestAct: activeAct);
-      final now = DateTime.now();
-      final notification = savedMemNotification(
-          id: 1,
-          memId: memId,
-          type: MemNotificationType.repeat,
-          timeOfDaySeconds: 9 * 60 * 60,
-          message: 'Repeat',
-          createdAt: now,
-          updatedAt: now);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            memEntitiesProvider.overrideWith(
-              () => _FakeMemEntities([
-                _memWithNotification(memWithPeriod, notification),
-              ]),
-            ),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: MemListItemView(memWithPeriod),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // アクティブなアクトがある場合、タイトルにLiveElapsedTimeTextが表示される
-      expect(find.byType(LiveElapsedTimeText), findsOneWidget);
-      // leadingにpauseボタンが表示される
-      expect(find.byIcon(Icons.pause), findsOneWidget);
-      // trailingにstopボタンが表示される
-      expect(find.byIcon(Icons.stop), findsOneWidget);
-      // subtitleが表示される
-      expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue); // mem.periodがnullでないのでtrue
-    });
-
-    testWidgets(
-        'displays paused act with period and notifications enabled - isThreeLine true',
-        (tester) async {
-      final pausedAct =
-          PausedAct(memId, DateTime.now().subtract(const Duration(minutes: 5)));
-      final memWithPeriod = Mem(memId, 'Mem with Period', null,
-          DateAndTimePeriod(start: DateAndTime.now()),
-          latestAct: pausedAct);
-      final now = DateTime.now();
-      final notification = savedMemNotification(
-          id: 1,
-          memId: memId,
-          type: MemNotificationType.repeat,
-          timeOfDaySeconds: 9 * 60 * 60,
-          message: 'Repeat',
-          createdAt: now,
-          updatedAt: now);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            memEntitiesProvider.overrideWith(
-              () => _FakeMemEntities([
-                _memWithNotification(memWithPeriod, notification),
-              ]),
-            ),
-          ],
-          child: MaterialApp(
-            home: Scaffold(
-              body: MemListItemView(memWithPeriod),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // leadingにcloseボタンが表示される
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      // trailingにplayボタンが表示される
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-      // subtitleが表示される
-      expect(find.byType(MemListItemSubtitle), findsOneWidget);
-      final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue); // mem.periodがnullでないのでtrue
     });
 
     group('callbacks', () {
@@ -1624,6 +1608,83 @@ void main() {
 
         expect(find.text('2'), findsOneWidget);
         expect(find.text('3'), findsOneWidget);
+      });
+
+      testWidgets(
+          'shows the unshifted due time while the period count is still loading',
+          (tester) async {
+        // 時。繰り返し通知。回数取得前に nextNotifyAt へ落ちるとこの時刻が出る
+        const notifyHour = 1;
+        // 時。通知より遅い期間の終わり。回数で翌日へずらす前の due はこの時刻
+        const periodEndHour = 15;
+        // 回。週の回数目標。取得前は達成して翌日へずらさない
+        const weeklyTarget = 3;
+        final pending = Completer<Map<int, int>>();
+        final now = DateTime.now();
+        final end = DateAndTime(now.year, now.month, now.day, periodEndHour);
+        final mem = Mem(
+          memId,
+          'Test Mem',
+          null,
+          DateAndTimePeriod(
+            start: DateAndTime(now.year, now.month, now.day - 1),
+            end: end,
+          ),
+        );
+        final notification = savedMemNotification(
+          id: 1,
+          memId: memId,
+          type: MemNotificationType.repeat,
+          timeOfDaySeconds: notifyHour * Duration.secondsPerHour,
+          message: 'Repeat',
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              memEntitiesProvider.overrideWith(
+                () => _FakeMemEntities([
+                  _memWithNotification(
+                    mem,
+                    notification,
+                    target: _countTarget(
+                      memId,
+                      value: weeklyTarget,
+                      period: Period.aWeek,
+                    ),
+                  ),
+                ]),
+              ),
+              preferenceProvider(startOfDayKey)
+                  .overrideWith(() => _FakeStartOfDay()),
+              listPeriodCountByMemIdProvider.overrideWith(
+                (ref) => pending.future,
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MemListItemView(mem),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final context = tester.element(find.byType(MemListItemSubtitle));
+        final notifyTime =
+            const TimeOfDay(hour: notifyHour, minute: 0).format(context);
+        final periodTime =
+            const TimeOfDay(hour: periodEndHour, minute: 0).format(context);
+        final dueTexts = tester.widgetList<Text>(find.text(periodTime));
+
+        expect(find.text(notifyTime), findsNothing);
+        expect(dueTexts, hasLength(2));
+        expect(
+          dueTexts.where((text) => text.style?.color == warningColor),
+          DateTime.now().isAfter(end) ? hasLength(1) : isEmpty,
+        );
       });
 
       testWidgets('shows recorded time and the time target', (tester) async {
