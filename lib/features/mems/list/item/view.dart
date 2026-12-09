@@ -6,7 +6,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
@@ -66,14 +65,17 @@ class MemListItemView extends ConsumerWidget {
           final memId = _mem.id as int;
           final periodCount = _periodCount(ref, memId);
           final dayActs = _dayActs(ref, memId, rates, startOfDay);
-          final dueAt = _listDueAt(
-            _mem,
-            startOfDay,
-            notifications,
-            target,
-            rates,
-            periodCount,
+
+          final dueAt = MemDueAt.from(
+            MemDueAt.of(
+              mem: _mem,
+              startOfToday: DateTimeExt.startOfToday(startOfDay),
+              memNotifications: notifications,
+              target: target,
+              rates: rates,
+            ).atFor(periodCount),
           );
+
           return _render(
             _mem,
             () => showMemDetailPage(context, ref, memId),
@@ -125,24 +127,6 @@ ListTile _render(
         'rates': rates,
         'dueAt': dueAt,
       },
-    );
-
-MemDueAt? _listDueAt(
-  Mem mem,
-  TimeOfDay startOfDay,
-  Iterable<MemNotification>? notifications,
-  Target? target,
-  Iterable<Rate> rates,
-  int? periodCount,
-) =>
-    MemDueAt.from(
-      MemDueAt.of(
-        mem: mem,
-        startOfToday: DateTimeExt.startOfToday(startOfDay),
-        memNotifications: notifications,
-        target: target,
-        rates: rates,
-      ).atFor(periodCount),
     );
 
 int? _periodCount(WidgetRef ref, int memId) {
