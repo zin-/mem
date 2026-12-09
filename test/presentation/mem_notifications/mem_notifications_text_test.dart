@@ -33,6 +33,8 @@ const _startOfDay = TimeOfDay(hour: 0, minute: 0);
 const _oneHourAfterStart = 60 * 60;
 // 日。時刻の後ろに並ぶ n 日ごと
 const _everyTwoDays = 2;
+// 日。1 日ごとだけ「毎日」になる
+const _everyDay = 1;
 // 回。週の目標。達成すると due は翌日になる
 const _weeklyTarget = 3;
 // 回。日の目標未満。間隔の時刻を出す
@@ -286,6 +288,37 @@ void main() {
       expect(intervalTime, isNot(notifyTime));
       _expectLine(tester, line, dueAt.at);
       expect(find.text(notifyTime), findsNothing);
+    });
+
+    testWidgets('shows every day when the repeat interval is one day',
+        (tester) async {
+      final mem = _mem(
+        notifications: [
+          _repeatAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
+          _notification(
+            id: 2,
+            type: MemNotificationType.repeatByNDay,
+            time: _everyDay,
+          ),
+        ],
+      );
+      await _pump(tester, mem);
+
+      final dueAt = _dueAt(mem, 0)!;
+      final context = tester.element(find.byType(MemNotificationText));
+      final line = _line(tester, mem, dueAt);
+      final everyday = buildL10n(context).repeatEverydayNotificationText;
+
+      expect(line, contains(everyday));
+      expect(
+        line,
+        isNot(
+          contains(
+            buildL10n(context).repeatEveryNDayNotificationText('$_everyDay'),
+          ),
+        ),
+      );
+      _expectLine(tester, line, dueAt.at);
     });
 
     testWidgets(
