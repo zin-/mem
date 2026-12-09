@@ -95,6 +95,17 @@ void main() {
     String buildAfterActStartedNotificationText(String at) =>
         'after act at $at';
 
+    // DateTime.weekday。月曜始まり。日曜始まりと並べると曜日の並びが逆になる
+    const mondayFirstWeekdays = [
+      DateTime.monday,
+      DateTime.tuesday,
+      DateTime.wednesday,
+      DateTime.thursday,
+      DateTime.friday,
+      DateTime.saturday,
+      DateTime.sunday,
+    ];
+
     test('shortText is only the time of at', () {
       final dueAt = MemDueAt.from(todayAtNine)!;
 
@@ -168,6 +179,29 @@ void main() {
       );
     });
 
+    test('text is only the time when notifications are disabled', () {
+      final dueAt = MemDueAt.from(todayAtNine)!;
+
+      expect(
+        dueAt.text(
+          [
+            MemNotification.by(
+              1,
+              MemNotificationType.repeat,
+              null,
+              '',
+            ),
+          ],
+          formatTime,
+          (nDay) => fail('no call'),
+          (weekday) => fail('no call'),
+          sundayFirstWeekdays,
+          (at) => fail('no call'),
+        ),
+        '9:00 AM',
+      );
+    });
+
     test('text is only the time when no breakdown is enabled', () {
       final dueAt = MemDueAt.from(todayAtNine)!;
 
@@ -188,6 +222,72 @@ void main() {
           (at) => fail('no call'),
         ),
         '9:00 AM',
+      );
+    });
+
+    test('text lists weekdays in weekdayOrder', () {
+      final dueAt = MemDueAt.from(todayAtNine)!;
+      final notifications = [
+        MemNotification.by(
+          1,
+          MemNotificationType.repeatByDayOfWeek,
+          DateTime.monday,
+          '',
+        ),
+        MemNotification.by(
+          1,
+          MemNotificationType.repeatByDayOfWeek,
+          DateTime.sunday,
+          '',
+        ),
+      ];
+
+      expect(
+        dueAt.text(
+          notifications,
+          formatTime,
+          (nDay) => fail('no call'),
+          formatWeekday,
+          sundayFirstWeekdays,
+          (at) => fail('no call'),
+        ),
+        '9:00 AM, Sun, Mon',
+      );
+      expect(
+        dueAt.text(
+          notifications,
+          formatTime,
+          (nDay) => fail('no call'),
+          formatWeekday,
+          mondayFirstWeekdays,
+          (at) => fail('no call'),
+        ),
+        '9:00 AM, Mon, Sun',
+      );
+    });
+
+    test('text appends after act when that is the only enabled breakdown', () {
+      // 秒。3600 未満なので、開始後の表示は 12:00 AM になる
+      const twoSeconds = 2;
+      final dueAt = MemDueAt.from(todayAtNine)!;
+
+      expect(
+        dueAt.text(
+          [
+            MemNotification.by(
+              1,
+              MemNotificationType.afterActStarted,
+              twoSeconds,
+              '',
+            ),
+          ],
+          formatTime,
+          (nDay) => fail('no call'),
+          (weekday) => fail('no call'),
+          sundayFirstWeekdays,
+          buildAfterActStartedNotificationText,
+        ),
+        '9:00 AM, after act at 12:00 AM',
       );
     });
   });

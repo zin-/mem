@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -11,6 +12,7 @@ import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
+import 'package:mem/framework/date_and_time/time_of_day.dart';
 
 class MemDueAt {
   final DateTime at;
@@ -62,7 +64,7 @@ class MemDueAt {
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
   ) {
-    final oneLine = MemNotification.toOneLine(
+    final oneLine = _oneLine(
       notifications,
       formatWeekday,
       weekdayOrder,
@@ -80,6 +82,76 @@ class MemDueAt {
     }
     return parts.join(', ');
   }
+
+  static String? _oneLine(
+    Iterable<MemNotification> memNotifications,
+    String Function(int weekday) formatWeekday,
+    List<int> weekdayOrder,
+    String Function(String at) buildAfterActStartedNotificationText,
+    String Function(TimeOfDay time) formatTime,
+  ) =>
+      v(
+        () {
+          final enables =
+              memNotifications.where((element) => element.isEnabled());
+
+          if (enables.isEmpty) {
+            return null;
+          } else {
+            final repeatByDayOfWeeks =
+                enables.where((element) => element.isRepeatByDayOfWeek());
+            final afterActStarted = enables
+                .singleWhereOrNull((element) => element.isAfterActStarted());
+
+            final text = [
+              if (repeatByDayOfWeeks.isNotEmpty)
+                _oneLineRepeatByDaysOfWeek(
+                  repeatByDayOfWeeks,
+                  formatWeekday,
+                  weekdayOrder,
+                ),
+              if (afterActStarted != null)
+                _oneLineAfterAct(
+                  afterActStarted,
+                  buildAfterActStartedNotificationText,
+                  formatTime,
+                ),
+            ].join(", ");
+
+            return text.isEmpty ? null : text;
+          }
+        },
+        {
+          'memNotifications': memNotifications,
+        },
+      );
+
+  static String _oneLineRepeatByDaysOfWeek(
+    Iterable<MemNotification> repeatByDayOfWeeks,
+    String Function(int weekday) formatWeekday,
+    List<int> weekdayOrder,
+  ) =>
+      v(
+        () {
+          final selected = repeatByDayOfWeeks.map((e) => e.time!).toSet();
+          return weekdayOrder
+              .where(selected.contains)
+              .map(formatWeekday)
+              .join(", ");
+        },
+        {
+          'repeatByDayOfWeeks': repeatByDayOfWeeks,
+        },
+      );
+
+  static String _oneLineAfterAct(
+    MemNotification afterActStarted,
+    String Function(String at) buildAfterActStartedNotificationText,
+    String Function(TimeOfDay time) formatTime,
+  ) =>
+      buildAfterActStartedNotificationText(
+        formatTime(TimeOfDayExt.fromSeconds(afterActStarted.time!)),
+      );
 
   static MemDueAtSchedule of({
     required Mem mem,
