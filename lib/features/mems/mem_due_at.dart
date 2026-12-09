@@ -33,6 +33,53 @@ class MemDueAt {
     return day;
   }
 
+  String shortText(String Function(TimeOfDay time) formatTime) =>
+      formatTime(TimeOfDay.fromDateTime(at));
+
+  String text(
+    Iterable<MemNotification> notifications,
+    String Function(TimeOfDay time) formatTime,
+    String Function(int nDay) formatEveryNDay,
+    String Function(int weekday) formatWeekday,
+    List<int> weekdayOrder,
+    String Function(String at) buildAfterActStartedNotificationText,
+  ) =>
+      _text(
+        notifications,
+        formatTime,
+        formatEveryNDay,
+        formatWeekday,
+        weekdayOrder,
+        buildAfterActStartedNotificationText,
+      );
+
+  String _text(
+    Iterable<MemNotification> notifications,
+    String Function(TimeOfDay time) formatTime,
+    String Function(int nDay) formatEveryNDay,
+    String Function(int weekday) formatWeekday,
+    List<int> weekdayOrder,
+    String Function(String at) buildAfterActStartedNotificationText,
+  ) {
+    final oneLine = MemNotification.toOneLine(
+      notifications,
+      formatWeekday,
+      weekdayOrder,
+      buildAfterActStartedNotificationText,
+      formatTime,
+    );
+    final parts = <String>[shortText(formatTime)];
+    for (final notification in notifications) {
+      if (notification.isEnabled() && notification.isRepeatByNDay()) {
+        parts.add(formatEveryNDay(notification.time!));
+      }
+    }
+    if (oneLine != null) {
+      parts.add(oneLine);
+    }
+    return parts.join(', ');
+  }
+
   static MemDueAtSchedule of({
     required Mem mem,
     required DateTime startOfToday,

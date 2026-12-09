@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
@@ -69,5 +70,125 @@ void main() {
       schedule.after(periodCount: weeklyTargetCount),
       tomorrowAtNine,
     );
+  });
+
+  group('display text', () {
+    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const sundayFirstWeekdays = [
+      DateTime.sunday,
+      DateTime.monday,
+      DateTime.tuesday,
+      DateTime.wednesday,
+      DateTime.thursday,
+      DateTime.friday,
+      DateTime.saturday,
+    ];
+
+    String formatTime(TimeOfDay time) {
+      final minute = time.minute.toString().padLeft(2, '0');
+      final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+      return '${time.hourOfPeriod}:$minute $period';
+    }
+
+    String formatWeekday(int weekday) => weekdayNames[weekday % 7];
+    String formatEveryNDay(int nDay) => 'every $nDay days';
+    String buildAfterActStartedNotificationText(String at) =>
+        'after act at $at';
+
+    test('shortText is only the time of at', () {
+      final dueAt = MemDueAt.from(todayAtNine)!;
+
+      expect(dueAt.shortText(formatTime), '9:00 AM');
+    });
+
+    test('text is the time of at plus enabled n-day, weekdays, and after act',
+        () {
+      // 秒。繰り返し通知の 8:00。表示する時刻は at の 9:00
+      const eightAmSeconds = 8 * 60 * 60;
+      // 日。n 日ごとの間隔
+      const everyTwoDays = 2;
+      // 秒。act 開始の 1 時間後
+      const oneHourAfterStart = 60 * 60;
+
+      final dueAt = MemDueAt.from(todayAtNine)!;
+
+      expect(
+        dueAt.text(
+          [
+            MemNotification.by(
+              1,
+              MemNotificationType.repeat,
+              eightAmSeconds,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.repeatByNDay,
+              everyTwoDays,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.repeatByDayOfWeek,
+              DateTime.monday,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.repeatByDayOfWeek,
+              DateTime.sunday,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.repeatByNDay,
+              null,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.repeatByDayOfWeek,
+              null,
+              '',
+            ),
+            MemNotification.by(
+              1,
+              MemNotificationType.afterActStarted,
+              oneHourAfterStart,
+              '',
+            ),
+          ],
+          formatTime,
+          formatEveryNDay,
+          formatWeekday,
+          sundayFirstWeekdays,
+          buildAfterActStartedNotificationText,
+        ),
+        '9:00 AM, every 2 days, Sun, Mon, after act at 1:00 AM',
+      );
+    });
+
+    test('text is only the time when no breakdown is enabled', () {
+      final dueAt = MemDueAt.from(todayAtNine)!;
+
+      expect(
+        dueAt.text(
+          [
+            MemNotification.by(
+              1,
+              MemNotificationType.repeat,
+              nineAmSeconds,
+              '',
+            ),
+          ],
+          formatTime,
+          (nDay) => fail('no call'),
+          (weekday) => fail('no call'),
+          sundayFirstWeekdays,
+          (at) => fail('no call'),
+        ),
+        '9:00 AM',
+      );
+    });
   });
 }
