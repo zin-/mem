@@ -1,6 +1,4 @@
-import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/time_of_day.dart';
@@ -72,79 +70,6 @@ class MemNotification {
   bool isRepeatByDayOfWeek() => type == MemNotificationType.repeatByDayOfWeek;
 
   bool isAfterActStarted() => type == MemNotificationType.afterActStarted;
-
-  static DateTime? nextNotifyAt(
-    Iterable<MemNotification> memNotifications,
-    DateTime startOfToday,
-    Act? scheduleAnchor, {
-    Iterable<Rate> rates = const [],
-  }) =>
-      v(
-        () {
-          final enabled = memNotifications
-              .where((notification) => notification.isEnabled());
-          // 移した Rate の N を、今の repeatByNDay.time として使う
-          final span = NotifyDaySpan.of(enabled, rates: rates);
-          if (enabled.isEmpty && !span.stepsPastSkip) {
-            return null;
-          } else {
-            var notifyAt = startOfToday;
-
-            // repeat
-            final repeat = enabled.singleWhereOrNull(
-              (e) => e.isRepeated(),
-            );
-            if (repeat != null) {
-              final timeOfDay = (repeat as RepeatMemNotification).timeOfDay;
-              notifyAt = DateTime(
-                notifyAt.year,
-                notifyAt.month,
-                notifyAt.day,
-                timeOfDay!.hour,
-                timeOfDay.minute,
-              );
-              if (notifyAt.compareTo(startOfToday) < 0) {
-                notifyAt = notifyAt.add(Duration(days: 1));
-              }
-            }
-
-            // repeatByNDay
-            if (scheduleAnchor != null && scheduleAnchor.isScheduleAnchor) {
-              final scheduleAnchorStartIsLessThanToday = scheduleAnchor
-                  .period!.start!.dateTime
-                  .add(Duration(days: span.days))
-                  .compareTo(startOfToday);
-              if (scheduleAnchorStartIsLessThanToday > -1) {
-                notifyAt = DateTime(
-                  scheduleAnchor.period!.start!.dateTime.year,
-                  scheduleAnchor.period!.start!.dateTime.month,
-                  scheduleAnchor.period!.start!.dateTime.day + span.days,
-                  notifyAt.hour,
-                  notifyAt.minute,
-                );
-              }
-            }
-
-            // repeatByDayOfWeek
-            final repeatByDayOfWeekList = enabled
-                .where((e) => e.isRepeatByDayOfWeek())
-                .map((e) => e.time)
-                .sorted((a, b) => a!.compareTo(b!));
-            if (repeatByDayOfWeekList.isNotEmpty) {
-              while (!repeatByDayOfWeekList.contains(notifyAt.weekday)) {
-                notifyAt = notifyAt.add(const Duration(days: 1));
-              }
-            }
-
-            return notifyAt;
-          }
-        },
-        {
-          'memNotifications': memNotifications,
-          'startOfToday': startOfToday,
-          'scheduleAnchor': scheduleAnchor,
-        },
-      );
 
   @override
   String toString() => "${super.toString()}: ${{

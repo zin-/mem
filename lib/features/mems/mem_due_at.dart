@@ -164,17 +164,18 @@ class MemDueAt {
     final scheduledNotifications = memNotifications
         ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
         .toList();
-    final withBase = _notificationAt(
-      scheduledNotifications,
+    final notifications = scheduledNotifications ?? const <MemNotification>[];
+    final withBase = nextNotifyAt(
+      notifications,
       startOfToday,
       scheduleAnchor,
-      rates,
+      rates: rates,
     );
-    final withoutBase = _notificationAt(
-      scheduledNotifications,
+    final withoutBase = nextNotifyAt(
+      notifications,
       startOfToday,
       null,
-      rates,
+      rates: rates,
     );
     final periodAt = _periodAtValue(mem.period, startOfToday);
     return MemDueAtSchedule._(
@@ -225,22 +226,81 @@ class MemDueAt {
     return withoutBase;
   }
 
-  static DateTime? _notificationAt(
-    Iterable<MemNotification>? scheduledNotifications,
+  static DateTime? nextNotifyAt(
+    Iterable<MemNotification> memNotifications,
     DateTime startOfToday,
-    Act? anchor,
-    Iterable<Rate> rates,
-  ) {
-    final notifications = scheduledNotifications ?? const <MemNotification>[];
-    if (notifications.isEmpty && !NotifyRate.of(rates).stepsByDays) {
-      return null;
-    }
-    return MemNotification.nextNotifyAt(
-      notifications,
-      startOfToday,
-      anchor,
-      rates: rates,
+    Act? scheduleAnchor, {
+    Iterable<Rate> rates = const [],
+  }) =>
+      v(
+        () {
+          final enabled = memNotifications
+              .where((notification) => notification.isEnabled());
+          // 移した Rate の N を、今の repeatByNDay.time として使う
+          final span = NotifyDaySpan.of(enabled, rates: rates);
+          if (enabled.isEmpty && !span.stepsPastSkip) {
+            return null;
+          } else {
+            var notifyAt = startOfToday;
+
+            final repeat = enabled.singleWhereOrNull(
+              (e) => e.isRepeated(),
+            );
+            if (repeat != null) {
+              notifyAt = _onProcessingDay(
+                startOfToday,
+                TimeOfDayExt.fromSeconds(repeat.time!),
+              );
+            }
+
+            if (scheduleAnchor != null && scheduleAnchor.isScheduleAnchor) {
+              final scheduleAnchorStartIsLessThanToday = scheduleAnchor
+                  .period!.start!.dateTime
+                  .add(Duration(days: span.days))
+                  .compareTo(startOfToday);
+              if (scheduleAnchorStartIsLessThanToday > -1) {
+                notifyAt = DateTime(
+                  scheduleAnchor.period!.start!.dateTime.year,
+                  scheduleAnchor.period!.start!.dateTime.month,
+                  scheduleAnchor.period!.start!.dateTime.day + span.days,
+                  notifyAt.hour,
+                  notifyAt.minute,
+                );
+              }
+            }
+
+            final repeatByDayOfWeekList = enabled
+                .where((e) => e.isRepeatByDayOfWeek())
+                .map((e) => e.time)
+                .sorted((a, b) => a!.compareTo(b!));
+            if (repeatByDayOfWeekList.isNotEmpty) {
+              while (!repeatByDayOfWeekList.contains(notifyAt.weekday)) {
+                notifyAt = notifyAt.add(const Duration(days: 1));
+              }
+            }
+
+            return notifyAt;
+          }
+        },
+        {
+          'memNotifications': memNotifications,
+          'startOfToday': startOfToday,
+          'scheduleAnchor': scheduleAnchor,
+        },
+      );
+
+  static DateTime _onProcessingDay(DateTime startOfToday, TimeOfDay time) {
+    final onStartDate = DateAndTime(
+      startOfToday.year,
+      startOfToday.month,
+      startOfToday.day,
+      time.hour,
+      time.minute,
     );
+    if (!onStartDate.isBefore(startOfToday)) {
+      return onStartDate;
+    }
+    return onStartDate.shiftCalendarDays(1);
   }
 
   static DateTime? _periodAtValue(
@@ -414,7 +474,7 @@ class MemDueAtSchedule {
     final nextStart = _startOfToday.add(const Duration(days: 1));
     final next = notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
         ? null
-        : MemNotification.nextNotifyAt(
+        : MemDueAt.nextNotifyAt(
             notifications,
             nextStart,
             null,

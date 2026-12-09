@@ -1,5 +1,6 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -121,7 +122,7 @@ void main() => group(_name, () {
                       ', ${c?.message ?? "null"}'
                       ', ${act.key}'
                       '.', () {
-                    final result = MemNotification.nextNotifyAt(
+                    final result = MemDueAt.nextNotifyAt(
                         [a, b, c].whereType<MemNotification>(),
                         startOfToday,
                         act.value);
@@ -159,7 +160,7 @@ void main() => group(_name, () {
             required Act? latestAct,
             Act? scheduleAnchorAct,
           }) =>
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 notifications,
                 startOfToday,
                 scheduleAnchorForNotifications(
@@ -268,7 +269,7 @@ void main() => group(_name, () {
 
           test('disabled notifications are ignored', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 [
                   MemNotification.by(
                     0,
@@ -365,7 +366,7 @@ void main() => group(_name, () {
 
           test('uses n when the repeatByNDay row is gone', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 todayAct(),
@@ -374,7 +375,7 @@ void main() => group(_name, () {
               startOfToday.add(const Duration(days: twoDays)),
             );
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 null,
@@ -386,7 +387,7 @@ void main() => group(_name, () {
 
           test('uses the largest n when several one-count day rates exist', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 todayAct(),
@@ -398,7 +399,7 @@ void main() => group(_name, () {
 
           test('keeps a longer repeatByNDay than a one-day rate', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 [
                   MemNotification.by(
                     0,
@@ -451,7 +452,7 @@ void main() => group(_name, () {
                 anchorDay.month,
                 anchorDay.day + everyTwoDays + everyTwoDays,
               );
-              final onMissedDay = MemNotification.nextNotifyAt(
+              final onMissedDay = MemDueAt.nextNotifyAt(
                 everyTwoDaysNotification,
                 startOfToday,
                 missedAnchor,
@@ -466,7 +467,7 @@ void main() => group(_name, () {
                 const Duration(days: nextCalculatedDay),
               );
               expect(
-                MemNotification.nextNotifyAt(
+                MemDueAt.nextNotifyAt(
                   everyTwoDaysNotification,
                   nextDay,
                   missedAnchor,
@@ -477,7 +478,7 @@ void main() => group(_name, () {
               final recentAnchor = finishedDaysBefore(yesterday);
               final recentDay = recentAnchor.period!.start!.dateTime;
               expect(
-                MemNotification.nextNotifyAt(
+                MemDueAt.nextNotifyAt(
                   everyTwoDaysNotification,
                   startOfToday,
                   recentAnchor,
