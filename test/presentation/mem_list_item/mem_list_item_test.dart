@@ -683,7 +683,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue);
+      expect(listTile.isThreeLine, isFalse);
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
     });
 
@@ -873,7 +873,7 @@ void main() {
     });
 
     testWidgets(
-        'displays active act with period and notifications enabled - isThreeLine true',
+        'displays active act with period and notifications enabled - isThreeLine false',
         (tester) async {
       final activeAct = ActiveAct(
           memId,
@@ -919,11 +919,11 @@ void main() {
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue); // mem.periodがnullでないのでtrue
+      expect(listTile.isThreeLine, isFalse);
     });
 
     testWidgets(
-        'displays paused act with period and notifications enabled - isThreeLine true',
+        'displays paused act with period and notifications enabled - isThreeLine false',
         (tester) async {
       final pausedAct =
           PausedAct(memId, DateTime.now().subtract(const Duration(minutes: 5)));
@@ -965,7 +965,7 @@ void main() {
       // subtitleが表示される
       expect(find.byType(MemListItemSubtitle), findsOneWidget);
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.isThreeLine, isTrue); // mem.periodがnullでないのでtrue
+      expect(listTile.isThreeLine, isFalse);
     });
 
     group('callbacks', () {
