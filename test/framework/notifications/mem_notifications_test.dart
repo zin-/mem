@@ -28,6 +28,48 @@ void main() {
           completionKind: ActKind.finished,
         );
 
+    // 時。夜に始めて、終了は別の暦日にする。開始の翌日と終了の翌日がずれる
+    const anchorStartHour = 22;
+    // 時。開始の翌日。22時とは日付が違う
+    const anchorEndHour = 1;
+
+    Act crossedMidnight() => Act.by(
+          1,
+          startWhen: DateAndTime(
+            now.year,
+            now.month,
+            now.day - 1,
+            anchorStartHour,
+          ),
+          endWhen: DateAndTime(
+            now.year,
+            now.month,
+            now.day,
+            anchorEndHour,
+          ),
+        );
+
+    DateTime? repeatNotifyAt(int hour) => MemNotifications.nextRepeatNotifyAt(
+          Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: crossedMidnight(),
+          ),
+          [
+            MemNotification.by(
+              1,
+              MemNotificationType.repeat,
+              // 秒。repeat の time は 0 時からの秒
+              hour * Duration.secondsPerHour,
+              'r',
+            ),
+          ],
+          startOfDay,
+          now,
+        );
+
     test('nextRepeatNotifyAt uses now when schedule anchor is absent', () {
       final notifications = [
         MemNotification.by(1, MemNotificationType.repeat, 3600 + 120, 'r'),
@@ -75,6 +117,30 @@ void main() {
           now,
         ),
         DateTime(2024, 10, 13, 9, 0),
+      );
+    });
+
+    test(
+        'nextRepeatNotifyAt uses the day after the anchor start while that time is ahead',
+        () {
+      // 時。now（10:00）より後なので、開始の翌日の定時を送らない
+      const fixedHour = 15;
+
+      expect(
+        repeatNotifyAt(fixedHour),
+        DateTime(now.year, now.month, now.day, fixedHour),
+      );
+    });
+
+    test(
+        'nextRepeatNotifyAt uses the next day when the anchor start time is past',
+        () {
+      // 時。now（10:00）より前なので、開始の翌日の定時をさらに1日送る
+      const fixedHour = 8;
+
+      expect(
+        repeatNotifyAt(fixedHour),
+        DateTime(now.year, now.month, now.day + 1, fixedHour),
       );
     });
 
