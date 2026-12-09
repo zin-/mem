@@ -6,6 +6,7 @@ import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
 import 'notification/type.dart';
 import 'notification_ids.dart';
@@ -74,58 +75,32 @@ class MemNotifications {
   }) =>
       v(
         () {
-          final latestAct = mem.latestAct;
-          final scheduleAnchor = mem.resolvedScheduleAnchor;
-          final span = NotifyDaySpan.of(memNotifications, rates: rates);
-          if (latestAct?.isActive == true) return null;
-          if (memNotifications.where((e) => !e.isAfterActStarted()).isEmpty &&
-              !span.stepsPastSkip) {
-            return null;
-          }
+          // 実行中は通知を消す。一覧の dueAt は期間のまま残す
+          if (mem.latestAct?.isActive == true) return null;
 
-          final repeatAt = memNotifications
-              .singleWhereOrNull((e) => e.isRepeated() && e.isEnabled())
-              ?.time;
-          final timeOfDay = repeatAt == null
-              ? startOfDay
-              : TimeOfDay(hour: 0, minute: (repeatAt / 60).floor());
-
-          DateTime atTime(DateTime base) => base.copyWith(
-                hour: timeOfDay.hour,
-                minute: timeOfDay.minute,
-                second: 0,
-                millisecond: 0,
-                microsecond: 0,
-              );
-
-          final withoutBase = atTime(now);
-          final withBase =
-              scheduleAnchor == null || !scheduleAnchor.isScheduleAnchor
-                  ? withoutBase
-                  : atTime(scheduleAnchor.period?.end ?? now).add(
-                      Duration(days: span.days),
-                    );
-
-          var notifyAt = MemDueAt.choose(
-            withBase: withBase,
-            withoutBase: withoutBase,
-            startOfDay: startOfDay,
+          final startOfToday = DateTimeExt.startOfToday(startOfDay, now);
+          final chosen = MemDueAt.of(
+            mem: mem,
+            startOfToday: startOfToday,
+            memNotifications: memNotifications,
             target: target,
             rates: rates,
-            periodCount: periodCount,
-            latestAct: latestAct,
-          );
+          ).chosen(periodCount: periodCount);
+          if (chosen == null) return null;
 
-          while (notifyAt != null && now.compareTo(notifyAt) > 0) {
+          var notifyAt = chosen;
+          while (notifyAt.isBefore(now)) {
             notifyAt = notifyAt.add(const Duration(days: 1));
           }
 
-          final daysOfWeeks = memNotifications
-              .where((e) => e.isRepeatByDayOfWeek() && e.isEnabled());
-
-          while (daysOfWeeks.isNotEmpty &&
-              !daysOfWeeks.map((e) => e.time).contains(notifyAt?.weekday)) {
-            notifyAt = notifyAt?.add(const Duration(days: 1));
+          final repeatByDayOfWeekList = memNotifications
+              .where((e) => e.isEnabled() && e.isRepeatByDayOfWeek())
+              .map((e) => e.time)
+              .sorted((a, b) => a!.compareTo(b!));
+          if (repeatByDayOfWeekList.isNotEmpty) {
+            while (!repeatByDayOfWeekList.contains(notifyAt.weekday)) {
+              notifyAt = notifyAt.add(const Duration(days: 1));
+            }
           }
 
           return notifyAt;

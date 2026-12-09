@@ -437,19 +437,21 @@ class MemDueAtSchedule {
     return after(periodCount: periodCount ?? ignoredCount);
   }
 
+  // 一覧はここから期間・skip・目標達成へ進む。通知はここで止める
+  DateTime? chosen({required int periodCount}) => MemDueAt.choose(
+        withBase: _withBase,
+        withoutBase: _withoutBase,
+        startOfDay: TimeOfDay.fromDateTime(_startOfToday),
+        target: _target,
+        rates: _rates,
+        periodCount: periodCount,
+        latestAct: _mem.latestAct,
+      );
+
   DateTime? after({required int periodCount}) {
     final latestAct = _mem.latestAct;
-    final chosen = MemDueAt.choose(
-      withBase: _withBase,
-      withoutBase: _withoutBase,
-      startOfDay: TimeOfDay.fromDateTime(_startOfToday),
-      target: _target,
-      rates: _rates,
-      periodCount: periodCount,
-      latestAct: latestAct,
-    );
     final candidate = MemDueAt._afterSkipFloor(
-      MemDueAt._laterOf(_periodAt, chosen),
+      MemDueAt._laterOf(_periodAt, chosen(periodCount: periodCount)),
       latestAct,
       _scheduledNotifications,
       _rates,
