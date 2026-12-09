@@ -8,7 +8,6 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/weekday.dart';
 import 'package:mem/l10n/l10n.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
@@ -60,7 +59,30 @@ class _MemNotificationText extends StatelessWidget {
   Widget build(BuildContext context) => v(
         () {
           final l10n = buildL10n(context);
-          final dueAt = _dueAt();
+
+          if (_mem == null) {
+            return Text(
+              l10n.noNotifications,
+              style: const TextStyle(
+                color: secondaryGreyColor,
+              ),
+            );
+          }
+
+          final memNotifications = _mem.repeatedNotifications
+                  ?.map((notification) => notification.toDomain()) ??
+              const [];
+
+          final dueAt = MemDueAt.from(
+            MemDueAt.of(
+              mem: _mem.toDomain(),
+              startOfToday: DateTimeExt.startOfToday(_startOfDay),
+              memNotifications: memNotifications,
+              target: _mem.target,
+              rates: _mem.progressRates,
+            ).atFor(_periodCount),
+          );
+
           if (dueAt == null) {
             return Text(
               l10n.noNotifications,
@@ -80,8 +102,9 @@ class _MemNotificationText extends StatelessWidget {
           }
 
           return Text(
+            // TODO ここまでをまとめて1関数にした方がいい気がする
             dueAt.text(
-              _notifications(),
+              memNotifications,
               (time) => time.format(context),
               everyNDay,
               (weekday) => weekdayLabel(localizations, locale, weekday),
@@ -99,23 +122,4 @@ class _MemNotificationText extends StatelessWidget {
           '_periodCount': _periodCount,
         },
       );
-
-  MemDueAt? _dueAt() {
-    final mem = _mem;
-    if (mem == null) return null;
-    return MemDueAt.from(
-      MemDueAt.of(
-        mem: mem.toDomain(),
-        startOfToday: DateTimeExt.startOfToday(_startOfDay),
-        memNotifications: _notifications(),
-        target: mem.target,
-        rates: mem.progressRates,
-      ).atFor(_periodCount),
-    );
-  }
-
-  Iterable<MemNotification> _notifications() =>
-      _mem?.repeatedNotifications
-          ?.map((notification) => notification.toDomain()) ??
-      const [];
 }
