@@ -6,8 +6,10 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/transitions.dart';
@@ -65,34 +67,24 @@ class MemListItemView extends ConsumerWidget {
           final memId = _mem.id as int;
           final periodCount = _periodCount(ref, memId);
           final dayActs = _dayActs(ref, memId, rates, startOfDay);
-          final listAt = _needsPeriodCount(target) && periodCount == null
-              ? null
-              : _mem
-                  .dueAt(
-                    DateTimeExt.startOfToday(startOfDay),
-                    notifications,
-                    target: target,
-                    rates: rates,
-                    periodCount: periodCount ?? 0,
-                  )
-                  ?.at;
-          final hasTime = listAt != null ||
-              (notifications?.any(
-                    (notification) =>
-                        notification.isEnabled() && notification.isRepeated(),
-                  ) ??
-                  false);
+          final dueAt = _listDueAt(
+            _mem,
+            startOfDay,
+            notifications,
+            target,
+            rates,
+            periodCount,
+          );
           return _render(
             _mem,
             () => showMemDetailPage(context, ref, memId),
             _mem.latestAct,
             status,
-            hasTime,
             target,
             rates,
             (rate) => _countAmount(memId, rate, periodCount, dayActs),
             (_) => _durationAmount(memId, dayActs),
-            listAt,
+            dueAt,
             _subtitle,
           );
         },
@@ -107,12 +99,11 @@ ListTile _render(
   void Function() onTap,
   Act? latestActByMem,
   MemStatus status,
-  bool hasTime,
   Target? target,
   Iterable<Rate> rates,
   ActCount? Function(Rate rate) count,
   ActDuration? Function(Rate rate) duration,
-  DateTime? listAt,
+  MemDueAt? dueAt,
   Widget? subtitle,
 ) =>
     v(
@@ -123,9 +114,9 @@ ListTile _render(
         tileColor: mem.isArchived ? secondaryGreyColor : null,
         trailing: TrailingIconButton.of(mem, status),
         subtitle: subtitle ??
-            (mem.period == null && !hasTime
+            (mem.period == null && dueAt == null
                 ? null
-                : MemListItemSubtitle(mem.id as int, listAt)),
+                : MemListItemSubtitle(mem.id as int, dueAt)),
         // 曜日と n 日ごとの文言を出さないので、期間と時刻は 2 行に収まる
         isThreeLine: false,
       ),
@@ -133,12 +124,40 @@ ListTile _render(
         'mem': mem,
         'latestActByMem': latestActByMem,
         'status': status,
-        'hasTime': hasTime,
         'target': target,
         'rates': rates,
-        'listAt': listAt,
+        'dueAt': dueAt,
       },
     );
+
+MemDueAt? _listDueAt(
+  Mem mem,
+  TimeOfDay startOfDay,
+  Iterable<MemNotification>? notifications,
+  Target? target,
+  Iterable<Rate> rates,
+  int? periodCount,
+) {
+  final startOfToday = DateTimeExt.startOfToday(startOfDay);
+  if (_needsPeriodCount(target) && periodCount == null) {
+    return MemDueAt.from(
+      MemDueAt.of(
+        mem: mem,
+        startOfToday: startOfToday,
+        memNotifications: notifications,
+        target: target,
+        rates: rates,
+      ).at,
+    );
+  }
+  return mem.dueAt(
+    startOfToday,
+    notifications,
+    target: target,
+    rates: rates,
+    periodCount: periodCount ?? 0,
+  );
+}
 
 bool _needsPeriodCount(Target? target) => CountTarget.of(target, 0) != null;
 

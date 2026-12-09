@@ -1713,6 +1713,83 @@ void main() {
         expect(find.text('3'), findsOneWidget);
       });
 
+      testWidgets(
+          'shows the unshifted due time while the period count is still loading',
+          (tester) async {
+        // 時。繰り返し通知。回数取得前に nextNotifyAt へ落ちるとこの時刻が出る
+        const notifyHour = 1;
+        // 時。通知より遅い期間の終わり。回数で翌日へずらす前の due はこの時刻
+        const periodEndHour = 15;
+        // 回。週の回数目標。取得前は達成して翌日へずらさない
+        const weeklyTarget = 3;
+        final pending = Completer<Map<int, int>>();
+        final now = DateTime.now();
+        final end = DateAndTime(now.year, now.month, now.day, periodEndHour);
+        final mem = Mem(
+          memId,
+          'Test Mem',
+          null,
+          DateAndTimePeriod(
+            start: DateAndTime(now.year, now.month, now.day - 1),
+            end: end,
+          ),
+        );
+        final notification = savedMemNotification(
+          id: 1,
+          memId: memId,
+          type: MemNotificationType.repeat,
+          timeOfDaySeconds: notifyHour * Duration.secondsPerHour,
+          message: 'Repeat',
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              memEntitiesProvider.overrideWith(
+                () => _FakeMemEntities([
+                  _memWithNotification(
+                    mem,
+                    notification,
+                    target: _countTarget(
+                      memId,
+                      value: weeklyTarget,
+                      period: Period.aWeek,
+                    ),
+                  ),
+                ]),
+              ),
+              preferenceProvider(startOfDayKey)
+                  .overrideWith(() => _FakeStartOfDay()),
+              listPeriodCountByMemIdProvider.overrideWith(
+                (ref) => pending.future,
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MemListItemView(mem),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final context = tester.element(find.byType(MemListItemSubtitle));
+        final notifyTime =
+            const TimeOfDay(hour: notifyHour, minute: 0).format(context);
+        final periodTime =
+            const TimeOfDay(hour: periodEndHour, minute: 0).format(context);
+        final dueTexts = tester.widgetList<Text>(find.text(periodTime));
+
+        expect(find.text(notifyTime), findsNothing);
+        expect(dueTexts, hasLength(2));
+        expect(
+          dueTexts.where((text) => text.style?.color == warningColor),
+          DateTime.now().isAfter(end) ? hasLength(1) : isEmpty,
+        );
+      });
+
       testWidgets('shows recorded time and the time target', (tester) async {
         const targetSeconds = 2 * Duration.secondsPerHour;
         const recorded = Duration(hours: 1, minutes: 30);
