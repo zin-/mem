@@ -28,16 +28,15 @@ class MemNotificationText extends ConsumerWidget {
             ),
           );
           final counts = ref.watch(listPeriodCountByMemIdProvider);
-          final memId = _memId;
           // 件。期間の件数マップに無い mem は 0 件
           const noPeriodActs = 0;
 
           return _MemNotificationText(
             mem,
             ref.watch(preferenceProvider(startOfDayKey)),
-            memId == null || !counts.hasValue
+            _memId == null || !counts.hasValue
                 ? null
-                : counts.value![memId] ?? noPeriodActs,
+                : counts.value![_memId] ?? noPeriodActs,
           );
         },
         {
