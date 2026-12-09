@@ -415,5 +415,81 @@ void main() => group(_name, () {
             );
           });
         });
+
+        group('missed condition day stays on each calculated day', () {
+          // 日。2日ごと。条件日は基準にこの日数を一度足した日
+          const everyTwoDays = 2;
+          // 日。基準が3日前なら、条件日は昨日
+          const threeDaysAgo = 3;
+          // 日。基準が昨日なら、条件日は明日
+          const yesterday = 1;
+
+          final everyTwoDaysNotification = [
+            MemNotification.by(
+              0,
+              MemNotificationType.repeatByNDay,
+              everyTwoDays,
+              'repeat by 2 day',
+            ),
+          ];
+
+          Act finishedDaysBefore(int days) {
+            final at = DateAndTime.from(startOfToday).subtract(
+              Duration(days: days),
+            );
+            return Act.by(0, startWhen: at, endWhen: at);
+          }
+
+          test(
+            'shows each calculated day after the every-two-days condition has passed',
+            () {
+              final missedAnchor = finishedDaysBefore(threeDaysAgo);
+              final anchorDay = missedAnchor.period!.start!.dateTime;
+              // 間隔をもう一度足した次の周期。条件日は一度だけ
+              final nextCycle = DateTime(
+                anchorDay.year,
+                anchorDay.month,
+                anchorDay.day + everyTwoDays + everyTwoDays,
+              );
+              final onMissedDay = MemNotification.nextNotifyAt(
+                everyTwoDaysNotification,
+                startOfToday,
+                missedAnchor,
+              );
+
+              expect(onMissedDay, startOfToday);
+              expect(onMissedDay, isNot(nextCycle));
+
+              // 日。基準の act を変えないまま、計算の起点を一日進める
+              const nextCalculatedDay = 1;
+              final nextDay = startOfToday.add(
+                const Duration(days: nextCalculatedDay),
+              );
+              expect(
+                MemNotification.nextNotifyAt(
+                  everyTwoDaysNotification,
+                  nextDay,
+                  missedAnchor,
+                ),
+                nextDay,
+              );
+
+              final recentAnchor = finishedDaysBefore(yesterday);
+              final recentDay = recentAnchor.period!.start!.dateTime;
+              expect(
+                MemNotification.nextNotifyAt(
+                  everyTwoDaysNotification,
+                  startOfToday,
+                  recentAnchor,
+                ),
+                DateTime(
+                  recentDay.year,
+                  recentDay.month,
+                  recentDay.day + everyTwoDays,
+                ),
+              );
+            },
+          );
+        });
       });
     });
