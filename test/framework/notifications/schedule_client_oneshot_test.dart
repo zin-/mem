@@ -22,10 +22,23 @@ void main() {
     memIdKey: 1,
     notificationTypeKey: 'repeat',
   };
-  // 1日。繰り返しの周期だが、OS には渡さない
-  const period = Duration(days: 1);
 
   late _RecordingAlarmScheduler scheduler;
+
+  test('Schedule toMap carries id, and TimedSchedule adds the fire time', () {
+    final timed = TimedSchedule(id, startAt, params);
+
+    expect(CancelSchedule(id).toMap, {'id': id});
+    expect(timed.toMap, {
+      'id': id,
+      'startAt': startAt,
+      'params': params,
+    });
+    expect(
+      () => timed.updatedWith((_) {}),
+      throwsUnimplementedError,
+    );
+  });
 
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,19 +73,10 @@ void main() {
     expectExactOneShot(scheduler.alarms[id]!, startAt);
   });
 
-  test('PeriodicSchedule registers one exact one-shot at startAt', () async {
-    await client().receive(
-      PeriodicSchedule(id, startAt, period, params),
-    );
-
-    expect(scheduler.alarms, hasLength(1));
-    expectExactOneShot(scheduler.alarms[id]!, startAt);
-  });
-
   test('receiving the same id replaces the one-shot', () async {
     await client().receive(TimedSchedule(id, startAt, params));
     await client().receive(TimedSchedule(otherId, startAt, params));
-    await client().receive(PeriodicSchedule(id, replacedAt, period, params));
+    await client().receive(TimedSchedule(id, replacedAt, params));
 
     expect(scheduler.alarms, hasLength(2));
     expectExactOneShot(scheduler.alarms[id]!, replacedAt);
@@ -89,7 +93,7 @@ void main() {
   });
 
   test('discard cancels that id', () async {
-    await client().receive(PeriodicSchedule(id, startAt, period, params));
+    await client().receive(TimedSchedule(id, startAt, params));
 
     await client().discard(id);
 

@@ -35,10 +35,15 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: skippedLatest(),
+          ),
           notifications,
           startOfDay,
-          skippedLatest(),
-          null,
           now,
         ),
         DateTime(2024, 10, 13, 1, 2),
@@ -57,10 +62,16 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: skippedLatest(),
+            scheduleAnchorAct: finishedAnchor(),
+          ),
           notifications,
           startOfDay,
-          skippedLatest(),
-          finishedAnchor(),
           now,
         ),
         DateTime(2024, 10, 13, 9, 0),
@@ -89,13 +100,12 @@ void main() {
         mem,
         startOfDay,
         notifications,
-        skippedLatest(),
         now,
       );
 
-      expect(schedule, isA<PeriodicSchedule>());
+      expect(schedule, isA<TimedSchedule>());
       expect(
-        (schedule as PeriodicSchedule).startAt,
+        (schedule as TimedSchedule).startAt,
         DateTime(2024, 10, 13, 9, 0),
       );
     });
@@ -121,11 +131,36 @@ void main() {
         mem,
         startOfDay,
         notifications,
-        active,
         now,
       );
 
       expect(schedule, isA<CancelSchedule>());
+    });
+
+    test('periodicScheduleOf keeps a weekday repeat as one shot', () {
+      // 曜日。now（2024-10-12 は土曜）の翌日
+      const sunday = DateTime.sunday;
+      final notifications = [
+        MemNotification.by(
+          1,
+          MemNotificationType.repeatByDayOfWeek,
+          sunday,
+          'sunday',
+        ),
+      ];
+
+      final schedule = MemNotifications.periodicScheduleOf(
+        Mem(1, 'm', null, null),
+        startOfDay,
+        notifications,
+        now,
+      );
+
+      expect(schedule, isA<TimedSchedule>());
+      expect(
+        (schedule as TimedSchedule).startAt,
+        DateTime(2024, 10, 13, startOfDay.hour, startOfDay.minute),
+      );
     });
   });
 }

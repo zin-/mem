@@ -3,8 +3,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/mem_list_at.dart';
-import 'package:mem/features/mems/mem_notify_at.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -46,6 +45,19 @@ class Mem {
   Mem withPeriod(DateAndTimePeriod? period) => Mem(id, name, doneAt, period,
       latestAct: latestAct, scheduleAnchorAct: scheduleAnchorAct);
 
+  Mem withActs({
+    required Act? latestAct,
+    required Act? scheduleAnchorAct,
+  }) =>
+      Mem(
+        id,
+        name,
+        doneAt,
+        period,
+        latestAct: latestAct,
+        scheduleAnchorAct: scheduleAnchorAct,
+      );
+
   Act? get resolvedScheduleAnchor => scheduleAnchorForNotifications(
         latestAct: latestAct,
         scheduleAnchorAct: scheduleAnchorAct,
@@ -56,37 +68,17 @@ class Mem {
     Iterable<MemNotification>? memNotifications, {
     Target? target,
     Iterable<Rate> rates = const [],
-    int todayCount = 0,
-  }) {
-    final at = memListAt(
-      startOfToday,
-      memNotifications,
-      target: target,
-      rates: rates,
-      periodCount: todayCount,
-    )?.at;
-    if (at == null) return null;
-    final scheduledNotifications = memNotifications?.where(
-      (e) => !e.isAfterActStarted(),
-    );
-    if (scheduledNotifications != null &&
-        scheduledNotifications.isNotEmpty &&
-        TimeOfDay.fromDateTime(at)
-            .isBefore(TimeOfDay.fromDateTime(startOfToday))) {
-      return DateAndTime(
-        at.year,
-        at.month,
-        at.day,
-      ).subtract(const Duration(days: 1));
-    }
-    return DateAndTime(
-      at.year,
-      at.month,
-      at.day,
-    );
-  }
+    int periodCount = 0,
+  }) =>
+      dueAt(
+        startOfToday,
+        memNotifications,
+        target: target,
+        rates: rates,
+        periodCount: periodCount,
+      )?.sectionDate(startOfToday, memNotifications);
 
-  MemListAt? memListAt(
+  MemDueAt? dueAt(
     DateTime startOfToday,
     Iterable<MemNotification>? memNotifications, {
     Target? target,
@@ -94,15 +86,14 @@ class Mem {
     int periodCount = 0,
   }) =>
       v(
-        () => MemListAt.of(
-          notifyAt(
-            startOfToday,
-            memNotifications,
-            latestAct,
+        () => MemDueAt.from(
+          MemDueAt.of(
+            mem: this,
+            startOfToday: startOfToday,
+            memNotifications: memNotifications,
             target: target,
             rates: rates,
-            todayCount: periodCount,
-          ),
+          ).after(periodCount: periodCount),
         ),
         {
           'this': this,
@@ -111,36 +102,6 @@ class Mem {
           'target': target,
           'rates': rates,
           'periodCount': periodCount,
-        },
-      );
-
-  MemNotifyAt? notifyAt(
-    DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications,
-    Act? latestAct, {
-    Target? target,
-    Iterable<Rate> rates = const [],
-    int todayCount = 0,
-  }) =>
-      v(
-        () => MemNotifyAt.from(
-          MemNotifyAt.of(
-            period: period,
-            scheduleAnchor: resolvedScheduleAnchor,
-            startOfToday: startOfToday,
-            memNotifications: memNotifications,
-            target: target,
-            rates: rates,
-          ).after(latestAct, periodCount: todayCount),
-        ),
-        {
-          'this': this,
-          'startOfToday': startOfToday,
-          'memNotifications': memNotifications,
-          'latestAct': latestAct,
-          'target': target,
-          'rates': rates,
-          'todayCount': todayCount,
         },
       );
 

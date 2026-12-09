@@ -320,8 +320,8 @@ void main() => group(_name, () {
             ];
 
             expect(
-              mem.memListAt(startOfToday, disabled)?.at,
-              mem.memListAt(startOfToday, const [])?.at,
+              mem.dueAt(startOfToday, disabled)?.at,
+              mem.dueAt(startOfToday, const [])?.at,
             );
           });
 

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mems/mem_notify_at.dart';
+import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -35,9 +36,8 @@ void main() {
 
   test('of stays on today and after moves off today when weekly count is met',
       () {
-    final schedule = MemNotifyAt.of(
-      period: null,
-      scheduleAnchor: null,
+    final schedule = MemDueAt.of(
+      mem: Mem(1, 'm', null, null),
       startOfToday: startOfToday,
       memNotifications: dailyAtNine,
       rates: [threePerWeek],
@@ -45,24 +45,28 @@ void main() {
 
     expect(schedule.at, todayAtNine);
     expect(
-      schedule.after(null, periodCount: weeklyTargetCount),
+      schedule.after(periodCount: weeklyTargetCount),
       tomorrowAtNine,
     );
   });
 
   test('after moves a met count to the next day when nothing is scheduled', () {
-    final schedule = MemNotifyAt.of(
-      period: DateAndTimePeriod(
-        start: DateAndTime.from(todayAtNine, timeOfDay: todayAtNine),
+    final schedule = MemDueAt.of(
+      mem: Mem(
+        1,
+        'm',
+        null,
+        DateAndTimePeriod(
+          start: DateAndTime.from(todayAtNine, timeOfDay: todayAtNine),
+        ),
       ),
-      scheduleAnchor: null,
       startOfToday: startOfToday,
       memNotifications: const [],
       rates: [threePerWeek],
     );
 
     expect(
-      schedule.after(null, periodCount: weeklyTargetCount),
+      schedule.after(periodCount: weeklyTargetCount),
       tomorrowAtNine,
     );
   });

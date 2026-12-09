@@ -63,17 +63,17 @@ void main() {
     Act latest, {
     Target? target,
     Iterable<Rate> rates = const [],
-    required int todayCount,
+    required int periodCount,
     Act? anchor,
     List<MemNotification>? notifications,
   }) =>
       memWith(latest, anchor: anchor)
-          .memListAt(
+          .dueAt(
             startOfToday,
             notifications ?? dailyAtNine,
             target: target,
             rates: rates,
-            periodCount: todayCount,
+            periodCount: periodCount,
           )
           ?.at;
 
@@ -82,19 +82,18 @@ void main() {
     DateTime now, {
     Target? target,
     Iterable<Rate> rates = const [],
-    required int todayCount,
+    required int periodCount,
     Act? anchor,
     List<MemNotification>? notifications,
   }) =>
       MemNotifications.nextRepeatNotifyAt(
+        memWith(latest, anchor: anchor),
         notifications ?? dailyAtNine,
         startOfDay,
-        latest,
-        anchor ?? latest,
         now,
         target: target,
         rates: rates,
-        todayCount: todayCount,
+        periodCount: periodCount,
       );
 
   final doneToday = finished(
@@ -124,7 +123,7 @@ void main() {
 
     test('list stays on today while the count is below the target', () {
       expect(
-        listAt(doneToday, target: belowTarget, todayCount: belowTargetCount),
+        listAt(doneToday, target: belowTarget, periodCount: belowTargetCount),
         todayAtNine,
       );
     });
@@ -135,7 +134,7 @@ void main() {
           doneToday,
           DateTime(2026, 11, 9, 8),
           target: belowTarget,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         todayAtNine,
       );
@@ -147,7 +146,7 @@ void main() {
           doneToday,
           DateTime(2026, 11, 9, 10),
           target: belowTarget,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         tomorrowAtNine,
       );
@@ -157,7 +156,7 @@ void main() {
       final reached = countTarget(secondsAfterLastAct: intervalSeconds);
 
       expect(
-        listAt(endedAtTen, target: reached, todayCount: dailyTargetCount),
+        listAt(endedAtTen, target: reached, periodCount: dailyTargetCount),
         tomorrowAtNine,
       );
       expect(
@@ -165,7 +164,7 @@ void main() {
           endedAtTen,
           DateTime(2026, 11, 9, 10, 30),
           target: reached,
-          todayCount: dailyTargetCount,
+          periodCount: dailyTargetCount,
         ),
         tomorrowAtNine,
       );
@@ -178,7 +177,7 @@ void main() {
         listAt(
           endedAtTen,
           target: withInterval,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         noon,
       );
@@ -187,7 +186,7 @@ void main() {
           endedAtTen,
           DateTime(2026, 11, 9, 10, 30),
           target: withInterval,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         noon,
       );
@@ -200,7 +199,7 @@ void main() {
         listAt(
           endedAtElevenPm,
           target: withInterval,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
           notifications: repeatAtQuarterToMidnight,
         ),
         todayAtQuarterToMidnight,
@@ -210,7 +209,7 @@ void main() {
           endedAtElevenPm,
           DateTime(2026, 11, 9, 23, 30),
           target: withInterval,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
           notifications: repeatAtQuarterToMidnight,
         ),
         todayAtQuarterToMidnight,
@@ -221,7 +220,7 @@ void main() {
       final onceADay = countTarget(value: 1);
 
       expect(
-        listAt(doneToday, target: onceADay, todayCount: belowTargetCount),
+        listAt(doneToday, target: onceADay, periodCount: belowTargetCount),
         tomorrowAtNine,
       );
       expect(
@@ -229,7 +228,7 @@ void main() {
           doneToday,
           DateTime(2026, 11, 9, 8),
           target: onceADay,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         tomorrowAtNine,
       );
@@ -252,7 +251,7 @@ void main() {
           skipped,
           anchor: anchor,
           target: belowTarget,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         tomorrowAtNine,
       );
@@ -262,7 +261,7 @@ void main() {
           DateTime(2026, 11, 9, 8),
           anchor: anchor,
           target: belowTarget,
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         todayAtNine,
       );
@@ -281,7 +280,7 @@ void main() {
           running,
           DateTime(2026, 11, 9, 8, 30),
           target: countTarget(),
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         isNull,
       );
@@ -290,16 +289,16 @@ void main() {
     test('is null when there is no repeat notification', () {
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [],
           startOfDay,
-          doneToday,
-          doneToday,
           DateTime(2026, 11, 9, 8),
         ),
         isNull,
       );
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [
             MemNotification.by(
               1,
@@ -309,8 +308,6 @@ void main() {
             ),
           ],
           startOfDay,
-          doneToday,
-          doneToday,
           DateTime(2026, 11, 9, 8),
         ),
         isNull,
@@ -327,6 +324,7 @@ void main() {
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
+          memWith(doneToday),
           [
             MemNotification.by(
               1,
@@ -336,8 +334,6 @@ void main() {
             ),
           ],
           dayStart,
-          doneToday,
-          doneToday,
           now,
         ),
         DateTime(2026, 11, 11, dayStart.hour, dayStart.minute),
@@ -387,7 +383,7 @@ void main() {
         listAt(
           doneToday,
           rates: [fourADay],
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         todayAtNine,
       );
@@ -398,7 +394,7 @@ void main() {
         listAt(
           endedAtTen,
           rates: [fourADay, everyTwoHours],
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         noon,
       );
@@ -407,7 +403,7 @@ void main() {
           endedAtTen,
           DateTime(2026, 11, 9, 10, 30),
           rates: [fourADay, everyTwoHours],
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         noon,
       );
@@ -427,7 +423,7 @@ void main() {
         listAt(
           endedAtTen,
           rates: [fourADay, everyNinetyMinutes],
-          todayCount: belowTargetCount,
+          periodCount: belowTargetCount,
         ),
         DateTime(2026, 11, 9, 11, 30),
       );
@@ -438,7 +434,7 @@ void main() {
         listAt(
           endedAtTen,
           rates: [fourADay, everyTwoHours],
-          todayCount: fourTimes,
+          periodCount: fourTimes,
         ),
         tomorrowAtNine,
       );
@@ -447,7 +443,7 @@ void main() {
           endedAtTen,
           DateTime(2026, 11, 9, 10, 30),
           rates: [fourADay, everyTwoHours],
-          todayCount: fourTimes,
+          periodCount: fourTimes,
         ),
         tomorrowAtNine,
       );
@@ -471,7 +467,7 @@ void main() {
           skipped,
           anchor: anchor,
           rates: [everyTwoDays],
-          todayCount: 0,
+          periodCount: 0,
         ),
         dayAfterSkip,
       );
@@ -480,7 +476,7 @@ void main() {
           endedAtTen,
           DateTime(2026, 11, 9, 11),
           rates: [everyTwoDays],
-          todayCount: 0,
+          periodCount: 0,
         ),
         dayAfterSkip,
       );

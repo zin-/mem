@@ -166,7 +166,7 @@ class NotificationClient {
               period: TodayActCount.period(clock, startOfDay),
               targets: _targetRepository,
             );
-            final todayCount = notify.dailyCount == null
+            final periodCount = notify.dailyCount == null
                 ? today?.value ?? 0
                 : await _actQueryService.countByMemIdAndPeriod(
                     mem.id!,
@@ -176,17 +176,18 @@ class NotificationClient {
             final atList = [
               ...mem.periodSchedules(startOfDay),
               MemNotifications.periodicScheduleOf(
-                mem,
+                mem.withActs(
+                  latestAct: latestAct,
+                  scheduleAnchorAct: scheduleAnchor,
+                ),
                 startOfDay,
                 await _memNotificationRepository
                     .ship(memId: mem.id!)
                     .then((v) => v.map((e) => e.toDomain())),
-                latestAct,
                 clock,
-                scheduleAnchor: scheduleAnchor,
                 target: today?.target,
                 rates: rates,
-                todayCount: todayCount,
+                periodCount: periodCount,
               )
             ].map((e) {
               _scheduleClient.receive(e);

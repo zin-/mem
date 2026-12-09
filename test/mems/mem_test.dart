@@ -1,8 +1,10 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
+import 'package:mem/framework/notifications/schedule.dart';
 import 'package:test/test.dart';
 
 void main() => group('Mem', () {
@@ -28,7 +30,7 @@ void main() => group('Mem', () {
         expect(mem.undone().scheduleAnchorAct, same(anchor));
       });
 
-      group('notifyAt', () {
+      group('dueAt', () {
         final startOfToday = DateTime(2024, 10, 12, 9, 0);
 
         test('uses period end when start is before today', () {
@@ -43,7 +45,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -60,7 +62,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 10),
           );
         });
@@ -74,7 +76,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], null)?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 15, 8),
           );
         });
@@ -96,7 +98,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications, null)?.at,
+            mem.dueAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 20, 10),
           );
         });
@@ -125,7 +127,7 @@ void main() => group('Mem', () {
           ];
 
           expect(
-            mem.notifyAt(startOfToday, notifications, mem.latestAct)?.at,
+            mem.dueAt(startOfToday, notifications)?.at,
             DateTime(2024, 10, 19, 9, 0),
           );
         });
@@ -155,10 +157,9 @@ void main() => group('Mem', () {
 
           expect(
             mem
-                .notifyAt(
+                .dueAt(
                   DateTime(2024, 10, 12),
                   notifications,
-                  mem.latestAct,
                 )
                 ?.at,
             DateTime(2024, 10, 13, 1, 2),
@@ -181,20 +182,17 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem
-                .notifyAt(
-                  startOfToday,
-                  [
-                    MemNotification.by(
-                      1,
-                      MemNotificationType.repeat,
-                      3600,
-                      'repeat at 01:00',
-                    ),
-                  ],
-                  mem.latestAct,
-                )
-                ?.at,
+            mem.dueAt(
+              startOfToday,
+              [
+                MemNotification.by(
+                  1,
+                  MemNotificationType.repeat,
+                  3600,
+                  'repeat at 01:00',
+                ),
+              ],
+            )?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -217,16 +215,16 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], mem.latestAct)?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 12, 15),
           );
           expect(
-            mem.notifyAt(startOfToday, null, mem.latestAct)?.at,
+            mem.dueAt(startOfToday, null)?.at,
             DateTime(2024, 10, 12, 15),
           );
         });
 
-        test('keeps notifyAt when a skipped act has no end', () {
+        test('keeps dueAt when a skipped act has no end', () {
           final mem = Mem(
             1,
             'm',
@@ -236,10 +234,42 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.notifyAt(startOfToday, [], mem.latestAct)?.at,
+            mem.dueAt(startOfToday, [])?.at,
             DateTime(2024, 10, 20, 10),
           );
         });
+      });
+
+      test('periodSchedules places an all-day period on the day boundary', () {
+        // 時。一日の開始。終日の開始通知はこの時刻
+        const startHour = 9;
+        // 分。開始は時ちょうど
+        const startMinute = 0;
+        // 時。終日の終了は、翌日の開始の1分前
+        const endHour = 8;
+        // 分。終日の終了は、翌日の開始の1分前
+        const endMinute = 59;
+        const startOfDay = TimeOfDay(hour: startHour, minute: startMinute);
+        final mem = Mem(
+          1,
+          'm',
+          null,
+          DateAndTimePeriod(
+            start: DateAndTime(2024, 10, 12),
+            end: DateAndTime(2024, 10, 15),
+          ),
+        );
+
+        final schedules = mem.periodSchedules(startOfDay).toList();
+
+        expect(
+          (schedules[0] as TimedSchedule).startAt,
+          DateTime(2024, 10, 12, startHour, startMinute),
+        );
+        expect(
+          (schedules[1] as TimedSchedule).startAt,
+          DateTime(2024, 10, 16, endHour, endMinute),
+        );
       });
     });
 

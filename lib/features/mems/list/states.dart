@@ -168,22 +168,14 @@ int compareMemListEntries(
       b.repeatedNotifications?.map((notification) => notification.toDomain());
 
   final timeOfThis = a
-      .toDomain()
-      .memListAt(
+      .dueAt(
         startOfToday,
-        memNotificationsOfA,
-        target: a.target,
-        rates: a.rates,
         periodCount: periodCountByMemId[a.id] ?? 0,
       )
       ?.at;
   final timeOfOther = b
-      .toDomain()
-      .memListAt(
+      .dueAt(
         startOfToday,
-        memNotificationsOfB,
-        target: b.target,
-        rates: b.rates,
         periodCount: periodCountByMemId[b.id] ?? 0,
       )
       ?.at;

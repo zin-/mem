@@ -99,6 +99,29 @@ void main() {
       expect(domain.scheduleAnchorAct, isNull);
     });
 
+    test('progressRates is empty when a legacy target is not a rate', () {
+      final entity = MemEntity(
+        10,
+        'm',
+        null,
+        null,
+        null,
+        DateTime(2024, 2, 1),
+        null,
+        null,
+        target: Target(
+          memId: 10,
+          targetType: TargetType.equalTo,
+          targetUnit: TargetUnit.count,
+          // 回。1 未満は Rate にならない
+          value: 0,
+          period: Period.aDay,
+        ),
+      );
+
+      expect(entity.progressRates, isEmpty);
+    });
+
     test('parent links default to unloaded and updatedWith keeps them', () {
       final unloaded = MemEntity(
         10,

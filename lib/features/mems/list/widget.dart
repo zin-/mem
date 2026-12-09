@@ -86,14 +86,10 @@ class _MemListWidget extends StatelessWidget {
                 ),
                 ...(hasActMemList[false] ?? [])
                     .groupListsBy(
-                      (element) => element.toDomain().memListSectionDate(
-                            startOfToday,
-                            element.repeatedNotifications?.map(
-                                (notification) => notification.toDomain()),
-                            target: element.target,
-                            rates: element.rates,
-                            todayCount: _periodCountByMemId[element.id] ?? 0,
-                          ),
+                      (element) => element.memListSectionDate(
+                        startOfToday,
+                        periodCount: _periodCountByMemId[element.id] ?? 0,
+                      ),
                     )
                     .entries
                     .sorted((a, b) => nullableCompare(a.key, b.key))
