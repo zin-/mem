@@ -15,13 +15,8 @@ import 'package:mem/values/colors.dart';
 
 class MemNotificationText extends ConsumerWidget {
   final int? _memId;
-  final DateTime? _listAt;
 
-  const MemNotificationText(
-    this._memId, {
-    DateTime? listAt,
-    super.key,
-  }) : _listAt = listAt;
+  const MemNotificationText(this._memId, {super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
@@ -38,12 +33,10 @@ class MemNotificationText extends ConsumerWidget {
                 const <MemNotification>[],
             ref.watch(preferenceProvider(startOfDayKey)),
             mem,
-            _listAt,
           );
         },
         {
           '_memId': _memId,
-          '_listAt': _listAt,
         },
       );
 }
@@ -52,13 +45,11 @@ class _MemNotificationText extends StatelessWidget {
   final Iterable<MemNotification> _notifications;
   final TimeOfDay _startOfDay;
   final MemEntity? _mem;
-  final DateTime? _listAt;
 
   const _MemNotificationText(
     this._notifications,
     this._startOfDay,
     this._mem,
-    this._listAt,
   );
 
   @override
@@ -88,8 +79,6 @@ class _MemNotificationText extends StatelessWidget {
               enables.whereType<RepeatMemNotification>().singleOrNull;
           final nDayMemNotification =
               enables.whereType<RepeatByNDayMemNotification>().singleOrNull;
-          final listAt = _listAt;
-          final shownAt = listAt ?? nextNotifyAt;
 
           return enables.isEmpty
               ? Text(
@@ -101,14 +90,11 @@ class _MemNotificationText extends StatelessWidget {
               : Wrap(
                   spacing: 4.0,
                   children: [
-                    if (repeatMemNotification != null && shownAt != null)
+                    if (repeatMemNotification != null && nextNotifyAt != null)
                       renderRepeatMemNotification(
                         context,
                         repeatMemNotification,
-                        shownAt,
-                        time: listAt == null
-                            ? null
-                            : TimeOfDay.fromDateTime(listAt),
+                        nextNotifyAt,
                       ),
                     if (nDayMemNotification != null)
                       renderRepeatByNDayMemNotification(
@@ -128,7 +114,6 @@ class _MemNotificationText extends StatelessWidget {
         {
           '_notifications': _notifications,
           '_startOfDay': _startOfDay,
-          '_listAt': _listAt,
         },
       );
 }
@@ -136,16 +121,14 @@ class _MemNotificationText extends StatelessWidget {
 Widget renderRepeatMemNotification(
   BuildContext context,
   RepeatMemNotification repeat,
-  DateTime at, {
-  TimeOfDay? time,
-}) =>
+  DateTime at,
+) =>
     v(
-      () => renderClockTime(context, time ?? repeat.timeOfDay!, at),
+      () => renderClockTime(context, repeat.timeOfDay!, at),
       {
         'context': context,
         'repeatMemNotification': repeat,
         'at': at,
-        'time': time,
       },
     );
 

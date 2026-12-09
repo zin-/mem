@@ -76,12 +76,18 @@ class MemListItemView extends ConsumerWidget {
                     periodCount: periodCount ?? 0,
                   )
                   ?.at;
+          final hasTime = listAt != null ||
+              (notifications?.any(
+                    (notification) =>
+                        notification.isEnabled() && notification.isRepeated(),
+                  ) ??
+                  false);
           return _render(
             _mem,
             () => showMemDetailPage(context, ref, memId),
             _mem.latestAct,
             status,
-            hasEnabledNotifications,
+            hasTime,
             target,
             rates,
             (rate) => _countAmount(memId, rate, periodCount, dayActs),
@@ -101,7 +107,7 @@ ListTile _render(
   void Function() onTap,
   Act? latestActByMem,
   MemStatus status,
-  bool hasEnabledNotifications,
+  bool hasTime,
   Target? target,
   Iterable<Rate> rates,
   ActCount? Function(Rate rate) count,
@@ -117,17 +123,16 @@ ListTile _render(
         tileColor: mem.isArchived ? secondaryGreyColor : null,
         trailing: TrailingIconButton.of(mem, status),
         subtitle: subtitle ??
-            (mem.period == null && !hasEnabledNotifications && listAt == null
+            (mem.period == null && !hasTime
                 ? null
                 : MemListItemSubtitle(mem.id as int, listAt)),
-        isThreeLine:
-            subtitle == null && mem.period != null && hasEnabledNotifications,
+        isThreeLine: subtitle == null && mem.period != null && hasTime,
       ),
       {
         'mem': mem,
         'latestActByMem': latestActByMem,
         'status': status,
-        'hasEnabledNotifications': hasEnabledNotifications,
+        'hasTime': hasTime,
         'target': target,
         'rates': rates,
         'listAt': listAt,
