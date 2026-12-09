@@ -7,7 +7,6 @@ import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
@@ -137,29 +136,16 @@ MemDueAt? _listDueAt(
   Target? target,
   Iterable<Rate> rates,
   int? periodCount,
-) {
-  final startOfToday = DateTimeExt.startOfToday(startOfDay);
-  if (_needsPeriodCount(target) && periodCount == null) {
-    return MemDueAt.from(
+) =>
+    MemDueAt.from(
       MemDueAt.of(
         mem: mem,
-        startOfToday: startOfToday,
+        startOfToday: DateTimeExt.startOfToday(startOfDay),
         memNotifications: notifications,
         target: target,
         rates: rates,
-      ).at,
+      ).atFor(periodCount),
     );
-  }
-  return mem.dueAt(
-    startOfToday,
-    notifications,
-    target: target,
-    rates: rates,
-    periodCount: periodCount ?? 0,
-  );
-}
-
-bool _needsPeriodCount(Target? target) => CountTarget.of(target, 0) != null;
 
 int? _periodCount(WidgetRef ref, int memId) {
   final counts = ref.watch(listPeriodCountByMemIdProvider);

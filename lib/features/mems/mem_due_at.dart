@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
@@ -294,6 +295,15 @@ class MemDueAtSchedule {
         _scheduledNotifications = scheduledNotifications,
         _target = target,
         _rates = rates;
+
+  DateTime? atFor(int? periodCount) {
+    // 取得前の 0 は未達になり、間隔の時刻へ変わる。件数が出るまでずらさない
+    const ignoredCount = 0;
+    if (periodCount == null && CountTarget.of(_target, ignoredCount) != null) {
+      return at;
+    }
+    return after(periodCount: periodCount ?? ignoredCount);
+  }
 
   DateTime? after({required int periodCount}) {
     final latestAct = _mem.latestAct;
