@@ -92,7 +92,9 @@ void main() {
       );
     });
 
-    test('nextRepeatNotifyAt uses schedule anchor period end', () {
+    test(
+        'nextRepeatNotifyAt uses the anchor start plus the day count when that day is today or later',
+        () {
       final notifications = [
         MemNotification.by(
           1,

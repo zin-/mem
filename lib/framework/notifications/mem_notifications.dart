@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -78,32 +77,21 @@ class MemNotifications {
           // 実行中は通知を消す。一覧の dueAt は期間のまま残す
           if (mem.latestAct?.isActive == true) return null;
 
-          final startOfToday = DateTimeExt.startOfToday(startOfDay, now);
-          final chosen = MemDueAt.of(
+          final schedule = MemDueAt.of(
             mem: mem,
-            startOfToday: startOfToday,
+            startOfToday: DateTimeExt.startOfToday(startOfDay, now),
             memNotifications: memNotifications,
             target: target,
             rates: rates,
-          ).chosen(periodCount: periodCount);
+          );
+          final chosen = schedule.chosen(periodCount: periodCount);
           if (chosen == null) return null;
 
           var notifyAt = chosen;
           while (notifyAt.isBefore(now)) {
             notifyAt = notifyAt.add(const Duration(days: 1));
           }
-
-          final repeatByDayOfWeekList = memNotifications
-              .where((e) => e.isEnabled() && e.isRepeatByDayOfWeek())
-              .map((e) => e.time)
-              .sorted((a, b) => a!.compareTo(b!));
-          if (repeatByDayOfWeekList.isNotEmpty) {
-            while (!repeatByDayOfWeekList.contains(notifyAt.weekday)) {
-              notifyAt = notifyAt.add(const Duration(days: 1));
-            }
-          }
-
-          return notifyAt;
+          return schedule.onSelectedWeekday(notifyAt);
         },
         {
           'mem': mem,

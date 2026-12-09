@@ -269,17 +269,7 @@ class MemDueAt {
               }
             }
 
-            final repeatByDayOfWeekList = enabled
-                .where((e) => e.isRepeatByDayOfWeek())
-                .map((e) => e.time)
-                .sorted((a, b) => a!.compareTo(b!));
-            if (repeatByDayOfWeekList.isNotEmpty) {
-              while (!repeatByDayOfWeekList.contains(notifyAt.weekday)) {
-                notifyAt = notifyAt.add(const Duration(days: 1));
-              }
-            }
-
-            return notifyAt;
+            return _onSelectedWeekday(notifyAt, enabled);
           }
         },
         {
@@ -288,6 +278,22 @@ class MemDueAt {
           'scheduleAnchor': scheduleAnchor,
         },
       );
+
+  static DateTime _onSelectedWeekday(
+    DateTime at,
+    Iterable<MemNotification> notifications,
+  ) {
+    final weekdays = notifications
+        .where((e) => e.isEnabled() && e.isRepeatByDayOfWeek())
+        .map((e) => e.time)
+        .sorted((a, b) => a!.compareTo(b!));
+    if (weekdays.isEmpty) return at;
+    var notifyAt = at;
+    while (!weekdays.contains(notifyAt.weekday)) {
+      notifyAt = notifyAt.add(const Duration(days: 1));
+    }
+    return notifyAt;
+  }
 
   static DateTime _onProcessingDay(DateTime startOfToday, TimeOfDay time) {
     final onStartDate = DateAndTime(
@@ -446,6 +452,11 @@ class MemDueAtSchedule {
         rates: _rates,
         periodCount: periodCount,
         latestAct: _mem.latestAct,
+      );
+
+  DateTime onSelectedWeekday(DateTime at) => MemDueAt._onSelectedWeekday(
+        at,
+        _scheduledNotifications ?? const <MemNotification>[],
       );
 
   DateTime? after({required int periodCount}) {
