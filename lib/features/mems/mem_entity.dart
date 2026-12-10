@@ -32,7 +32,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final int? parentMemId;
   final List<int> childMemIds;
 
-  // 未計算と、計算した結果が期限なしであることを区別する
   final Lazy<MemDueAt?> dueAt;
 
   @override
