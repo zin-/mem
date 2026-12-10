@@ -52,7 +52,7 @@ jobs:
         uses: ./.github/actions/install-dependencies
 
       - name: "Run build_runner"
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: "Build APK"
         run: flutter build apk --debug
