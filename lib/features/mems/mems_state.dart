@@ -1,13 +1,20 @@
 import 'package:collection/collection.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/settings/preference/keys.dart';
+import 'package:mem/features/settings/states.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/shared/entities_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -20,6 +27,9 @@ class MemEntities extends _$MemEntities
   final _latestActEpochs = <int, int>{};
 
   static const _initialLatestActEpoch = 0;
+
+  // 件。集計期間が無い mem は map に無い。回数目標も無いので、期限の選択には使われない
+  static const _absentPeriodCount = 0;
 
   @override
   Iterable<MemEntity> build() => v(() => []);
@@ -55,6 +65,7 @@ class MemEntities extends _$MemEntities
   Future<void> loadRepeatedNotifications(Iterable<int> memIds) => v(
         () async {
           await _upsertRepeatedNotifications(await _entitiesFor(memIds));
+          await _writeUncomputedDueAt(memIds);
         },
         {'memIds': memIds},
       );
@@ -105,6 +116,7 @@ class MemEntities extends _$MemEntities
           // 待っている間に次の refresh が進んでいれば、古い ship は棄てる
           if (_latestActEpoch(memId) != epoch) return;
           upsert([mem]);
+          await _rewriteDueAt(memId, epoch);
         },
         {'memId': memId},
       );
@@ -354,6 +366,89 @@ class MemEntities extends _$MemEntities
       scheduleAnchorAct: () => existing.scheduleAnchorAct,
     );
   }
+
+  // 通知が未取得のあいだは書かない。計算済みは withDueAt が残す
+  Future<void> _writeUncomputedDueAt(Iterable<int> memIds) async {
+    final pending = [
+      for (final id in memIds)
+        if (_entity(id) case final entity?)
+          if (!entity.dueAt.isComputed && entity.repeatedNotifications != null)
+            entity,
+    ];
+    if (pending.isEmpty) return;
+
+    final due = await _loadDueAt(pending);
+    final written = [
+      for (final entity in pending)
+        if (_entity(entity.id) case final latest?)
+          if (!latest.dueAt.isComputed && latest.repeatedNotifications != null)
+            latest.withDueAt(
+              due.startOfToday,
+              periodCount: _countFor(due.counts, latest.id),
+            ),
+    ];
+    if (written.isEmpty) return;
+    upsert(written);
+  }
+
+  // withDueAt は計算済みを残す。act のあとは取り直した回数で書き直す
+  Future<void> _rewriteDueAt(int memId, int epoch) async {
+    final entity = _entity(memId);
+    if (entity == null || entity.repeatedNotifications == null) return;
+
+    final due = await _loadDueAt([entity]);
+    if (_latestActEpoch(memId) != epoch) return;
+    final latest = _entity(memId);
+    if (latest == null || latest.repeatedNotifications == null) return;
+    upsert([
+      latest.updatedWith(
+        dueAt: () => Lazy.of(
+          latest.dueAtFor(
+            due.startOfToday,
+            periodCount: _countFor(due.counts, latest.id),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  Future<({DateTime startOfToday, Map<int, int> counts})> _loadDueAt(
+    Iterable<MemEntity> entities,
+  ) async {
+    final now = DateTime.now();
+    final startOfDay = ref.read(preferenceProvider(startOfDayKey));
+    return (
+      startOfToday: DateTimeExt.startOfToday(startOfDay, now),
+      counts: await _periodCounts(entities, now, startOfDay),
+    );
+  }
+
+  int _countFor(Map<int, int> counts, int id) =>
+      counts[id] ?? _absentPeriodCount;
+
+  Future<Map<int, int>> _periodCounts(
+    Iterable<MemEntity> entities,
+    DateTime now,
+    TimeOfDay startOfDay,
+  ) =>
+      ActQueryService().listPeriodCountsByMemId(
+        mems: [
+          for (final mem in entities)
+            if (ListPeriodCount.countedPeriod(
+              target: mem.target,
+              rates: mem.rates,
+              latestAct: mem.latestAct,
+              scheduleAnchorAct: mem.scheduleAnchorAct,
+              startOfDay: startOfDay,
+              now: now,
+            )
+                case final period?)
+              (
+                id: mem.id,
+                period: period,
+              ),
+        ],
+      );
 
   // ship は DueAt を含まない。計算済みの DueAt を後から来た ship で消さない
   MemEntity _keepingLoadedDueAt(MemEntity shipped) {
