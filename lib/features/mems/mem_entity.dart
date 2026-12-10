@@ -69,8 +69,8 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.parentsLoaded = false,
     this.parentMemId,
     this.childMemIds = const [],
-    Lazy<MemDueAt?>? dueAt,
-  }) : dueAt = dueAt ?? const Lazy<MemDueAt?>.uncomputed();
+    this.dueAt = const Lazy<MemDueAt?>.uncomputed(),
+  });
 
   Mem toDomain() => Mem(
         id,

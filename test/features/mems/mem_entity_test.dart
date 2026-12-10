@@ -228,7 +228,7 @@ void main() {
 
       MemEntity entity({
         List<MemNotificationEntity>? repeatedNotifications,
-        Lazy<MemDueAt?>? dueAt,
+        Lazy<MemDueAt?> dueAt = const Lazy<MemDueAt?>.uncomputed(),
       }) =>
           MemEntity(
             1,
