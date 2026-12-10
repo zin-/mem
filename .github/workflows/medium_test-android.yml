@@ -51,8 +51,8 @@ jobs:
       - name: "Install Dependencies"
         uses: ./.github/actions/install-dependencies
 
-      - name: "Run build_runner"
-        run: dart run build_runner build
+      - name: "Generate code"
+        uses: ./.github/actions/generate-code
 
       - name: "Build APK"
         run: flutter build apk --debug
