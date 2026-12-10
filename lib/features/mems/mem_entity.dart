@@ -64,9 +64,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.parentMemId,
     this.childMemIds = const [],
     Lazy<MemDueAt?>? dueAt,
-  }) :
-        // TODO 情報が全て揃っていれば、最初からdueAtを計算したい
-        dueAt = dueAt ?? const Lazy<MemDueAt?>.uncomputed();
+  }) : dueAt = dueAt ?? const Lazy<MemDueAt?>.uncomputed();
 
   Mem toDomain() => Mem(
         id,
@@ -88,6 +86,20 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         rates: rates,
         periodCount: periodCount,
       );
+
+  MemEntity withDueAt(
+    DateTime startOfToday, {
+    required int periodCount,
+  }) {
+    if (dueAt.isComputed) return this;
+    // 未取得の null を空として計算すると、通知なしになる
+    if (repeatedNotifications == null) return this;
+    return updatedWith(
+      dueAt: () => Lazy.of(
+        dueAtFor(startOfToday, periodCount: periodCount),
+      ),
+    );
+  }
 
   DateAndTime? memListSectionDate(
     DateTime startOfToday, {

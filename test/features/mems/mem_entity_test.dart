@@ -213,6 +213,65 @@ void main() {
       expect(noDue.dueAt, Lazy<MemDueAt?>.of(null));
     });
 
+    test(
+        'computes dueAt when notifications, start of today, and period count are present',
+        () {
+      // 一日の開始。期間の始まりより後なので、期限は終わりになる
+      final startOfToday = DateTime(2024, 10, 12, 9);
+      // 件。期間の回数目標は無いので、0 でも期限は期間の終わり
+      const periodCount = 0;
+      final period = DateAndTimePeriod(
+        start: DateAndTime(2024, 10, 10),
+        end: DateAndTime(2024, 10, 15, 14, 30),
+      );
+      final createdAt = DateTime(2024, 10, 1);
+
+      MemEntity entity({
+        List<MemNotificationEntity>? repeatedNotifications,
+        Lazy<MemDueAt?>? dueAt,
+      }) =>
+          MemEntity(
+            1,
+            'm',
+            null,
+            period,
+            null,
+            createdAt,
+            null,
+            null,
+            target: null,
+            repeatedNotifications: repeatedNotifications,
+            dueAt: dueAt,
+          );
+
+      DateTime? atOf(MemEntity mem) {
+        final dueAt = mem.dueAt;
+        if (dueAt is! Computed<MemDueAt?>) return null;
+        return dueAt.value?.at;
+      }
+
+      final loaded = entity(repeatedNotifications: const []);
+      expect(loaded.dueAt, Lazy<MemDueAt?>.uncomputed());
+
+      expect(
+        entity().withDueAt(startOfToday, periodCount: periodCount).dueAt,
+        Lazy<MemDueAt?>.uncomputed(),
+      );
+
+      final computed = loaded.withDueAt(startOfToday, periodCount: periodCount);
+      expect(atOf(computed), DateTime(2024, 10, 15, 14, 30));
+
+      // 時刻。あとから計算しても、渡した計算済みの期限を残す
+      final held = Lazy<MemDueAt?>.of(MemDueAt.from(DateTime(2024, 10, 12, 9)));
+      expect(
+        entity(
+          repeatedNotifications: const [],
+          dueAt: held,
+        ).withDueAt(startOfToday, periodCount: periodCount).dueAt,
+        held,
+      );
+    });
+
     test('MemViewData updatedWith updates period', () {
       final viewData = MemViewData.fromEntity(
         savedMem(
