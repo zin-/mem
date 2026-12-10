@@ -6,6 +6,7 @@ import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -69,7 +70,7 @@ void main() {
       Iterable<MemNotification>? notifications,
     }) async {
       final mem = await loadMem(memId);
-      return MemNotification.nextNotifyAt(
+      return MemDueAt.nextNotifyAt(
         notifications ?? repeatByNDayNotifications,
         startOfToday,
         mem.resolvedScheduleAnchor,

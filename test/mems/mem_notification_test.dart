@@ -1,5 +1,6 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -121,7 +122,7 @@ void main() => group(_name, () {
                       ', ${c?.message ?? "null"}'
                       ', ${act.key}'
                       '.', () {
-                    final result = MemNotification.nextNotifyAt(
+                    final result = MemDueAt.nextNotifyAt(
                         [a, b, c].whereType<MemNotification>(),
                         startOfToday,
                         act.value);
@@ -159,7 +160,7 @@ void main() => group(_name, () {
             required Act? latestAct,
             Act? scheduleAnchorAct,
           }) =>
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 notifications,
                 startOfToday,
                 scheduleAnchorForNotifications(
@@ -268,7 +269,7 @@ void main() => group(_name, () {
 
           test('disabled notifications are ignored', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 [
                   MemNotification.by(
                     0,
@@ -365,7 +366,7 @@ void main() => group(_name, () {
 
           test('uses n when the repeatByNDay row is gone', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 todayAct(),
@@ -374,7 +375,7 @@ void main() => group(_name, () {
               startOfToday.add(const Duration(days: twoDays)),
             );
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 null,
@@ -386,7 +387,7 @@ void main() => group(_name, () {
 
           test('uses the largest n when several one-count day rates exist', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 const [],
                 startOfToday,
                 todayAct(),
@@ -398,7 +399,7 @@ void main() => group(_name, () {
 
           test('keeps a longer repeatByNDay than a one-day rate', () {
             expect(
-              MemNotification.nextNotifyAt(
+              MemDueAt.nextNotifyAt(
                 [
                   MemNotification.by(
                     0,
@@ -414,6 +415,82 @@ void main() => group(_name, () {
               startOfToday.add(const Duration(days: fiveDays)),
             );
           });
+        });
+
+        group('missed condition day stays on each calculated day', () {
+          // 日。2日ごと。条件日は基準にこの日数を一度足した日
+          const everyTwoDays = 2;
+          // 日。基準が3日前なら、条件日は昨日
+          const threeDaysAgo = 3;
+          // 日。基準が昨日なら、条件日は明日
+          const yesterday = 1;
+
+          final everyTwoDaysNotification = [
+            MemNotification.by(
+              0,
+              MemNotificationType.repeatByNDay,
+              everyTwoDays,
+              'repeat by 2 day',
+            ),
+          ];
+
+          Act finishedDaysBefore(int days) {
+            final at = DateAndTime.from(startOfToday).subtract(
+              Duration(days: days),
+            );
+            return Act.by(0, startWhen: at, endWhen: at);
+          }
+
+          test(
+            'shows each calculated day after the every-two-days condition has passed',
+            () {
+              final missedAnchor = finishedDaysBefore(threeDaysAgo);
+              final anchorDay = missedAnchor.period!.start!.dateTime;
+              // 間隔をもう一度足した次の周期。条件日は一度だけ
+              final nextCycle = DateTime(
+                anchorDay.year,
+                anchorDay.month,
+                anchorDay.day + everyTwoDays + everyTwoDays,
+              );
+              final onMissedDay = MemDueAt.nextNotifyAt(
+                everyTwoDaysNotification,
+                startOfToday,
+                missedAnchor,
+              );
+
+              expect(onMissedDay, startOfToday);
+              expect(onMissedDay, isNot(nextCycle));
+
+              // 日。基準の act を変えないまま、計算の起点を一日進める
+              const nextCalculatedDay = 1;
+              final nextDay = startOfToday.add(
+                const Duration(days: nextCalculatedDay),
+              );
+              expect(
+                MemDueAt.nextNotifyAt(
+                  everyTwoDaysNotification,
+                  nextDay,
+                  missedAnchor,
+                ),
+                nextDay,
+              );
+
+              final recentAnchor = finishedDaysBefore(yesterday);
+              final recentDay = recentAnchor.period!.start!.dateTime;
+              expect(
+                MemDueAt.nextNotifyAt(
+                  everyTwoDaysNotification,
+                  startOfToday,
+                  recentAnchor,
+                ),
+                DateTime(
+                  recentDay.year,
+                  recentDay.month,
+                  recentDay.day + everyTwoDays,
+                ),
+              );
+            },
+          );
         });
       });
     });
