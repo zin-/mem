@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
@@ -8,6 +9,7 @@ import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/targets/target.dart';
@@ -160,6 +162,55 @@ void main() {
       expect(updated.parentsLoaded, isTrue);
       expect(updated.parentMemId, 3);
       expect(updated.childMemIds, [4, 5]);
+    });
+
+    test('dueAt defaults to uncomputed and updatedWith keeps a computed dueAt',
+        () {
+      final unloaded = MemEntity(
+        10,
+        'before',
+        null,
+        null,
+        null,
+        DateTime(2024, 2, 1),
+        DateTime(2024, 2, 2),
+        null,
+        target: null,
+      );
+      expect(unloaded.dueAt, Lazy<MemDueAt?>.uncomputed());
+
+      final fromTuple = MemEntity.fromTuple(
+        _FakeMemRow(
+          id: 4,
+          name: 'tuple',
+          doneAt: null,
+          notifyOn: null,
+          notifyAt: null,
+          endOn: null,
+          endAt: null,
+          createdAt: DateTime(2024, 4, 1),
+          updatedAt: null,
+          archivedAt: null,
+        ),
+      );
+      expect(fromTuple.dueAt, Lazy<MemDueAt?>.uncomputed());
+
+      // 時刻。この 9:00 を計算済みの期限として、名前だけの更新のあとも残す
+      final dueAt = MemDueAt.from(DateTime(2024, 10, 12, 9))!;
+      final held = Lazy<MemDueAt?>.of(dueAt);
+      final loaded = unloaded.updatedWith(dueAt: () => held);
+      final renamed = loaded.updatedWith(
+        update: (mem) => Mem(mem.id, 'after', mem.doneAt, mem.period),
+      );
+
+      expect(renamed.name, 'after');
+      expect(renamed.dueAt, held);
+
+      final noDue = loaded.updatedWith(
+        dueAt: () => Lazy<MemDueAt?>.of(null),
+      );
+
+      expect(noDue.dueAt, Lazy<MemDueAt?>.of(null));
     });
 
     test('MemViewData updatedWith updates period', () {

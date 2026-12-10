@@ -26,7 +26,8 @@ class MemEntities extends _$MemEntities
 
   @override
   Iterable<MemEntity> upsert(Iterable<MemEntity> entities) => super.upsert([
-        for (final entity in entities) _keepingLoadedParents(entity),
+        for (final entity in entities)
+          _keepingLoadedDueAt(_keepingLoadedParents(entity)),
       ]);
 
   Future<void> loadMemList({bool? archived, bool? done}) => v(
@@ -352,6 +353,15 @@ class MemEntities extends _$MemEntities
       latestAct: () => existing.latestAct,
       scheduleAnchorAct: () => existing.scheduleAnchorAct,
     );
+  }
+
+  // ship は DueAt を含まない。計算済みの DueAt を後から来た ship で消さない
+  MemEntity _keepingLoadedDueAt(MemEntity shipped) {
+    if (shipped.dueAt.isComputed) return shipped;
+    final existing = _entity(shipped.id);
+    final kept = existing?.dueAt;
+    if (kept == null || !kept.isComputed) return shipped;
+    return shipped.updatedWith(dueAt: () => kept);
   }
 
   // ship は親リンクを含まない。取得済みのリンクを後から来た ship で消さない

@@ -7,9 +7,11 @@ import 'package:mem/features/mem_notifications/mem_notification_repository.dart'
 import 'package:mem/features/mem_parents/mem_parent.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
+import '../../entity_factories.dart';
 import 'list/helpers.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
@@ -20,6 +22,7 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -314,5 +317,43 @@ void main() {
 
     await notifier().removeMem(child.id, []);
     expect(parentIds(), isEmpty);
+  });
+
+  test('ship upsert keeps a computed dueAt, including when there is none', () {
+    // 時刻。この 9:00 を計算済みの期限として、ship のあとも残す
+    final dueAt = MemDueAt.from(DateTime(2024, 10, 12, 9))!;
+    final held = Lazy<MemDueAt?>.of(dueAt);
+    final none = Lazy<MemDueAt?>.of(null);
+    notifier().upsert([
+      savedMem(id: 1, name: 'with-due').updatedWith(dueAt: () => held),
+      savedMem(id: 2, name: 'no-due').updatedWith(dueAt: () => none),
+    ]);
+
+    notifier().upsert([
+      savedMem(id: 1, name: 'shipped-with-due'),
+      savedMem(id: 2, name: 'shipped-no-due'),
+    ]);
+
+    final keptDue = cachedMem(1);
+    expect(keptDue.name, 'shipped-with-due');
+    expect(keptDue.dueAt, held);
+
+    final keptNone = cachedMem(2);
+    expect(keptNone.name, 'shipped-no-due');
+    expect(keptNone.dueAt, none);
+
+    // 時刻。9:00 とは別なので、載っている計算が置き換わる
+    final replacedAt = MemDueAt.from(DateTime(2024, 10, 12, 15))!;
+    final replaced = Lazy<MemDueAt?>.of(replacedAt);
+    notifier().upsert([
+      savedMem(id: 1, name: 'replaced').updatedWith(dueAt: () => replaced),
+    ]);
+
+    final replacedMem = cachedMem(1);
+    expect(replacedMem.name, 'replaced');
+    expect(replacedMem.dueAt, replaced);
+
+    notifier().upsert([savedMem(id: 3, name: 'uncomputed')]);
+    expect(cachedMem(3).dueAt, Lazy<MemDueAt?>.uncomputed());
   });
 }

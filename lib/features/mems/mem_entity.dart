@@ -11,6 +11,7 @@ import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/repository/entity.dart';
 import 'package:mem/framework/view/identifiable.dart';
 
@@ -30,6 +31,9 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final bool parentsLoaded;
   final int? parentMemId;
   final List<int> childMemIds;
+
+  // 未計算と、計算した結果が期限なしであることを区別する
+  final Lazy<MemDueAt?> dueAt;
 
   @override
   final int id;
@@ -60,7 +64,10 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.parentsLoaded = false,
     this.parentMemId,
     this.childMemIds = const [],
-  });
+    Lazy<MemDueAt?>? dueAt,
+  }) :
+        // TODO 情報が全て揃っていれば、最初からdueAtを計算したい
+        dueAt = dueAt ?? const Lazy<MemDueAt?>.uncomputed();
 
   Mem toDomain() => Mem(
         id,
@@ -71,7 +78,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         scheduleAnchorAct: scheduleAnchorAct,
       );
 
-  MemDueAt? dueAt(
+  MemDueAt? dueAtFor(
     DateTime startOfToday, {
     required int periodCount,
   }) =>
@@ -87,7 +94,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     DateTime startOfToday, {
     required int periodCount,
   }) =>
-      dueAt(
+      dueAtFor(
         startOfToday,
         periodCount: periodCount,
       )?.sectionDate(startOfToday, _repeatedNotifications());
@@ -124,6 +131,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     bool Function()? parentsLoaded,
     int? Function()? parentMemId,
     List<int> Function()? childMemIds,
+    Lazy<MemDueAt?> Function()? dueAt,
   }) {
     final updated = update == null ? toDomain() : update(toDomain());
     return MemEntity(
@@ -149,6 +157,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
           parentsLoaded == null ? this.parentsLoaded : parentsLoaded(),
       parentMemId: parentMemId == null ? this.parentMemId : parentMemId(),
       childMemIds: childMemIds == null ? this.childMemIds : childMemIds(),
+      dueAt: dueAt == null ? this.dueAt : dueAt(),
     );
   }
 

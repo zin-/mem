@@ -17,7 +17,7 @@ class MemsByDueAt {
         continue;
       }
       final dueAt = mem
-          .dueAt(
+          .dueAtFor(
             startOfToday,
             periodCount: periodCountByMemId[mem.id] ?? 0,
           )
