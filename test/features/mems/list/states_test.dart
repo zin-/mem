@@ -12,8 +12,10 @@ import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/targets/rate.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -58,7 +60,6 @@ void main() {
         compareMemListEntries(
           later,
           earlier,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -72,7 +73,6 @@ void main() {
         compareMemListEntries(
           archived,
           normal,
-          startOfToday: startOfToday,
         ),
         greaterThan(0),
       );
@@ -80,7 +80,6 @@ void main() {
         compareMemListEntries(
           normal,
           archived,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -94,7 +93,6 @@ void main() {
         compareMemListEntries(
           done,
           notDone,
-          startOfToday: startOfToday,
         ),
         greaterThan(0),
       );
@@ -102,7 +100,6 @@ void main() {
         compareMemListEntries(
           notDone,
           done,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -112,17 +109,18 @@ void main() {
       final notifications = [
         savedRepeatAtHourNotification(id: 1, memId: 2, hour: 10),
       ];
+      // 件。回数目標が無いので、通知の時刻が期限になる
+      const noPeriodCount = 0;
       final withNotify = withSavedNotifications(
         finishedMem(id: 2),
         notifications,
-      );
+      ).withDueAt(startOfToday, periodCount: noPeriodCount);
       final withoutNotify = finishedMem(id: 1);
 
       expect(
         compareMemListEntries(
           withNotify,
           withoutNotify,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -130,7 +128,6 @@ void main() {
         compareMemListEntries(
           withoutNotify,
           withNotify,
-          startOfToday: startOfToday,
         ),
         greaterThan(0),
       );
@@ -150,7 +147,6 @@ void main() {
         compareMemListEntries(
           withAfter,
           withoutAfter,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -158,9 +154,47 @@ void main() {
         compareMemListEntries(
           withoutAfter,
           withAfter,
-          startOfToday: startOfToday,
         ),
         greaterThan(0),
+      );
+    });
+
+    test('orders by the held due time', () {
+      // 時。一日の開始 9 時より前なので、再計算すると翌日 8 時になる
+      const beforeStartOfDay = 8;
+      // 時。再計算すると当日 10 時になり、載っている翌日より前に出る
+      const afterStartOfDay = 10;
+      final earlier = finishedMem(id: 2).updatedWith(
+        repeatedNotifications: () => [
+          repeatAtHourNotificationEntity(
+            id: 1,
+            memId: 2,
+            hour: beforeStartOfDay,
+          ),
+        ],
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, beforeStartOfDay)),
+        ),
+      );
+      final later = finishedMem(id: 1).updatedWith(
+        repeatedNotifications: () => [
+          repeatAtHourNotificationEntity(
+            id: 2,
+            memId: 1,
+            hour: afterStartOfDay,
+          ),
+        ],
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 13, afterStartOfDay)),
+        ),
+      );
+
+      expect(
+        compareMemListEntries(
+          earlier,
+          later,
+        ),
+        lessThan(0),
       );
     });
 
@@ -172,7 +206,6 @@ void main() {
         compareMemListEntries(
           memA,
           memB,
-          startOfToday: startOfToday,
         ),
         lessThan(0),
       );
@@ -504,6 +537,34 @@ void main() {
       expect(sectionDate, DateAndTime(2024, 10, 19));
     });
 
+    test('section date uses the held due time', () {
+      // 時。通知は 15 時。載っている 8 時は一日の開始より前なので、見出しは前日
+      const heldHour = 8;
+      const notificationHour = 15;
+      final mem = savedMem(
+        id: 1,
+        name: 'Held morning',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      ).updatedWith(
+        repeatedNotifications: () => [
+          repeatAtHourNotificationEntity(
+            id: 1,
+            memId: 1,
+            hour: notificationHour,
+          ),
+        ],
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 11),
+      );
+    });
+
     test('skip alone on today is not grouped under skip day section', () {
       final notifications = [
         MemNotification.by(
@@ -726,6 +787,8 @@ void main() {
         savedRepeatAtHourNotification(id: 1, memId: 2, hour: notifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 1, hour: laterNotifyHour),
       ];
+      // 件。回数目標が無いので、通知の時刻が期限になる
+      const noPeriodCount = 0;
       final reached = withSavedNotifications(
         entity(
           id: 2,
@@ -738,7 +801,7 @@ void main() {
           ),
         ),
         notifications,
-      );
+      ).withDueAt(startOfToday, periodCount: dailyTargetValue);
       final stillToday = withSavedNotifications(
         savedMem(
           id: 1,
@@ -747,14 +810,12 @@ void main() {
           updatedAt: DateTime(2024, 10, 1),
         ),
         notifications,
-      );
+      ).withDueAt(startOfToday, periodCount: noPeriodCount);
 
       expect(
         compareMemListEntries(
           reached,
           stillToday,
-          startOfToday: startOfToday,
-          periodCountByMemId: {2: dailyTargetValue},
         ),
         lessThan(0),
       );
@@ -825,6 +886,8 @@ void main() {
         savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
+      // 件。回数目標が無いので、通知の時刻が期限になる
+      const noPeriodCount = 0;
       final reached = withSavedNotifications(
         entity(
           id: 1,
@@ -836,7 +899,7 @@ void main() {
           ),
         ),
         notifications,
-      );
+      ).withDueAt(startOfToday, periodCount: weeklyTargetValue);
       final stillToday = withSavedNotifications(
         savedMem(
           id: 2,
@@ -845,14 +908,12 @@ void main() {
           updatedAt: DateTime(2024, 10, 1),
         ),
         notifications,
-      );
+      ).withDueAt(startOfToday, periodCount: noPeriodCount);
 
       expect(
         compareMemListEntries(
           reached,
           stillToday,
-          startOfToday: startOfToday,
-          periodCountByMemId: {1: weeklyTargetValue},
         ),
         greaterThan(0),
       );
@@ -951,21 +1012,16 @@ void main() {
       final early = withSavedNotifications(
         entity(id: 2, end: end, target: weekly(2)),
         notifications,
-      );
+      ).withDueAt(start, periodCount: weeklyTargetValue);
       final later = withSavedNotifications(
         entity(id: 1, end: end, target: weekly(1)),
         notifications,
-      );
+      ).withDueAt(start, periodCount: weeklyTargetValue);
 
       expect(
         compareMemListEntries(
           early,
           later,
-          startOfToday: start,
-          periodCountByMemId: {
-            1: weeklyTargetValue,
-            2: weeklyTargetValue,
-          },
         ),
         lessThan(0),
       );
@@ -1016,13 +1072,14 @@ void main() {
         ),
         notifications,
       );
-      const counts = {1: belowDailyTarget, 2: belowDailyTarget};
+      final earlierHeld =
+          earlier.withDueAt(startOfToday, periodCount: belowDailyTarget);
+      final laterHeld =
+          later.withDueAt(startOfToday, periodCount: belowDailyTarget);
 
       final listed = compareMemListEntries(
-        earlier,
-        later,
-        startOfToday: startOfToday,
-        periodCountByMemId: counts,
+        earlierHeld,
+        laterHeld,
       );
       final byDueAt = earlier
           .toDomain()

@@ -23,13 +23,10 @@ class MemListWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
           final mems = ref.watch(memListProvider);
-          final periodCountByMemId =
-              ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
 
           return _MemListWidget(
             _scrollController,
             mems,
-            periodCountByMemId,
             ref.watch(preferenceProvider(startOfDayKey)),
             () async {
               ref.invalidate(loadMemListProvider);
@@ -43,14 +40,12 @@ class MemListWidget extends ConsumerWidget {
 class _MemListWidget extends StatelessWidget {
   final ScrollController _scrollController;
   final List<MemEntity> _memList;
-  final Map<int, int> _periodCountByMemId;
   final TimeOfDay _startOfDay;
   final Future<void> Function() _onRefresh;
 
   const _MemListWidget(
     this._scrollController,
     this._memList,
-    this._periodCountByMemId,
     this._startOfDay,
     this._onRefresh,
   );
@@ -86,10 +81,7 @@ class _MemListWidget extends StatelessWidget {
                 ),
                 ...(hasActMemList[false] ?? [])
                     .groupListsBy(
-                      (element) => element.memListSectionDate(
-                        startOfToday,
-                        periodCount: _periodCountByMemId[element.id] ?? 0,
-                      ),
+                      (element) => element.memListSectionDate(startOfToday),
                     )
                     .entries
                     .sorted((a, b) => nullableCompare(a.key, b.key))

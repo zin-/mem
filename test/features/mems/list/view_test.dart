@@ -173,9 +173,15 @@ void main() {
           'sticky header uses previous day when repeat time is before start-of-day',
           (tester) async {
         final notification = _savedRepeatAtHour(301, 1, 8);
-        final saved = _savedMem(1, 'Repeat before 9').updatedWith(
-          repeatedNotifications: () => [notification.toEntityV2()],
-        );
+        // 一日の開始。8 時の繰り返しはこれより前なので、載せる期限は翌日の 8 時になる
+        final startOfToday = DateTime(2024, 10, 12, 9);
+        // 件。回数目標が無いので、通知の時刻が期限になる
+        const noPeriodCount = 0;
+        final saved = _savedMem(1, 'Repeat before 9')
+            .updatedWith(
+              repeatedNotifications: () => [notification.toEntityV2()],
+            )
+            .withDueAt(startOfToday, periodCount: noPeriodCount);
         final entity = saved;
         final scrollController = ScrollController();
         addTearDown(scrollController.dispose);

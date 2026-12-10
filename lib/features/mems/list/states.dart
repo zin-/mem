@@ -5,7 +5,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
@@ -110,24 +109,9 @@ class MemList extends _$MemList {
         () {
           ref.listen(loadMemListProvider, (_, __) {});
 
-          final startOfToday = DateTimeExt.startOfToday(
-            ref.watch(preferenceProvider(startOfDayKey)),
-          );
-
           final filtered = ref.watch(_filteredMemsProvider);
-          final periodCountByMemId =
-              ref.watch(listPeriodCountByMemIdProvider).value ?? const {};
 
-          return filtered
-              .sorted(
-                (a, b) => compareMemListEntries(
-                  a,
-                  b,
-                  startOfToday: startOfToday,
-                  periodCountByMemId: periodCountByMemId,
-                ),
-              )
-              .toList();
+          return filtered.sorted(compareMemListEntries).toList();
         },
       );
 }
@@ -136,10 +120,8 @@ class MemList extends _$MemList {
 // Memごとの次の時間？を導出しておき、比較自体は単純いすることが望ましい
 int compareMemListEntries(
   MemEntity a,
-  MemEntity b, {
-  required DateTime startOfToday,
-  Map<int, int> periodCountByMemId = const {},
-}) {
+  MemEntity b,
+) {
   final latestActOfA = a.latestAct;
   final latestActOfB = b.latestAct;
 
@@ -167,18 +149,8 @@ int compareMemListEntries(
   final memNotificationsOfB =
       b.repeatedNotifications?.map((notification) => notification.toDomain());
 
-  final timeOfThis = a
-      .dueAtFor(
-        startOfToday,
-        periodCount: periodCountByMemId[a.id] ?? 0,
-      )
-      ?.at;
-  final timeOfOther = b
-      .dueAtFor(
-        startOfToday,
-        periodCount: periodCountByMemId[b.id] ?? 0,
-      )
-      ?.at;
+  final timeOfThis = a.computedDueAt?.at;
+  final timeOfOther = b.computedDueAt?.at;
 
   if (timeOfThis != null || timeOfOther != null) {
     if (timeOfThis == null) {

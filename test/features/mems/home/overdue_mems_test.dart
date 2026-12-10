@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/home/overdue_mems.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
@@ -14,6 +16,18 @@ void main() {
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
 
+  // 件。回数目標が無いので、期限は期間の開始のまま
+  const noPeriodCount = 0;
+
+  MemEntity held(MemEntity mem, {int periodCount = noPeriodCount}) {
+    final ready = mem.repeatedNotifications == null
+        ? mem.updatedWith(
+            repeatedNotifications: () => const [],
+          )
+        : mem;
+    return ready.withDueAt(startOfToday, periodCount: periodCount);
+  }
+
   MemEntity at(
     int id,
     DateTime when, {
@@ -21,16 +35,18 @@ void main() {
     DateTime? archivedAt,
     Act? latestAct,
   }) =>
-      savedMem(
-        id: id,
-        name: 'Mem $id',
-        createdAt: createdAt,
-        updatedAt: createdAt,
-        notifyOn: when,
-        notifyAt: when,
-        doneAt: doneAt,
-        archivedAt: archivedAt,
-        latestAct: latestAct,
+      held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+          doneAt: doneAt,
+          archivedAt: archivedAt,
+          latestAct: latestAct,
+        ),
       );
 
   MemEntity plain(int id) => savedMem(
@@ -42,14 +58,11 @@ void main() {
 
   List<int> ids(
     Iterable<MemEntity> mems, [
-    Map<int, int> periodCountByMemId = const {},
     Set<int> excludeMemIds = const {},
   ]) =>
       overdueMems(
         mems,
         now: now,
-        startOfToday: startOfToday,
-        periodCountByMemId: periodCountByMemId,
         excludeMemIds: excludeMemIds,
       ).map((mem) => mem.id).toList();
 
@@ -104,6 +117,19 @@ void main() {
       );
     });
 
+    test('uses the held due time', () {
+      // 時。期間は now より後。載っている期限は now より前なので、期限切れに残る
+      const heldHour = 8;
+      const periodHour = 15;
+      final mem = at(1, DateTime(2024, 10, 12, periodHour)).updatedWith(
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(ids([mem]), [1]);
+    });
+
     test('orders the same dueAt by ascending id', () {
       final when = DateTime(2024, 10, 12, 8);
 
@@ -144,18 +170,22 @@ void main() {
         );
 
         expect(
-          ids(
-            [dailyCountMem],
-            {1: belowDailyTarget},
-          ),
+          ids([
+            dailyCountMem.withDueAt(
+              startOfToday,
+              periodCount: belowDailyTarget,
+            ),
+          ]),
           // end 09:30 + 2h → 11:30, before now
           [1],
         );
         expect(
-          ids(
-            [dailyCountMem],
-            {1: dailyTarget},
-          ),
+          ids([
+            dailyCountMem.withDueAt(
+              startOfToday,
+              periodCount: dailyTarget,
+            ),
+          ]),
           // reached → schedule anchor pushes to tomorrow 09:00
           isEmpty,
         );
@@ -187,7 +217,6 @@ void main() {
             at(4, DateTime(2024, 10, 12, 5)),
             at(3, DateTime(2024, 10, 12, 6)),
           ],
-          const {},
           excludeMemIds,
         ),
         [4, 3],

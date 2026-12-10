@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
@@ -14,21 +16,35 @@ void main() {
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
 
+  // 件。回数目標が無いので、期限は期間か通知の時刻になる
+  const noPeriodCount = 0;
+
+  MemEntity held(MemEntity mem, {int periodCount = noPeriodCount}) {
+    final ready = mem.repeatedNotifications == null
+        ? mem.updatedWith(
+            repeatedNotifications: () => const [],
+          )
+        : mem;
+    return ready.withDueAt(startOfToday, periodCount: periodCount);
+  }
+
   MemEntity at(
     int id,
     DateTime when, {
     DateTime? doneAt,
     DateTime? archivedAt,
   }) =>
-      savedMem(
-        id: id,
-        name: 'Mem $id',
-        createdAt: createdAt,
-        updatedAt: createdAt,
-        notifyOn: when,
-        notifyAt: when,
-        doneAt: doneAt,
-        archivedAt: archivedAt,
+      held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+          doneAt: doneAt,
+          archivedAt: archivedAt,
+        ),
       );
 
   MemEntity plain(int id) => savedMem(
@@ -40,14 +56,11 @@ void main() {
 
   List<int> ids(
     Iterable<MemEntity> mems, [
-    Map<int, int> periodCountByMemId = const {},
     Set<int> excludeMemIds = const {},
   ]) =>
       upcomingMems(
         mems,
         now: now,
-        startOfToday: startOfToday,
-        periodCountByMemId: periodCountByMemId,
         excludeMemIds: excludeMemIds,
       ).map((mem) => mem.id).toList();
 
@@ -56,11 +69,13 @@ void main() {
       expect(
         ids([
           at(1, DateTime(2024, 10, 12, 15)),
-          plain(2).updatedWith(
-            repeatedNotifications: () => [
-              savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13)
-                  .toEntityV2(),
-            ],
+          held(
+            plain(2).updatedWith(
+              repeatedNotifications: () => [
+                savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13)
+                    .toEntityV2(),
+              ],
+            ),
           ),
           at(4, DateTime(2024, 10, 12, 16)),
           at(3, DateTime(2024, 10, 12, 14)),
@@ -104,6 +119,19 @@ void main() {
         ]),
         [3],
       );
+    });
+
+    test('uses the held due time', () {
+      // 時。期間は now より前。載っている期限は now 以降なので、これからに残る
+      const heldHour = 15;
+      const periodHour = 8;
+      final mem = at(1, DateTime(2024, 10, 12, periodHour)).updatedWith(
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(ids([mem]), [1]);
     });
 
     test('orders the same dueAt by ascending id', () {
@@ -158,18 +186,24 @@ void main() {
         final laterToday = at(2, DateTime(2024, 10, 12, 15));
 
         expect(
-          ids(
-            [dailyCountMem, laterToday],
-            {1: belowDailyTarget},
-          ),
+          ids([
+            dailyCountMem.withDueAt(
+              startOfToday,
+              periodCount: belowDailyTarget,
+            ),
+            laterToday,
+          ]),
           // below target → same-day interval (12:00) before laterToday (15:00)
           [1, 2],
         );
         expect(
-          ids(
-            [dailyCountMem, laterToday],
-            {1: dailyTarget},
-          ),
+          ids([
+            dailyCountMem.withDueAt(
+              startOfToday,
+              periodCount: dailyTarget,
+            ),
+            laterToday,
+          ]),
           // reached → schedule anchor pushes to tomorrow 09:00
           [2, 1],
         );
@@ -200,7 +234,6 @@ void main() {
             at(4, DateTime(2024, 10, 12, 16)),
             at(5, DateTime(2024, 10, 12, 17)),
           ],
-          const {},
           excludeMemIds,
         ),
         [2, 3, 4],

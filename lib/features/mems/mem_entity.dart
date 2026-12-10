@@ -45,6 +45,12 @@ class MemEntity implements Entity<int>, Identifiable<int> {
 
   bool get isArchived => archivedAt != null;
 
+  MemDueAt? get computedDueAt {
+    final held = dueAt;
+    if (held is Computed<MemDueAt?>) return held.value;
+    return null;
+  }
+
   MemEntity(
     this.id,
     this.name,
@@ -101,14 +107,8 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     );
   }
 
-  DateAndTime? memListSectionDate(
-    DateTime startOfToday, {
-    required int periodCount,
-  }) =>
-      dueAtFor(
-        startOfToday,
-        periodCount: periodCount,
-      )?.sectionDate(startOfToday, _repeatedNotifications());
+  DateAndTime? memListSectionDate(DateTime startOfToday) =>
+      computedDueAt?.sectionDate(startOfToday, _repeatedNotifications());
 
   Iterable<MemNotification>? _repeatedNotifications() =>
       repeatedNotifications?.map((notification) => notification.toDomain());
