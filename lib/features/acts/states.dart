@@ -19,6 +19,8 @@ part 'states.g.dart';
 @Riverpod(keepAlive: true)
 class ActEntities extends _$ActEntities
     with EntitiesStateMixinV1<SavedActEntityV1, int> {
+  ActEntities();
+
   final ActQueryService _actQueryService = ActQueryService();
 
   @override
