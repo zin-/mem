@@ -2,7 +2,7 @@ import 'package:mem/features/acts/client.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/features/mems/mem_client.dart';
 
 import 'notification/action.dart';
 import 'notification_ids.dart';
@@ -16,7 +16,7 @@ Iterable<NotificationAction> buildNotificationActions([
           doneMemNotificationActionId,
           l10n?.doneLabel ?? 'done',
           (memId) => v(
-            () => MemService().doneByMemId(memId),
+            () => MemClient().done(memId),
             {"memId": memId},
           ),
         ),
