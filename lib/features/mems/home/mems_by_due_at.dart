@@ -7,8 +7,6 @@ class MemsByDueAt {
 
   static MemsByDueAt of(
     Iterable<MemEntity> mems, {
-    required DateTime startOfToday,
-    required Map<int, int> periodCountByMemId,
     required bool Function(DateTime dueAt) include,
   }) {
     final selected = <({MemEntity mem, DateTime dueAt})>[];
@@ -16,12 +14,7 @@ class MemsByDueAt {
       if (mem.isArchived || mem.doneAt != null) {
         continue;
       }
-      final dueAt = mem
-          .dueAt(
-            startOfToday,
-            periodCount: periodCountByMemId[mem.id] ?? 0,
-          )
-          ?.at;
+      final dueAt = mem.computedDueAt?.at;
       if (dueAt == null || !include(dueAt)) {
         continue;
       }

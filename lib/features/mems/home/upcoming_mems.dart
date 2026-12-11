@@ -12,13 +12,9 @@ final upcomingMemsProvider = Provider.autoDispose<List<MemEntity>>(
 List<MemEntity> upcomingMems(
   Iterable<MemEntity> mems, {
   required DateTime now,
-  required DateTime startOfToday,
-  Map<int, int> periodCountByMemId = const {},
   Set<int> excludeMemIds = const {},
 }) =>
     MemsByDueAt.of(
       mems.where((mem) => !excludeMemIds.contains(mem.id)),
-      startOfToday: startOfToday,
-      periodCountByMemId: periodCountByMemId,
       include: (dueAt) => !dueAt.isBefore(now),
     ).mems.take(_upcomingMemsCount).toList();

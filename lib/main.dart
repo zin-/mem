@@ -26,6 +26,8 @@ Future<void> _runApplication({
 }) async =>
     await LogService().init(
       () async {
+        FlutterLocalNotificationsWrapper.notificationResponseHandler =
+            onNotificationResponseReceived;
         WidgetsFlutterBinding.ensureInitialized();
 
         if (initialPath != null ||

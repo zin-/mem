@@ -1,15 +1,22 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/databases/database.dart' hide Mem, MemItem, MemParent;
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/databases/database.dart'
+    hide Mem, MemItem, MemParent, Target, Rate;
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mem_parents/mem_parent.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
+import '../../entity_factories.dart';
 import 'list/helpers.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
+import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
@@ -18,8 +25,11 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -314,5 +324,118 @@ void main() {
 
     await notifier().removeMem(child.id, []);
     expect(parentIds(), isEmpty);
+  });
+
+  test('ship upsert keeps a computed dueAt, including when there is none', () {
+    // 時刻。この 9:00 を計算済みの期限として、ship のあとも残す
+    final dueAt = MemDueAt.from(DateTime(2024, 10, 12, 9))!;
+    final held = Lazy<MemDueAt?>.of(dueAt);
+    final none = Lazy<MemDueAt?>.of(null);
+    notifier().upsert([
+      savedMem(id: 1, name: 'with-due').updatedWith(dueAt: () => held),
+      savedMem(id: 2, name: 'no-due').updatedWith(dueAt: () => none),
+    ]);
+
+    notifier().upsert([
+      savedMem(id: 1, name: 'shipped-with-due'),
+      savedMem(id: 2, name: 'shipped-no-due'),
+    ]);
+
+    final keptDue = cachedMem(1);
+    expect(keptDue.name, 'shipped-with-due');
+    expect(keptDue.dueAt, held);
+
+    final keptNone = cachedMem(2);
+    expect(keptNone.name, 'shipped-no-due');
+    expect(keptNone.dueAt, none);
+
+    // 時刻。9:00 とは別なので、載っている計算が置き換わる
+    final replacedAt = MemDueAt.from(DateTime(2024, 10, 12, 15))!;
+    final replaced = Lazy<MemDueAt?>.of(replacedAt);
+    notifier().upsert([
+      savedMem(id: 1, name: 'replaced').updatedWith(dueAt: () => replaced),
+    ]);
+
+    final replacedMem = cachedMem(1);
+    expect(replacedMem.name, 'replaced');
+    expect(replacedMem.dueAt, replaced);
+
+    notifier().upsert([savedMem(id: 3, name: 'uncomputed')]);
+    expect(cachedMem(3).dueAt, Lazy<MemDueAt?>.uncomputed());
+  });
+
+  test(
+      'refreshLatestActForMem rewrites dueAt when the daily count reaches the target',
+      () async {
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        preferenceProvider(startOfDayKey).overrideWith(
+          () => FakeStartOfDayPreference(
+            // 時。暦日の始まり。9:00 の通知は同じ日の見出しになる
+            const TimeOfDay(hour: 0, minute: 0),
+          ),
+        ),
+      ],
+    );
+
+    // 時。一日の開始より後。未達はこの時刻、達成すると翌日の同じ時刻
+    const notifyHour = 9;
+    // 回。1件では未達のまま今日、2件で達成になり翌日になる
+    const dailyTargetCount = 2;
+    // 分。終了済みにするための長さ。期間内の回数は開始時刻で数える
+    const finishedLength = Duration(minutes: 10);
+    // 時。最初の act より後で、今日の期間に残る。最新の act がこちらになる
+    const laterActOffset = Duration(hours: 1);
+
+    final saved = await insertMem('daily');
+    await MemRepository().replaceRates(
+      saved.id,
+      rates: [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: dailyTargetCount,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+    );
+    await MemRepository().receiveRepeatedNotification(
+      MemNotification.by(
+        saved.id,
+        MemNotificationType.repeat,
+        notifyHour * Duration.secondsPerHour,
+        'repeat at 09:00',
+      ),
+    );
+
+    final now = DateTime.now();
+    // 時。一日の開始より後で、今日の期間に入る
+    final noon = DateTime(now.year, now.month, now.day, 12);
+    final todayAtNotify = DateTime(now.year, now.month, now.day, notifyHour);
+    final tomorrowAtNotify = todayAtNotify.add(const Duration(days: 1));
+
+    Future<void> insertFinishedAct(DateTime start) async {
+      final db = DriftDatabaseAccessor().driftDatabase;
+      await db.into(db.acts).insert(
+            ActsCompanion.insert(
+              memId: saved.id,
+              createdAt: start,
+              start: Value(start),
+              end: Value(start.add(finishedLength)),
+              actKind: Value(ActKind.finished.name),
+            ),
+          );
+    }
+
+    await insertFinishedAct(noon);
+    await notifier().loadMemList();
+    expect(cachedMem(saved.id).computedDueAt?.at, todayAtNotify);
+
+    await insertFinishedAct(noon.add(laterActOffset));
+    await notifier().refreshLatestActForMem(saved.id);
+
+    expect(cachedMem(saved.id).computedDueAt?.at, tomorrowAtNotify);
   });
 }

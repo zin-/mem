@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     as fln;
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/main.dart';
 
 import 'mem_notifications.dart';
 import 'notification/channel.dart';
@@ -11,6 +10,11 @@ import 'notification/channel.dart';
 // TODO Windows, Web, Linuxでの通知を実装する
 //  https://github.com/zin-/mem/issues/303
 class FlutterLocalNotificationsWrapper {
+  // main.dart を import すると、通知 → 画面 → 一覧 provider の循環になり
+  // Riverpod が戻り値の型を解決できない
+  static fln.DidReceiveNotificationResponseCallback?
+      notificationResponseHandler;
+
   bool _pluginIsInitializing = false;
 
   final String androidDefaultIconPath;
@@ -22,15 +26,14 @@ class FlutterLocalNotificationsWrapper {
                   fln.FlutterLocalNotificationsPlugin();
               if (!_pluginIsInitializing) {
                 _pluginIsInitializing = true;
+                final onResponse = notificationResponseHandler;
                 await flutterLocalNotificationsPlugin.initialize(
                   settings: fln.InitializationSettings(
                     android: fln.AndroidInitializationSettings(
                         androidDefaultIconPath),
                   ),
-                  onDidReceiveNotificationResponse:
-                      onNotificationResponseReceived,
-                  onDidReceiveBackgroundNotificationResponse:
-                      onNotificationResponseReceived,
+                  onDidReceiveNotificationResponse: onResponse,
+                  onDidReceiveBackgroundNotificationResponse: onResponse,
                 );
               }
               return flutterLocalNotificationsPlugin;
@@ -143,7 +146,7 @@ class FlutterLocalNotificationsWrapper {
             return false;
           }
 
-          onNotificationResponseReceived(details);
+          notificationResponseHandler?.call(details);
 
           return true;
 // coverage:ignore-end

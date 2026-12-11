@@ -140,14 +140,29 @@ void main() {
   });
 
   final createdAt = DateTime(2024, 6, 1);
+  // 一日の開始。開始だけがある期間の期限は、この日付に依存しない
+  final dueAtStartOfToday = DateTime(2024, 6, 1, 9);
+  // 件。回数目標の間隔が無いので、期限は期間の開始のまま
+  const noPeriodCount = 0;
 
-  MemEntity at(int id, DateTime when) => savedMem(
-        id: id,
-        name: 'Mem $id',
-        createdAt: createdAt,
-        updatedAt: createdAt,
-        notifyOn: when,
-        notifyAt: when,
+  MemEntity withHeldDueAt(MemEntity mem) {
+    final ready = mem.repeatedNotifications == null
+        ? mem.updatedWith(
+            repeatedNotifications: () => const <MemNotificationEntity>[],
+          )
+        : mem;
+    return ready.withDueAt(dueAtStartOfToday, periodCount: noPeriodCount);
+  }
+
+  MemEntity at(int id, DateTime when) => withHeldDueAt(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+        ),
       );
 
   MemEntity acting(
@@ -155,14 +170,16 @@ void main() {
     Act latestAct, {
     DateTime? notifyOn,
   }) =>
-      savedMem(
-        id: id,
-        name: 'Mem $id',
-        createdAt: createdAt,
-        updatedAt: createdAt,
-        latestAct: latestAct,
-        notifyOn: notifyOn,
-        notifyAt: notifyOn,
+      withHeldDueAt(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          latestAct: latestAct,
+          notifyOn: notifyOn,
+          notifyAt: notifyOn,
+        ),
       );
 
   HabitualMem habitualMem(
@@ -855,19 +872,21 @@ void main() {
       const oftenName = 'Often';
       const laterName = 'Later';
 
-      final counted = savedMem(
-        id: countedMemId,
-        name: beforeName,
-        createdAt: createdAt,
-        updatedAt: createdAt,
-        notifyOn: DateTime(2099, 1, 1, 10),
-        notifyAt: DateTime(2099, 1, 1, 10),
-        target: Target(
-          memId: countedMemId,
-          targetType: TargetType.equalTo,
-          targetUnit: TargetUnit.count,
-          value: dayTargetCount,
-          period: Period.aDay,
+      final counted = withHeldDueAt(
+        savedMem(
+          id: countedMemId,
+          name: beforeName,
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: DateTime(2099, 1, 1, 10),
+          notifyAt: DateTime(2099, 1, 1, 10),
+          target: Target(
+            memId: countedMemId,
+            targetType: TargetType.equalTo,
+            targetUnit: TargetUnit.count,
+            value: dayTargetCount,
+            period: Period.aDay,
+          ),
         ),
       );
       final often = savedMem(

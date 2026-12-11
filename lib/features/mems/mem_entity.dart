@@ -11,6 +11,7 @@ import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
+import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/repository/entity.dart';
 import 'package:mem/framework/view/identifiable.dart';
 
@@ -31,6 +32,8 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final int? parentMemId;
   final List<int> childMemIds;
 
+  final Lazy<MemDueAt?> dueAt;
+
   @override
   final int id;
   @override
@@ -41,6 +44,12 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final DateTime? archivedAt;
 
   bool get isArchived => archivedAt != null;
+
+  MemDueAt? get computedDueAt {
+    final held = dueAt;
+    if (held is Computed<MemDueAt?>) return held.value;
+    return null;
+  }
 
   MemEntity(
     this.id,
@@ -60,6 +69,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.parentsLoaded = false,
     this.parentMemId,
     this.childMemIds = const [],
+    this.dueAt = const Lazy<MemDueAt?>.uncomputed(),
   });
 
   Mem toDomain() => Mem(
@@ -71,7 +81,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         scheduleAnchorAct: scheduleAnchorAct,
       );
 
-  MemDueAt? dueAt(
+  MemDueAt? dueAtFor(
     DateTime startOfToday, {
     required int periodCount,
   }) =>
@@ -83,14 +93,22 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         periodCount: periodCount,
       );
 
-  DateAndTime? memListSectionDate(
+  MemEntity withDueAt(
     DateTime startOfToday, {
     required int periodCount,
-  }) =>
-      dueAt(
-        startOfToday,
-        periodCount: periodCount,
-      )?.sectionDate(startOfToday, _repeatedNotifications());
+  }) {
+    if (dueAt.isComputed) return this;
+    // 未取得の null を空として計算すると、通知なしになる
+    if (repeatedNotifications == null) return this;
+    return updatedWith(
+      dueAt: () => Lazy.of(
+        dueAtFor(startOfToday, periodCount: periodCount),
+      ),
+    );
+  }
+
+  DateAndTime? memListSectionDate(DateTime startOfToday) =>
+      computedDueAt?.sectionDate(startOfToday, _repeatedNotifications());
 
   Iterable<MemNotification>? _repeatedNotifications() =>
       repeatedNotifications?.map((notification) => notification.toDomain());
@@ -124,6 +142,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     bool Function()? parentsLoaded,
     int? Function()? parentMemId,
     List<int> Function()? childMemIds,
+    Lazy<MemDueAt?> Function()? dueAt,
   }) {
     final updated = update == null ? toDomain() : update(toDomain());
     return MemEntity(
@@ -149,6 +168,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
           parentsLoaded == null ? this.parentsLoaded : parentsLoaded(),
       parentMemId: parentMemId == null ? this.parentMemId : parentMemId(),
       childMemIds: childMemIds == null ? this.childMemIds : childMemIds(),
+      dueAt: dueAt == null ? this.dueAt : dueAt(),
     );
   }
 

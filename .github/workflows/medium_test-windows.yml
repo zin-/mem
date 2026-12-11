@@ -40,8 +40,8 @@ jobs:
       - name: "Install Dependencies"
         uses: ./.github/actions/install-dependencies
 
-      - name: "Run build_runner"
-        run: dart run build_runner build --delete-conflicting-outputs
+      - name: "Generate code"
+        uses: ./.github/actions/generate-code
 
       - name: "Run Windows Medium Test"
         run: ${{ inputs.test-script }}

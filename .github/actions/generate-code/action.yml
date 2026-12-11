@@ -1,0 +1,15 @@
+name: "Generate code"
+description: "コードを生成する"
+
+runs:
+  using: "composite"
+
+  steps:
+    - name: "Install Task"
+      uses: go-task/setup-task@v2
+      with:
+        version: 3.43.3
+
+    - name: "Generate code"
+      run: task flutter:gen
+      shell: bash

@@ -48,7 +48,7 @@ tasks:
       - sh: '[[ "{{.MODE}}" == "build" || "{{.MODE}}" == "watch" ]]'
         msg: "MODEには 'build' または 'watch' を指定してください。"
     cmds:
-      - dart run build_runner {{.MODE}} --delete-conflicting-outputs
+      - dart run build_runner {{.MODE}}
     silent: false
 
   gen:l10n:

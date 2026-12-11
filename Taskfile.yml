@@ -3,13 +3,13 @@
 version: '3'
 
 includes:
-  flutter: ./tools/task/flutter.taskfile.yml
-  f: ./tools/task/flutter.taskfile.yml
-  emulator: ./tools/task/emulator.taskfile.yml
-  e: ./tools/task/emulator.taskfile.yml
+  flutter: ./tools/task/flutter.Taskfile.yml
+  f: ./tools/task/flutter.Taskfile.yml
+  emulator: ./tools/task/emulator.Taskfile.yml
+  e: ./tools/task/emulator.Taskfile.yml
   git: ./tools/task/git.taskfile.yml
-  dependency: ./tools/task/dependency.taskfile.yml
-  dep: ./tools/task/dependency.taskfile.yml
+  dependency: ./tools/task/dependency.Taskfile.yml
+  dep: ./tools/task/dependency.Taskfile.yml
 
 tasks:
   default:
