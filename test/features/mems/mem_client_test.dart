@@ -3,7 +3,9 @@ import 'package:mem/databases/database.dart' hide Mem;
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/framework/notifications/notification_actions.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
+import 'package:mem/framework/notifications/notification_ids.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -81,5 +83,35 @@ void main() {
     ]);
     expect(registered.id, memId);
     expect(registered.isDone, isFalse);
+  });
+
+  test('done notification action saves done and dismisses shown notifications',
+      () async {
+    final done = savedMem(
+      id: memId,
+      name: 'm',
+      doneAt: DateTime(2024, 8, 1),
+    );
+    when(mockMemService.doneByMemId(memId)).thenAnswer((_) async => done);
+    when(mockNotification.cancelMemNotifications(any)).thenAnswer((_) async {});
+
+    final action = buildNotificationActions().singleWhere(
+      (action) => action.id == doneMemNotificationActionId,
+    );
+    await action.onTapped(memId);
+
+    verifyInOrder([
+      mockMemService.doneByMemId(memId),
+      mockNotification.cancelMemNotifications(memId),
+    ]);
+  });
+
+  test('uses the app notification client when none is given', () {
+    // setUp は通知クライアントを渡す。渡さないときの生成を通す
+    MemClient.resetSingleton();
+
+    final created = MemClient(memService: mockMemService);
+
+    expect(MemClient(), same(created));
   });
 }
