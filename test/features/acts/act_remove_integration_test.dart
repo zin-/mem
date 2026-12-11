@@ -34,6 +34,8 @@ void main() {
       );
       query = ActQueryService();
       mockNotification = MockNotificationClient();
+      when(mockNotification.cancelMemNotifications(any))
+          .thenAnswer((_) async {});
       when(mockNotification.cancelActNotification(any))
           .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))

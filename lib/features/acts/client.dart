@@ -135,7 +135,7 @@ class ActsClient {
         () async {
           final finished = await _actService.finish(memId, when);
 
-          await _notificationClient.cancelActNotification(memId);
+          await _notificationClient.cancelMemNotifications(memId);
           await _registerMemNotificationsByMemId(memId);
           await _notificationClient.setNotificationAfterInactivity();
 
@@ -157,7 +157,7 @@ class ActsClient {
         () async {
           final skipped = await _actService.skip(memId, when);
 
-          await _notificationClient.cancelActNotification(memId);
+          await _notificationClient.cancelMemNotifications(memId);
           await _registerMemNotificationsByMemId(memId);
           await _notificationClient.setNotificationAfterInactivity();
 

@@ -963,7 +963,7 @@ void main() {
 
     final notifications = MockNotificationClient();
     when(notifications.startActNotifications(any)).thenAnswer((_) async {});
-    when(notifications.cancelActNotification(any)).thenAnswer((_) async {});
+    when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
     when(notifications.registerMemNotifications(any))
         .thenAnswer((_) async => null);
     when(notifications.setNotificationAfterInactivity())

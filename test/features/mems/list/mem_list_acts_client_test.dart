@@ -114,7 +114,7 @@ void main() {
         actKind: ActKind.finished,
       );
       when(mockActService.finish(any, any)).thenAnswer((_) async => entity);
-      when(mockNotification.cancelActNotification(any))
+      when(mockNotification.cancelMemNotifications(any))
           .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))
           .thenAnswer((_) async => null);
@@ -124,7 +124,7 @@ void main() {
       await client.finish(memId, whenTime);
 
       verify(mockActService.finish(memId, whenTime)).called(1);
-      verify(mockNotification.cancelActNotification(memId)).called(1);
+      verify(mockNotification.cancelMemNotifications(memId)).called(1);
       final registered = verify(
         mockNotification.registerMemNotifications(captureAny),
       ).captured.single as Mem;
@@ -147,7 +147,7 @@ void main() {
         actKind: ActKind.skipped,
       );
       when(mockActService.skip(any, any)).thenAnswer((_) async => entity);
-      when(mockNotification.cancelActNotification(any))
+      when(mockNotification.cancelMemNotifications(any))
           .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))
           .thenAnswer((_) async => null);
@@ -157,7 +157,7 @@ void main() {
       final saved = await client.skip(memId, whenTime);
 
       verify(mockActService.skip(memId, whenTime)).called(1);
-      verify(mockNotification.cancelActNotification(memId)).called(1);
+      verify(mockNotification.cancelMemNotifications(memId)).called(1);
       final registered = verify(
         mockNotification.registerMemNotifications(captureAny),
       ).captured.single as Mem;
