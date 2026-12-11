@@ -135,9 +135,7 @@ class ActsClient {
         () async {
           final finished = await _actService.finish(memId, when);
 
-          await _notificationClient.cancelMemNotifications(memId);
-          await _registerMemNotificationsByMemId(memId);
-          await _notificationClient.setNotificationAfterInactivity();
+          await _refreshMemNotifications(memId);
 
           // TODO #226 Relation Notification and HomeWidget
 
@@ -157,9 +155,7 @@ class ActsClient {
         () async {
           final skipped = await _actService.skip(memId, when);
 
-          await _notificationClient.cancelMemNotifications(memId);
-          await _registerMemNotificationsByMemId(memId);
-          await _notificationClient.setNotificationAfterInactivity();
+          await _refreshMemNotifications(memId);
 
           return SavedActEntityV1.fromEntityV2(skipped);
         },
@@ -197,6 +193,12 @@ class ActsClient {
           "actId": actId,
         },
       );
+
+  Future<void> _refreshMemNotifications(int memId) async {
+    await _notificationClient.cancelMemNotifications(memId);
+    await _registerMemNotificationsByMemId(memId);
+    await _notificationClient.setNotificationAfterInactivity();
+  }
 
   Future<void> _registerMemNotificationsByMemId(int memId) async {
     final mem = await _memRepository
