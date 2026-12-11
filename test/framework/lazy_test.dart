@@ -18,6 +18,18 @@ void main() {
       expect(ready.isComputed, isTrue);
       expect(ready, Lazy<String>.of('a'));
       expect((ready as Computed<String>).value, 'a');
+      expect(ready, isNot(Lazy<String>.of('b')));
+    });
+
+    test('equal values share a hashCode', () {
+      final uncomputed = Lazy<String?>.uncomputed();
+      expect(uncomputed.hashCode, Lazy<String?>.uncomputed().hashCode);
+      expect({uncomputed, Lazy<String?>.uncomputed()}, hasLength(1));
+
+      final ready = Lazy<String>.of('a');
+      expect(ready.hashCode, Lazy<String>.of('a').hashCode);
+      expect(ready.hashCode, isNot(Lazy<String>.of('b').hashCode));
+      expect({ready, Lazy<String>.of('a'), Lazy<String>.of('b')}, hasLength(2));
     });
   });
 }

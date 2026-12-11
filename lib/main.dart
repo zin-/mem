@@ -23,28 +23,27 @@ Future<void> launchActCounterConfigure() async {
 Future<void> _runApplication({
   String? initialPath,
   String? languageCode,
-}) async {
-  FlutterLocalNotificationsWrapper.notificationResponseHandler =
-      onNotificationResponseReceived;
-  await LogService().init(
-    () async {
-      WidgetsFlutterBinding.ensureInitialized();
+}) async =>
+    await LogService().init(
+      () async {
+        FlutterLocalNotificationsWrapper.notificationResponseHandler =
+            onNotificationResponseReceived;
+        WidgetsFlutterBinding.ensureInitialized();
 
-      if (initialPath != null ||
-          await NotificationRepository().ship() == false) {
-        return runApp(
-          ProviderScope(
-            // observers: [DebugObserver()],
-            child: MemApplication(
-              initialPath: initialPath,
-              languageCode: languageCode,
+        if (initialPath != null ||
+            await NotificationRepository().ship() == false) {
+          return runApp(
+            ProviderScope(
+              // observers: [DebugObserver()],
+              child: MemApplication(
+                initialPath: initialPath,
+                languageCode: languageCode,
+              ),
             ),
-          ),
-        );
-      }
-    },
-  );
-}
+          );
+        }
+      },
+    );
 
 @pragma('vm:entry-point')
 Future<void> onNotificationResponseReceived(dynamic details) async {

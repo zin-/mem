@@ -4,9 +4,13 @@ import '../../../entity_factories.dart';
 import 'helpers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
+import 'package:mem/framework/singleton.dart';
 import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -14,9 +18,12 @@ import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import 'mem_list_act_service_test.mocks.dart';
 import 'mems_state_test.mocks.dart';
 
 @GenerateMocks([
@@ -868,6 +875,210 @@ void main() {
       expect(cached.name, 'renamed');
       expect(cached.parentsLoaded, isTrue);
       expect(cached.latestAct, isA<ActiveAct>());
+    });
+  });
+
+  group('dueAt while counts load', () {
+    late MockActQueryService query;
+
+    setUp(() {
+      query = MockActQueryService();
+      Singleton.override<ActQueryService>(query);
+    });
+
+    tearDown(Singleton.reset<ActQueryService>);
+
+    test('loadRepeatedNotifications does not bring back a removed mem',
+        () async {
+      const memId = 1;
+      // 時。通知があれば期限の集計に入る。このテストは時刻そのものを見ない
+      const notifyHour = 9;
+      final fixedDate = DateTime(2024, 10, 1);
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      notifier.upsert([
+        savedMem(
+          id: memId,
+          name: 'm',
+          createdAt: fixedDate,
+          updatedAt: fixedDate,
+        ).updatedWith(
+          repeatedNotifications: () => [
+            repeatAtHourNotificationEntity(
+              id: 1,
+              memId: memId,
+              hour: notifyHour,
+              fixedDate: fixedDate,
+            ),
+          ],
+        ),
+      ]);
+      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
+          .thenAnswer((_) async {
+        notifier.remove([memId]);
+        return {};
+      });
+
+      await notifier.loadRepeatedNotifications([memId]);
+
+      expect(container.read(memEntitiesProvider), isEmpty);
+    });
+
+    test('refreshLatestActForMem does not bring back a removed mem', () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      final shipped = savedMem(
+        id: memId,
+        name: 'm',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => const <MemNotificationEntity>[],
+      );
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
+          .thenAnswer((_) async {
+        notifier.remove([memId]);
+        return {};
+      });
+
+      await notifier.refreshLatestActForMem(memId);
+
+      expect(container.read(memEntitiesProvider), isEmpty);
+    });
+
+    test(
+        'refreshLatestActForMem does not rewrite dueAt after notifications were cleared',
+        () async {
+      const memId = 1;
+      // 時。通知があれば期限を書き直す対象になる。このテストは時刻そのものを見ない
+      const notifyHour = 9;
+      final fixedDate = DateTime(2024, 10, 1);
+      final shipped = savedMem(
+        id: memId,
+        name: 'm',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      ).updatedWith(
+        repeatedNotifications: () => [
+          repeatAtHourNotificationEntity(
+            id: 1,
+            memId: memId,
+            hour: notifyHour,
+            fixedDate: fixedDate,
+          ),
+        ],
+      );
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
+          .thenAnswer((_) async {
+        final current = container.read(memEntitiesProvider).single;
+        notifier.upsert([
+          current.updatedWith(repeatedNotifications: () => null),
+        ]);
+        return {};
+      });
+
+      await notifier.refreshLatestActForMem(memId);
+
+      final cached = container.read(memEntitiesProvider).single;
+      expect(cached.repeatedNotifications, isNull);
+      expect(cached.dueAt.isComputed, isFalse);
+    });
+
+    test(
+        'refreshLatestActForMem keeps the newer dueAt when an older rewrite finishes later',
+        () async {
+      const memId = 1;
+      // 時。一日の開始。9:00 の通知は同じ日の見出しになる
+      const startHour = 0;
+      // 時。一日の開始より後。未達はこの時刻、達成すると翌日の同じ時刻
+      const notifyHour = 9;
+      // 回。0 では未達のまま今日、この回数で達成になり翌日になる
+      const dailyTargetCount = 2;
+      // 時。今日の開始より後。基準の act があると、達成した期限は翌日になる
+      const anchorHour = 12;
+      // 時。開始の1時間後なので、終了済みになる
+      const anchorEndHour = 13;
+      final fixedDate = DateTime(2024, 10, 1);
+      final today = DateTime.now();
+      final startOfDay = const TimeOfDay(hour: startHour, minute: 0);
+      final shipped = savedMem(
+        id: memId,
+        name: 'daily',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+        latestAct: FinishedAct(
+          memId,
+          DateAndTime(today.year, today.month, today.day, anchorHour),
+          DateAndTime(today.year, today.month, today.day, anchorEndHour),
+          actKind: ActKind.finished,
+        ),
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: minimumNaturalAmount,
+            unit: TargetUnit.count,
+            amount: dailyTargetCount,
+            periodUnit: PeriodUnit.day,
+          ),
+        ],
+        repeatedNotifications: () => [
+          repeatAtHourNotificationEntity(
+            id: 1,
+            memId: memId,
+            hour: notifyHour,
+            fixedDate: fixedDate,
+          ),
+        ],
+      );
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+
+      var calls = 0;
+      final container = loadMemListTestContainer(startOfDay: startOfDay);
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
+          .thenAnswer((_) async {
+        calls += 1;
+        if (calls == 1) {
+          await notifier.refreshLatestActForMem(memId);
+          // 回。未達。あとから返っても、新しい refresh の達成を上書きしない
+          return {memId: 0};
+        }
+        return {memId: dailyTargetCount};
+      });
+
+      await notifier.refreshLatestActForMem(memId);
+
+      final startOfToday = DateTimeExt.startOfToday(startOfDay);
+      final reached = shipped.dueAtFor(
+        startOfToday,
+        periodCount: dailyTargetCount,
+      );
+      final missed = shipped.dueAtFor(startOfToday, periodCount: 0);
+      final cached = container.read(memEntitiesProvider).single;
+      expect(reached?.at, isNot(missed?.at));
+      expect(cached.computedDueAt?.at, reached?.at);
     });
   });
 
