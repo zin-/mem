@@ -19,6 +19,7 @@ import 'package:mem/features/mems/detail/body.dart';
 import 'package:mem/features/mems/detail/page.dart';
 import 'package:mem/features/mems/list/item/view.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_done_checkbox.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_name.dart';
@@ -89,9 +90,17 @@ void main() {
     Singleton.override<DriftDatabaseAccessor>(
       DriftDatabaseAccessor.withDatabase(AppDatabase.memory()),
     );
+    // 通知プラグインはテストで初期化されない。done が待つキャンセルがそこで落ちる
+    MemClient.resetSingleton();
+    final notifications = MockNotificationClient();
+    when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
+    when(notifications.registerMemNotifications(any))
+        .thenAnswer((_) async => null);
+    MemClient(notificationClient: notifications);
   });
 
   tearDown(() async {
+    MemClient.resetSingleton();
     await DriftRepository.close();
     Singleton.reset<MemRepository>();
     Singleton.reset<MemNotificationRepository>();
@@ -963,7 +972,7 @@ void main() {
 
     final notifications = MockNotificationClient();
     when(notifications.startActNotifications(any)).thenAnswer((_) async {});
-    when(notifications.cancelActNotification(any)).thenAnswer((_) async {});
+    when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
     when(notifications.registerMemNotifications(any))
         .thenAnswer((_) async => null);
     when(notifications.setNotificationAfterInactivity())

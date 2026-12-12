@@ -32,7 +32,10 @@ import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
+import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'mem_client_test.mocks.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +46,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     MemClient.resetSingleton();
     MemService.resetSingleton();
+    // 通知プラグインはテストで初期化されない。done が待つキャンセルがそこで落ちる
+    final notifications = MockNotificationClient();
+    when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
+    when(notifications.registerMemNotifications(any))
+        .thenAnswer((_) async => null);
+    MemClient(notificationClient: notifications);
     Singleton.reset<MemRepository>();
     Singleton.reset<MemNotificationRepository>();
     Singleton.reset<TargetRepository>();

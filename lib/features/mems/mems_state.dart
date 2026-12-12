@@ -8,7 +8,6 @@ import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
-import 'package:mem/features/mems/mem_service.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
@@ -171,7 +170,7 @@ class MemEntities extends _$MemEntities
 
   Future<void> doneMem(int memId) => v(
         () async {
-          final doneMem = await MemService().doneByMemId(memId);
+          final doneMem = await MemClient().done(memId);
 
           upsert([doneMem]);
           await _refreshParentMemIdsWithUndoneChildren();
@@ -181,7 +180,7 @@ class MemEntities extends _$MemEntities
 
   Future<void> undoneMem(int memId) => v(
         () async {
-          final undoneMem = await MemService().undoneByMemId(memId);
+          final undoneMem = await MemClient().undone(memId);
 
           upsert([undoneMem]);
           await _refreshParentMemIdsWithUndoneChildren();

@@ -101,6 +101,33 @@ class MemClient {
         },
       );
 
+  Future<MemEntity> done(int memId) => v(
+        () async {
+          final doneMem = await _memService.doneByMemId(memId);
+
+          await _notificationClient.cancelMemNotifications(doneMem.id);
+
+          return doneMem;
+        },
+        {
+          'memId': memId,
+        },
+      );
+
+  Future<MemEntity> undone(int memId) => v(
+        () async {
+          final undoneMem = await _memService.undoneByMemId(memId);
+
+          await _notificationClient
+              .registerMemNotifications(undoneMem.toDomain());
+
+          return undoneMem;
+        },
+        {
+          'memId': memId,
+        },
+      );
+
   Future<bool> remove(int memId) => v(
         () async {
           final removeSuccess = await _memService.remove(memId);
@@ -123,11 +150,16 @@ class MemClient {
 
   static MemClient? _instance;
 
-  factory MemClient({MemClient? mock}) => v(
+  factory MemClient({
+    MemClient? mock,
+    MemService? memService,
+    NotificationClient? notificationClient,
+  }) =>
+      v(
         () => _instance ??= mock ??
             MemClient._(
-              MemService(),
-              NotificationClient(),
+              memService ?? MemService(),
+              notificationClient ?? NotificationClient(),
             ),
       );
 

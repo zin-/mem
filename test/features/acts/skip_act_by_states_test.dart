@@ -37,7 +37,8 @@ void main() {
         DriftDatabaseAccessor.withDatabase(db),
       );
       mockNotification = MockNotificationClient();
-      when(mockNotification.cancelActNotification(any)).thenAnswer((_) async {});
+      when(mockNotification.cancelMemNotifications(any))
+          .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))
           .thenAnswer((_) async => null);
       when(mockNotification.setNotificationAfterInactivity())
@@ -74,7 +75,7 @@ void main() {
       final mems = container.read(memEntitiesProvider);
       expect(mems.single.latestAct?.actKind, ActKind.skipped);
 
-      verify(mockNotification.cancelActNotification(mem.id)).called(1);
+      verify(mockNotification.cancelMemNotifications(mem.id)).called(1);
       verify(mockNotification.registerMemNotifications(any)).called(1);
       verify(mockNotification.setNotificationAfterInactivity()).called(1);
     });

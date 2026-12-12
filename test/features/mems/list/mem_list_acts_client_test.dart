@@ -99,6 +99,24 @@ void main() {
             ))
         .id;
 
+    void stubNotificationRefresh() {
+      when(mockNotification.cancelMemNotifications(any))
+          .thenAnswer((_) async {});
+      when(mockNotification.registerMemNotifications(any))
+          .thenAnswer((_) async => null);
+      when(mockNotification.setNotificationAfterInactivity())
+          .thenAnswer((_) async {});
+    }
+
+    void verifyNotificationRefresh(int memId) {
+      verify(mockNotification.cancelMemNotifications(memId)).called(1);
+      final registered = verify(
+        mockNotification.registerMemNotifications(captureAny),
+      ).captured.single as Mem;
+      expect(registered.id, memId);
+      verify(mockNotification.setNotificationAfterInactivity()).called(1);
+    }
+
     test('after finish', () async {
       final whenTime = DateAndTime(2024, 8, 1, 10, 30);
       final memId = await insertMem();
@@ -114,22 +132,12 @@ void main() {
         actKind: ActKind.finished,
       );
       when(mockActService.finish(any, any)).thenAnswer((_) async => entity);
-      when(mockNotification.cancelActNotification(any))
-          .thenAnswer((_) async {});
-      when(mockNotification.registerMemNotifications(any))
-          .thenAnswer((_) async => null);
-      when(mockNotification.setNotificationAfterInactivity())
-          .thenAnswer((_) async {});
+      stubNotificationRefresh();
 
       await client.finish(memId, whenTime);
 
       verify(mockActService.finish(memId, whenTime)).called(1);
-      verify(mockNotification.cancelActNotification(memId)).called(1);
-      final registered = verify(
-        mockNotification.registerMemNotifications(captureAny),
-      ).captured.single as Mem;
-      expect(registered.id, memId);
-      verify(mockNotification.setNotificationAfterInactivity()).called(1);
+      verifyNotificationRefresh(memId);
     });
 
     test('after skip', () async {
@@ -147,22 +155,12 @@ void main() {
         actKind: ActKind.skipped,
       );
       when(mockActService.skip(any, any)).thenAnswer((_) async => entity);
-      when(mockNotification.cancelActNotification(any))
-          .thenAnswer((_) async {});
-      when(mockNotification.registerMemNotifications(any))
-          .thenAnswer((_) async => null);
-      when(mockNotification.setNotificationAfterInactivity())
-          .thenAnswer((_) async {});
+      stubNotificationRefresh();
 
       final saved = await client.skip(memId, whenTime);
 
       verify(mockActService.skip(memId, whenTime)).called(1);
-      verify(mockNotification.cancelActNotification(memId)).called(1);
-      final registered = verify(
-        mockNotification.registerMemNotifications(captureAny),
-      ).captured.single as Mem;
-      expect(registered.id, memId);
-      verify(mockNotification.setNotificationAfterInactivity()).called(1);
+      verifyNotificationRefresh(memId);
       expect(saved.value.actKind, ActKind.skipped);
     });
 
