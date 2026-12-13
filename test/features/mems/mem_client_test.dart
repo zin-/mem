@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem;
+import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/features/mems/mem_view_data.dart';
+import 'package:mem/framework/notifications/notification/type.dart';
 import 'package:mem/framework/notifications/notification_actions.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/framework/notifications/notification_ids.dart';
+import 'package:mem/framework/notifications/schedule.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -103,6 +107,145 @@ void main() {
     verifyInOrder([
       mockMemService.doneByMemId(memId),
       mockNotification.cancelMemNotifications(memId),
+    ]);
+  });
+
+  List<Schedule> reminderSchedules({
+    DateTime? start,
+    DateTime? end,
+    DateTime? repeat,
+  }) =>
+      [
+        Schedule.of(memId, start, NotificationType.startMem),
+        Schedule.of(memId, end, NotificationType.endMem),
+        Schedule.of(memId, repeat, NotificationType.repeat),
+      ];
+
+  void stubSave() {
+    when(mockMemService.save(
+      any,
+      undo: anyNamed('undo'),
+      rates: anyNamed('rates'),
+    )).thenAnswer((_) async => (
+          <MemItemEntityV1>[],
+          null,
+          null,
+          null,
+          savedMem(id: memId, name: 'm'),
+        ));
+  }
+
+  void stubRegister() {
+    when(mockNotification.registerMemNotifications(any))
+        .thenAnswer((_) async => null);
+    when(mockNotification.discardShown(any)).thenAnswer((_) async {});
+  }
+
+  Future<List<DateTime>> saveWithReminderSchedules(
+    List<Schedule> before,
+    List<Schedule> after,
+  ) async {
+    final capturedNow = <DateTime>[];
+    when(mockNotification.reminderSchedules(memId, now: anyNamed('now')))
+        .thenAnswer((invocation) async {
+      capturedNow.add(invocation.namedArguments[#now] as DateTime);
+      return capturedNow.length == 1 ? before : after;
+    });
+    stubSave();
+    stubRegister();
+
+    await client.save(
+      MemViewData(Mem(memId, 'm', null, null)),
+      [],
+      [],
+      null,
+      null,
+    );
+    return capturedNow;
+  }
+
+  test('does not discard shown reminders when the times are unchanged',
+      () async {
+    // 開始も終了も保存の前後で同じ。繰り返しは両方ともキャンセル
+    final startAt = DateTime(2026, 12, 13, 9);
+    final endAt = DateTime(2026, 12, 13, 18);
+    final schedules = reminderSchedules(start: startAt, end: endAt);
+
+    final capturedNow = await saveWithReminderSchedules(schedules, schedules);
+
+    // 保存中に時刻が進んでも、前後の繰り返し判定がずれない
+    expect(capturedNow, hasLength(2));
+    expect(capturedNow.first, same(capturedNow.last));
+    verifyInOrder([
+      mockNotification.reminderSchedules(memId, now: anyNamed('now')),
+      mockMemService.save(
+        any,
+        undo: anyNamed('undo'),
+        rates: anyNamed('rates'),
+      ),
+      mockNotification.reminderSchedules(memId, now: anyNamed('now')),
+      mockNotification.registerMemNotifications(any),
+    ]);
+    verifyNever(mockNotification.discardShown(any));
+  });
+
+  test('discards only the shown reminder whose time changed, then registers',
+      () async {
+    // 開始は保存の前後で同じ。この通知は消さない
+    final startAt = DateTime(2026, 12, 13, 9);
+    // 保存前の終了
+    final endBefore = DateTime(2026, 12, 13, 18);
+    // 1時間後。この終了通知だけ消す
+    final endAfter = DateTime(2026, 12, 13, 19);
+
+    final capturedNow = await saveWithReminderSchedules(
+      reminderSchedules(start: startAt, end: endBefore),
+      reminderSchedules(start: startAt, end: endAfter),
+    );
+
+    expect(capturedNow, hasLength(2));
+    expect(capturedNow.first, same(capturedNow.last));
+    verifyInOrder([
+      mockNotification.reminderSchedules(memId, now: anyNamed('now')),
+      mockMemService.save(
+        any,
+        undo: anyNamed('undo'),
+        rates: anyNamed('rates'),
+      ),
+      mockNotification.reminderSchedules(memId, now: anyNamed('now')),
+      mockNotification.discardShown(memEndNotificationId(memId)),
+      mockNotification.registerMemNotifications(any),
+    ]);
+    verifyNever(mockNotification.discardShown(memStartNotificationId(memId)));
+    verifyNever(
+      mockNotification.discardShown(memRepeatedNotificationId(memId)),
+    );
+    verifyNever(mockNotification.discardShown(activeActNotificationId(memId)));
+  });
+
+  test('does not snapshot an unsaved mem', () async {
+    stubSave();
+    stubRegister();
+    when(mockNotification.reminderSchedules(any, now: anyNamed('now')))
+        .thenAnswer((_) async => []);
+
+    await client.save(
+      MemViewData.newMem(),
+      [],
+      [],
+      null,
+      null,
+    );
+
+    verifyNever(mockNotification.reminderSchedules(any, now: anyNamed('now')));
+    verifyNever(mockNotification.discardShown(any));
+    verifyInOrder([
+      mockMemService.save(
+        any,
+        undo: anyNamed('undo'),
+        rates: anyNamed('rates'),
+      ),
+      mockNotification.registerMemNotifications(any),
     ]);
   });
 

@@ -3,6 +3,7 @@ import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/framework/notifications/changed_schedule_ids.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 
@@ -34,6 +35,11 @@ class MemClient {
   }) =>
       v(
         () async {
+          final now = DateTime.now();
+          final before = mem.isSaved
+              ? await _notificationClient.reminderSchedules(mem.id, now: now)
+              : null;
+
           final (
             savedMemItems,
             savedMemNotifications,
@@ -50,6 +56,21 @@ class MemClient {
             ),
             rates: rates,
           );
+
+          final changed = before == null
+              ? null
+              : ChangedScheduleIds.of(
+                  before: before,
+                  after: await _notificationClient.reminderSchedules(
+                    memEntityV2.id,
+                    now: now,
+                  ),
+                );
+          if (changed != null) {
+            for (final id in changed.ids) {
+              await _notificationClient.discardShown(id);
+            }
+          }
 
           final nextNotifyAt = await _notificationClient
               .registerMemNotifications(memEntityV2.toDomain());
