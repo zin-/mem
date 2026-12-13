@@ -51,6 +51,9 @@ void main() {
     when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
     when(notifications.registerMemNotifications(any))
         .thenAnswer((_) async => null);
+    // 保存済み mem の save は予定を先に読む。空なら破棄は起きない
+    when(notifications.reminderSchedules(any, now: anyNamed('now')))
+        .thenAnswer((_) async => []);
     MemClient(notificationClient: notifications);
     Singleton.reset<MemRepository>();
     Singleton.reset<MemNotificationRepository>();
