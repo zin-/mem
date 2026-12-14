@@ -51,12 +51,9 @@ void main() {
     when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
     when(notifications.registerMemNotifications(any))
         .thenAnswer((_) async => null);
-    // 保存は表示中の通知を消す。プラグインの cancel は初期化されない
-    final shownNotifications = MockNotificationRepository();
-    when(shownNotifications.discard(any)).thenAnswer((_) async {});
+    when(notifications.discardShownReminders(any)).thenAnswer((_) async {});
     MemClient(
       notificationClient: notifications,
-      notificationRepository: shownNotifications,
     );
     Singleton.reset<MemRepository>();
     Singleton.reset<MemNotificationRepository>();

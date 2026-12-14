@@ -46,11 +46,15 @@ class NotificationClient {
 
   static NotificationClient? _instance;
 
-  factory NotificationClient([BuildContext? context]) => v(
+  factory NotificationClient([
+    BuildContext? context,
+    NotificationRepository? notificationRepository,
+  ]) =>
+      v(
         () => _instance ??= NotificationClient._(
           NotificationChannels(buildL10n(context)),
           ScheduleClient(),
-          NotificationRepository(),
+          notificationRepository ?? NotificationRepository(),
           PreferenceRepository(),
           MemRepository(),
           MemNotificationRepository(),
@@ -60,6 +64,7 @@ class NotificationClient {
         {
           'context': context,
           '_instance': _instance,
+          'notificationRepository': notificationRepository,
         },
       );
 
@@ -208,6 +213,21 @@ class NotificationClient {
       ),
     ];
   }
+
+  Future<void> discardShownReminders(int memId) => v(
+        () async {
+          for (final notificationId in [
+            memStartNotificationId(memId),
+            memEndNotificationId(memId),
+            memRepeatedNotificationId(memId),
+          ]) {
+            await _notificationRepository.discard(notificationId);
+          }
+        },
+        {
+          'memId': memId,
+        },
+      );
 
   Future<void> cancelMemNotifications(int memId) => v(
         () async {

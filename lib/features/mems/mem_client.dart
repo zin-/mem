@@ -4,8 +4,6 @@ import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
-import 'package:mem/framework/notifications/notification_ids.dart';
-import 'package:mem/framework/notifications/notification_repository.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 
 import 'mem_entity.dart';
@@ -15,7 +13,6 @@ import 'mem_view_data.dart';
 class MemClient {
   final MemService _memService;
   final NotificationClient _notificationClient;
-  final NotificationRepository _notificationRepository;
 
   Future<
       (
@@ -54,14 +51,7 @@ class MemClient {
             rates: rates,
           );
 
-          final memId = memEntity.id;
-          for (final notificationId in [
-            memStartNotificationId(memId),
-            memEndNotificationId(memId),
-            memRepeatedNotificationId(memId),
-          ]) {
-            await _notificationRepository.discard(notificationId);
-          }
+          await _notificationClient.discardShownReminders(memEntity.id);
 
           final nextNotifyAt = await _notificationClient
               .registerMemNotifications(memEntity.toDomain());
@@ -158,7 +148,6 @@ class MemClient {
   MemClient._(
     this._memService,
     this._notificationClient,
-    this._notificationRepository,
   );
 
   static MemClient? _instance;
@@ -167,14 +156,12 @@ class MemClient {
     MemClient? mock,
     MemService? memService,
     NotificationClient? notificationClient,
-    NotificationRepository? notificationRepository,
   }) =>
       v(
         () => _instance ??= mock ??
             MemClient._(
               memService ?? MemService(),
               notificationClient ?? NotificationClient(),
-              notificationRepository ?? NotificationRepository(),
             ),
       );
 

@@ -8,7 +8,6 @@ import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/framework/notifications/notification_actions.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/framework/notifications/notification_ids.dart';
-import 'package:mem/framework/notifications/notification_repository.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -17,14 +16,12 @@ import '../../entity_factories.dart';
 @GenerateMocks([
   MemService,
   NotificationClient,
-  NotificationRepository,
 ])
 import 'mem_client_test.mocks.dart';
 
 void main() {
   late MockMemService mockMemService;
   late MockNotificationClient mockNotification;
-  late MockNotificationRepository mockNotificationRepository;
   late MemClient client;
 
   // 保存済み mem の id。通知のキャンセルと再登録はこの id に向く
@@ -39,11 +36,9 @@ void main() {
     MemClient.resetSingleton();
     mockMemService = MockMemService();
     mockNotification = MockNotificationClient();
-    mockNotificationRepository = MockNotificationRepository();
     client = MemClient(
       memService: mockMemService,
       notificationClient: mockNotification,
-      notificationRepository: mockNotificationRepository,
     );
   });
 
@@ -128,9 +123,9 @@ void main() {
   }
 
   void stubRegister() {
+    when(mockNotification.discardShownReminders(any)).thenAnswer((_) async {});
     when(mockNotification.registerMemNotifications(any))
         .thenAnswer((_) async => null);
-    when(mockNotificationRepository.discard(any)).thenAnswer((_) async {});
   }
 
   void verifyDiscardedRemindersThenRegistered() {
@@ -140,14 +135,9 @@ void main() {
         undo: anyNamed('undo'),
         rates: anyNamed('rates'),
       ),
-      mockNotificationRepository.discard(memStartNotificationId(memId)),
-      mockNotificationRepository.discard(memEndNotificationId(memId)),
-      mockNotificationRepository.discard(memRepeatedNotificationId(memId)),
+      mockNotification.discardShownReminders(memId),
       mockNotification.registerMemNotifications(any),
     ]);
-    verifyNever(
-      mockNotificationRepository.discard(activeActNotificationId(memId)),
-    );
   }
 
   test('discards shown start, end, and repeat notifications, then registers',
