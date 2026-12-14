@@ -3,8 +3,9 @@ import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/framework/notifications/changed_schedule_ids.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
+import 'package:mem/framework/notifications/notification_ids.dart';
+import 'package:mem/framework/notifications/notification_repository.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 
 import 'mem_entity.dart';
@@ -14,6 +15,7 @@ import 'mem_view_data.dart';
 class MemClient {
   final MemService _memService;
   final NotificationClient _notificationClient;
+  final NotificationRepository _notificationRepository;
 
   Future<
       (
@@ -35,11 +37,6 @@ class MemClient {
   }) =>
       v(
         () async {
-          final now = DateTime.now();
-          final before = mem.isSaved
-              ? await _notificationClient.reminderSchedules(mem.id, now: now)
-              : null;
-
           final (
             savedMemItems,
             savedMemNotifications,
@@ -57,19 +54,13 @@ class MemClient {
             rates: rates,
           );
 
-          final changed = before == null
-              ? null
-              : ChangedScheduleIds.of(
-                  before: before,
-                  after: await _notificationClient.reminderSchedules(
-                    memEntityV2.id,
-                    now: now,
-                  ),
-                );
-          if (changed != null) {
-            for (final id in changed.ids) {
-              await _notificationClient.discardShown(id);
-            }
+          final memId = memEntityV2.id;
+          for (final notificationId in [
+            memStartNotificationId(memId),
+            memEndNotificationId(memId),
+            memRepeatedNotificationId(memId),
+          ]) {
+            await _notificationRepository.discard(notificationId);
           }
 
           final nextNotifyAt = await _notificationClient
@@ -167,6 +158,7 @@ class MemClient {
   MemClient._(
     this._memService,
     this._notificationClient,
+    this._notificationRepository,
   );
 
   static MemClient? _instance;
@@ -175,12 +167,14 @@ class MemClient {
     MemClient? mock,
     MemService? memService,
     NotificationClient? notificationClient,
+    NotificationRepository? notificationRepository,
   }) =>
       v(
         () => _instance ??= mock ??
             MemClient._(
               memService ?? MemService(),
               notificationClient ?? NotificationClient(),
+              notificationRepository ?? NotificationRepository(),
             ),
       );
 

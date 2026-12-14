@@ -163,28 +163,6 @@ class NotificationClient {
         },
       );
 
-  Future<List<Schedule>> reminderSchedules(
-    int memId, {
-    required DateTime now,
-  }) =>
-      v(
-        () async {
-          final mem = (await _memRepository.shipById(memId)).toDomain();
-          return _reminderSchedules(mem, now);
-        },
-        {
-          'memId': memId,
-          'now': now,
-        },
-      );
-
-  Future<void> discardShown(int id) => v(
-        () => _notificationRepository.discard(id),
-        {
-          'id': id,
-        },
-      );
-
   Future<List<Schedule>> _reminderSchedules(Mem mem, DateTime clock) async {
     final latestAct = await _actQueryService
         .fetchLatestByMemIds(mem.id!)
