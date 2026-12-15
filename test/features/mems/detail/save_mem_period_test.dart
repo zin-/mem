@@ -407,7 +407,7 @@ void main() {
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[],
-              [repeat.toEntityV2()],
+              [repeat.toEntity()],
               null,
               null,
               mem,
@@ -497,9 +497,9 @@ void main() {
             (
               <MemItemEntityV1>[],
               [
-                repeat.toEntityV2(),
-                monday.toEntityV2(),
-                nDay.toEntityV2(),
+                repeat.toEntity(),
+                monday.toEntity(),
+                nDay.toEntity(),
               ],
               null,
               null,

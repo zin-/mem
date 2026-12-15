@@ -63,7 +63,7 @@ class SavedMemNotificationEntityV1 extends MemNotificationEntityV1
           MemNotificationEntity entity) =>
       SavedMemNotificationEntityV1.fromRow(_MemNotificationEntityRow(entity));
 
-  MemNotificationEntity toEntityV2() => MemNotificationEntity(
+  MemNotificationEntity toEntity() => MemNotificationEntity(
         value.memId,
         value.type,
         value.time,
@@ -116,8 +116,7 @@ class MemNotificationEntity implements Entity<int> {
     this.archivedAt,
   );
 
-  factory MemNotificationEntity.fromTuple(dynamic row) =>
-      MemNotificationEntity(
+  factory MemNotificationEntity.fromTuple(dynamic row) => MemNotificationEntity(
         row.memId,
         MemNotificationType.fromName(row.type),
         row.timeOfDaySeconds,
@@ -141,25 +140,25 @@ drift_database.MemRepeatedNotificationsCompanion
   MemNotification entity, {
   DateTime? createdAt,
 }) =>
-    drift_database.MemRepeatedNotificationsCompanion(
-      memId: Value(entity.memId ?? 0),
-      timeOfDaySeconds: Value(entity.time ?? 0),
-      type: Value(entity.type.name),
-      message: Value(entity.message),
-      createdAt: Value(createdAt ?? DateTime.now()),
-    );
+        drift_database.MemRepeatedNotificationsCompanion(
+          memId: Value(entity.memId ?? 0),
+          timeOfDaySeconds: Value(entity.time ?? 0),
+          type: Value(entity.type.name),
+          message: Value(entity.message),
+          createdAt: Value(createdAt ?? DateTime.now()),
+        );
 drift_database.MemRepeatedNotificationsCompanion
     convertIntoMemRepeatedNotificationsUpdateable(
   MemNotificationEntity entity,
 ) =>
-    drift_database.MemRepeatedNotificationsCompanion(
-      memId: Value(entity.memId ?? 0),
-      timeOfDaySeconds: Value(entity.time ?? 0),
-      type: Value(entity.type.name),
-      message: Value(entity.message),
-      updatedAt: Value(DateTime.now()),
-      archivedAt: Value(entity.archivedAt),
-    );
+        drift_database.MemRepeatedNotificationsCompanion(
+          memId: Value(entity.memId ?? 0),
+          timeOfDaySeconds: Value(entity.time ?? 0),
+          type: Value(entity.type.name),
+          message: Value(entity.message),
+          updatedAt: Value(DateTime.now()),
+          archivedAt: Value(entity.archivedAt),
+        );
 
 class _MemNotificationEntityRow {
   final MemNotificationEntity entity;

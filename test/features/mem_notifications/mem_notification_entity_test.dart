@@ -21,8 +21,8 @@ void main() {
 
       expect(saved.value.memId, 2);
       expect(saved.value.time, 600);
-      expect(saved.toEntityV2().id, 1);
-      expect(saved.toEntityV2().type, MemNotificationType.repeat);
+      expect(saved.toEntity().id, 1);
+      expect(saved.toEntity().type, MemNotificationType.repeat);
     });
 
     test('fromEntityV2 and updatedWith', () {

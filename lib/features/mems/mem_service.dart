@@ -104,7 +104,7 @@ class MemService {
                               (v) => MemNotification.by(
                                   savedMemEntity.id, v.type, v.time, v.message),
                             )
-                            .toEntityV2(),
+                            .toEntity(),
                       )
                     : _memRepository.receiveRepeatedNotification(
                         MemNotification.by(

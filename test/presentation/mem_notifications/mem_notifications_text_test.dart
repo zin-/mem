@@ -83,7 +83,7 @@ MemEntity _mem({
     ).updatedWith(
       update: period == null ? null : (mem) => mem.withPeriod(period),
       repeatedNotifications: () => [
-        for (final notification in notifications) notification.toEntityV2(),
+        for (final notification in notifications) notification.toEntity(),
       ],
       target: target == null ? null : () => target,
     );
