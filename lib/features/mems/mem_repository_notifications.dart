@@ -57,6 +57,65 @@ mixin MemRepositoryNotifications on DriftRepository {
         },
       );
 
+  Future<List<MemNotificationEntity>?> applyRepeatedNotifications(
+    int memId, {
+    List<MemNotificationEntity>? replacing,
+    List<MemNotification> receiving = const [],
+  }) async {
+    if (replacing == null && receiving.isEmpty) {
+      return null;
+    }
+
+    if (replacing != null) {
+      final keepIds = replacing.map((entity) => entity.id).toList();
+      if (keepIds.isEmpty) {
+        await wasteRepeatedNotifications(memId: memId);
+      } else {
+        await (driftDb.delete(driftDb.memRepeatedNotifications)
+              ..where(
+                (t) => t.memId.equals(memId) & t.id.isNotIn(keepIds),
+              ))
+            .go();
+      }
+    }
+
+    if ((replacing == null || replacing.isEmpty) && receiving.isEmpty) {
+      return const [];
+    }
+
+    final updated = replacing == null
+        ? const <MemNotificationEntity>[]
+        : await Future.wait(
+            replacing.map(
+              (entity) => replaceRepeatedNotification(
+                MemNotificationEntity(
+                  memId,
+                  entity.type,
+                  entity.time,
+                  entity.message,
+                  entity.id,
+                  entity.createdAt,
+                  entity.updatedAt,
+                  entity.archivedAt,
+                ),
+              ),
+            ),
+          );
+    final inserted = await Future.wait(
+      receiving.map(
+        (domain) => receiveRepeatedNotification(
+          MemNotification.by(
+            memId,
+            domain.type,
+            domain.time,
+            domain.message,
+          ),
+        ),
+      ),
+    );
+    return [...updated, ...inserted];
+  }
+
   Future<Map<int, List<MemNotificationEntity>>> repeatedNotificationsByMemId(
     Iterable<int> memIds,
   ) async {

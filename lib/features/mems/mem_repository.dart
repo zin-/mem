@@ -102,6 +102,7 @@ class MemRepository extends DriftRepository
   Future<MemEntity> receive(
     Mem domain, {
     List<MemItem> items = const <MemItem>[],
+    List<MemNotification> repeatedNotifications = const <MemNotification>[],
   }) =>
       v(
         () async {
@@ -109,39 +110,66 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
+          final savedNotifications = await applyRepeatedNotifications(
+            inserted.id,
+            receiving: repeatedNotifications,
+          );
           return MemEntity.fromTuple(inserted).updatedWith(
             items: () => savedItems,
+            repeatedNotifications: savedNotifications == null
+                ? null
+                : () => savedNotifications,
           );
         },
         {
           'domain': domain,
           'items': items,
+          'repeatedNotifications': repeatedNotifications,
         },
       );
 
   Future<MemEntity> replace(
     MemEntity entity, {
     List<MemItem> receivingItems = const <MemItem>[],
+    List<MemNotification> receivingNotifications = const <MemNotification>[],
   }) =>
       v(
         () async {
           final updated = await (driftDb.update(driftDb.mems)
                 ..where((t) => t.id.equals(entity.id)))
               .writeReturning(convertIntoMemsUpdateable(entity));
-          final saved = MemEntity.fromTuple(updated.single);
-          if (entity.items == null && receivingItems.isEmpty) {
+          var saved = MemEntity.fromTuple(updated.single);
+          final touchItems =
+              entity.items != null || receivingItems.isNotEmpty;
+          final touchNotifications = entity.repeatedNotifications != null ||
+              receivingNotifications.isNotEmpty;
+          if (!touchItems && !touchNotifications) {
             return saved;
           }
-          final savedItems = [
-            if (entity.items != null)
-              ...await _updateItems(saved.id, entity.items!),
-            ...await _insertItems(saved.id, receivingItems),
-          ];
-          return saved.updatedWith(items: () => savedItems);
+          if (touchItems) {
+            final savedItems = [
+              if (entity.items != null)
+                ...await _updateItems(saved.id, entity.items!),
+              ...await _insertItems(saved.id, receivingItems),
+            ];
+            saved = saved.updatedWith(items: () => savedItems);
+          }
+          if (touchNotifications) {
+            final savedNotifications = await applyRepeatedNotifications(
+              saved.id,
+              replacing: entity.repeatedNotifications,
+              receiving: receivingNotifications,
+            );
+            saved = saved.updatedWith(
+              repeatedNotifications: () => savedNotifications ?? const [],
+            );
+          }
+          return saved;
         },
         {
           'entity': entity,
           'receivingItems': receivingItems,
+          'receivingNotifications': receivingNotifications,
         },
       );
 
