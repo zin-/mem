@@ -44,7 +44,7 @@ class MemViewData with EntityV1<Mem> implements Identifiable<int> {
   // metadata は MemViewData が保持しないため、更新保存時は既存 [MemEntity] から
   // createdAt / updatedAt / archivedAt を引き継ぐ（呼び出し側が渡す）。
   // metadata 引き継ぎの本格整理は #463 前後で行う。
-  MemEntity toEntityV2({
+  MemEntity toEntity({
     DateTime? createdAt,
     DateTime? updatedAt,
     DateTime? archivedAt,

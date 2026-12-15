@@ -65,7 +65,7 @@ class MemService {
                 );
               }
             }
-            final entity = mem.toEntityV2(
+            final entity = mem.toEntity(
               createdAt: existing!.createdAt,
               updatedAt: DateTime.now(),
               archivedAt: existing.archivedAt,
