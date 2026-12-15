@@ -64,6 +64,7 @@ extension NotificationChannelBuilder on NotificationType {
               notificationActionMap[finishActiveActNotificationActionId]!,
             ],
             importance: Importance.high,
+            autoCancel: false,
           );
 
           switch (this) {
@@ -81,6 +82,7 @@ extension NotificationChannelBuilder on NotificationType {
                   notificationActionMap[finishActiveActNotificationActionId]!,
                 ],
                 importance: Importance.high,
+                autoCancel: false,
               );
             case NotificationType.activeAct:
               return NotificationChannel(

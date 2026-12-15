@@ -51,7 +51,10 @@ void main() {
     when(notifications.cancelMemNotifications(any)).thenAnswer((_) async {});
     when(notifications.registerMemNotifications(any))
         .thenAnswer((_) async => null);
-    MemClient(notificationClient: notifications);
+    when(notifications.discardShownReminders(any)).thenAnswer((_) async {});
+    MemClient(
+      notificationClient: notifications,
+    );
     Singleton.reset<MemRepository>();
     Singleton.reset<MemNotificationRepository>();
     Singleton.reset<TargetRepository>();

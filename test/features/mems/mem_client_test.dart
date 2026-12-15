@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem;
+import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/framework/notifications/notification_actions.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/framework/notifications/notification_ids.dart';
@@ -104,6 +106,72 @@ void main() {
       mockMemService.doneByMemId(memId),
       mockNotification.cancelMemNotifications(memId),
     ]);
+  });
+
+  void stubSave() {
+    when(mockMemService.save(
+      any,
+      undo: anyNamed('undo'),
+      rates: anyNamed('rates'),
+    )).thenAnswer((_) async => (
+          <MemItemEntityV1>[],
+          null,
+          null,
+          null,
+          savedMem(id: memId, name: 'm'),
+        ));
+  }
+
+  void stubRegister() {
+    when(mockNotification.discardShownReminders(any)).thenAnswer((_) async {});
+    when(mockNotification.registerMemNotifications(any))
+        .thenAnswer((_) async => null);
+  }
+
+  void verifyDiscardedRemindersThenRegistered() {
+    verifyInOrder([
+      mockMemService.save(
+        any,
+        undo: anyNamed('undo'),
+        rates: anyNamed('rates'),
+      ),
+      mockNotification.discardShownReminders(memId),
+      mockNotification.registerMemNotifications(any),
+    ]);
+  }
+
+  test('discards shown start, end, and repeat notifications, then registers',
+      () async {
+    // 名前だけ保存する。時刻が同じでも、出ているリマインダーは一度消して掛け直す
+    stubSave();
+    stubRegister();
+
+    await client.save(
+      MemViewData(Mem(memId, 'm', null, null)),
+      [],
+      [],
+      null,
+      null,
+    );
+
+    verifyDiscardedRemindersThenRegistered();
+  });
+
+  test('discards shown reminders after a new mem is saved, then registers',
+      () async {
+    // 保存前には id が無い。消すのは保存で付いた id
+    stubSave();
+    stubRegister();
+
+    await client.save(
+      MemViewData.newMem(),
+      [],
+      [],
+      null,
+      null,
+    );
+
+    verifyDiscardedRemindersThenRegistered();
   });
 
   test('uses the app notification client when none is given', () {

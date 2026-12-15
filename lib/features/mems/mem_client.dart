@@ -39,7 +39,7 @@ class MemClient {
             savedMemNotifications,
             savedTarget,
             savedMemPrePosts,
-            memEntityV2
+            memEntity
           ) = await _memService.save(
             (
               mem,
@@ -51,8 +51,10 @@ class MemClient {
             rates: rates,
           );
 
+          await _notificationClient.discardShownReminders(memEntity.id);
+
           final nextNotifyAt = await _notificationClient
-              .registerMemNotifications(memEntityV2.toDomain());
+              .registerMemNotifications(memEntity.toDomain());
 
           return (
             (
@@ -60,7 +62,7 @@ class MemClient {
               savedMemNotifications,
               savedTarget,
               savedMemPrePosts,
-              memEntityV2
+              memEntity
             ),
             nextNotifyAt
           );
