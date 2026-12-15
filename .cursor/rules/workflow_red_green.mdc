@@ -1,10 +1,12 @@
 ---
-description: 失敗テストを先に書き、analyze とテストは各変更の中で確認する
+description: 失敗テストを先に書き、1 To-do で Red→Green まで行い、analyze もその中で確認する
 alwaysApply: true
 ---
 # Red-Green（失敗テスト先行）
 
 機能追加・バグ修正のデフォルト手順は **Red → Green → Refactor** とする。
+
+**1 つの振る舞い = 1 つの To-do** とし、その To-do の中で Red → Green（必要なら Refactor）まで一気にやる。Red だけ・Green だけの To-do に分けない。
 
 analyze（`task lint`、変更ファイルの `flutter analyze`、または `ReadLints`）とテストは、その変更の Red / Green / Refactor の中で実行する。計画の To-do の最後に、analyze とテストだけの項目を置かない。
 
@@ -17,6 +19,15 @@ analyze（`task lint`、変更ファイルの `flutter analyze`、または `Rea
 3. **Refactor**: Green を維持したまま重複・命名・構造を整理する（同一変更でもよい）。整理したあとも、その変更の analyze と対象テストをその場で通す
 
 ## Example(具体例)
+
+**❌ Red と Green を別 To-do にする**
+
+1. Red: 週・月の期待を期間件数に変えて失敗確認
+2. Green: 期間 Act を取得して表示する
+
+**✅ 1 To-do で Red → Green までやる**
+
+1. 週・月目標は期間の Act を表示する（失敗するテスト → 最小実装 → パスと analyze）
 
 **❌ 実装を並べ、最後の To-do でだけ analyze とテストを実行する**
 
@@ -38,3 +49,4 @@ analyze（`task lint`、変更ファイルの `flutter analyze`、または `Rea
 - KISS
 - DRY（テスト内コメントは `principal_dry` に従う）
 - `no_meta`（テスト用公開はトップレベル関数等で行う）
+- `workflow_commit`（同じ振る舞いの Red → Green は同じコミット）
