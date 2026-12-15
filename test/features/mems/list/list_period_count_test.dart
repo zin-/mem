@@ -106,17 +106,40 @@ void main() {
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
     });
 
-    test('period is null when the target period is neither a day nor a week',
-        () {
-      expect(
-        ListPeriodCount.period(
-          target: countTarget(period: Period.aMonth),
-          latestAct: null,
-          startOfDay: startOfDay,
-          now: now,
-        ),
-        isNull,
+    test('period for a month ends on the logical day of now', () {
+      final period = ListPeriodCount.period(
+        target: countTarget(period: Period.aMonth),
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
       );
+
+      expect(period?.start, DateAndTime(2026, 10, 10, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('period for three months ends on the logical day of now', () {
+      final period = ListPeriodCount.period(
+        target: countTarget(period: Period.threeMonth),
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
+      );
+
+      expect(period?.start, DateAndTime(2026, 8, 10, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('period for a year ends on the logical day of now', () {
+      final period = ListPeriodCount.period(
+        target: countTarget(period: Period.aYear),
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
+      );
+
+      expect(period?.start, DateAndTime(2025, 11, 10, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
     });
 
     test('countedPeriod uses a day count target and ignores rates', () {
@@ -141,16 +164,14 @@ void main() {
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
     });
 
-    test(
-        'countedPeriod falls through when a count target period is neither a day nor a week',
-        () {
+    test('countedPeriod uses a month count target and ignores rates', () {
       final period = counted(
         target: countTarget(period: Period.aMonth),
         rates: [weekly],
         act: latestAct,
       );
 
-      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.start, DateAndTime(2026, 10, 10, 5, 0));
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
     });
 

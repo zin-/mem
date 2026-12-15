@@ -43,6 +43,14 @@ class ListPeriodCount {
         scheduleAnchorAct: scheduleAnchorAct,
       )?.week(now, startOfDay);
     }
+    if (target.period == Period.aMonth ||
+        target.period == Period.threeMonth ||
+        target.period == Period.aYear) {
+      return target.period.toPeriod(
+        DateAndTime.from(now, timeOfDay: now),
+        startOfDay,
+      );
+    }
     return null;
   }
 
