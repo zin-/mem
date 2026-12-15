@@ -6,7 +6,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mems/list/list_period_count.dart';
+import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
@@ -147,15 +147,6 @@ int? _periodCount(WidgetRef ref, int memId) {
   return counts.value![memId] ?? 0;
 }
 
-List<Act>? _viewedDayActs(
-  WidgetRef ref,
-  int memId,
-  TimeOfDay startOfDay,
-) {
-  final day = DateAndTime.now().logicalDay(startOfDay);
-  return ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
-}
-
 List<Act>? _periodActs(
   WidgetRef ref,
   int memId,
@@ -165,42 +156,20 @@ List<Act>? _periodActs(
   Act? scheduleAnchorAct,
   TimeOfDay startOfDay,
 ) {
-  final needsActs = rates.any(
-    (rate) =>
-        rate.unit == TargetUnit.time ||
-        (rate.unit == TargetUnit.count && !rate.isOneDayCount),
-  );
-  if (!needsActs) return null;
-
-  final now = DateTime.now();
-  // countedPeriod は回数集計用。時間目標は Target の期間へ落とす
-  final period = ListPeriodCount.countedPeriod(
-        target: target,
-        rates: rates,
-        latestAct: latestAct,
-        scheduleAnchorAct: scheduleAnchorAct,
-        startOfDay: startOfDay,
-        now: now,
-      ) ??
-      (target == null
-          ? null
-          : ListPeriodCount.period(
-                target: target,
-                latestAct: latestAct,
-                scheduleAnchorAct: scheduleAnchorAct,
-                startOfDay: startOfDay,
-                now: now,
-              ) ??
-              target.period.toPeriod(
-                DateAndTime.from(now, timeOfDay: now),
-                startOfDay,
-              ));
+  final period = ListActsPeriod.of(
+    target: target,
+    rates: rates,
+    latestAct: latestAct,
+    scheduleAnchorAct: scheduleAnchorAct,
+    startOfDay: startOfDay,
+    now: DateTime.now(),
+  )?.period;
   final start = period?.start;
   final end = period?.end;
   if (start != null && end != null) {
     return ref.watch(actsByMemIdAndPeriodProvider(memId, start, end)).value;
   }
-  return _viewedDayActs(ref, memId, startOfDay);
+  return null;
 }
 
 ActCount? _countAmount(
