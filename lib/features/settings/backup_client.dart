@@ -3,15 +3,29 @@ import 'dart:io';
 import 'package:mem/features/settings/files_client.dart';
 import 'package:mem/databases/database_file_name.dart';
 import 'package:mem/framework/repository/database_repository.dart';
+import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 class BackupClient {
   final DatabaseRepository _databaseRepository;
   final FilesClient _filesClient;
 
   Future<String> createBackup() => v(
-        () async => await _filesClient.saveOrShare((await _databaseRepository
-            .shipFileByNameIs(databaseFileName))!),
+        () async {
+          await DriftRepository.close();
+          final current =
+              (await _databaseRepository.shipFileByNameIs(databaseFileName))!;
+          final copy = await current.copy(
+            path.join(
+              (await getTemporaryDirectory()).path,
+              path.basename(current.path),
+            ),
+          );
+          await _databaseRepository.receive();
+          return _filesClient.saveOrShare(copy);
+        },
       );
 
   Future<String?> restore() => v(
