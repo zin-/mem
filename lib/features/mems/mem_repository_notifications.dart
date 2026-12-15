@@ -57,30 +57,33 @@ mixin MemRepositoryNotifications on DriftRepository {
         },
       );
 
-  Future<List<MemNotificationEntity>?> applyRepeatedNotifications(
-    int memId, {
+  Future<MemEntity> applyRepeatedNotifications(
+    MemEntity mem, {
     List<MemNotificationEntity>? replacing,
     List<MemNotification> receiving = const [],
   }) async {
+    MemEntity withNotifications(List<MemNotificationEntity> notifications) =>
+        mem.updatedWith(repeatedNotifications: () => notifications);
+
     if (replacing == null && receiving.isEmpty) {
-      return null;
+      return mem;
     }
 
     if (replacing != null) {
       final keepIds = replacing.map((entity) => entity.id).toList();
       if (keepIds.isEmpty) {
-        await wasteRepeatedNotifications(memId: memId);
+        await wasteRepeatedNotifications(memId: mem.id);
       } else {
         await (driftDb.delete(driftDb.memRepeatedNotifications)
               ..where(
-                (t) => t.memId.equals(memId) & t.id.isNotIn(keepIds),
+                (t) => t.memId.equals(mem.id) & t.id.isNotIn(keepIds),
               ))
             .go();
       }
     }
 
     if ((replacing == null || replacing.isEmpty) && receiving.isEmpty) {
-      return const [];
+      return withNotifications(const []);
     }
 
     final updated = replacing == null
@@ -89,7 +92,7 @@ mixin MemRepositoryNotifications on DriftRepository {
             replacing.map(
               (entity) => replaceRepeatedNotification(
                 MemNotificationEntity(
-                  memId,
+                  mem.id,
                   entity.type,
                   entity.time,
                   entity.message,
@@ -105,7 +108,7 @@ mixin MemRepositoryNotifications on DriftRepository {
       receiving.map(
         (domain) => receiveRepeatedNotification(
           MemNotification.by(
-            memId,
+            mem.id,
             domain.type,
             domain.time,
             domain.message,
@@ -113,7 +116,7 @@ mixin MemRepositoryNotifications on DriftRepository {
         ),
       ),
     );
-    return [...updated, ...inserted];
+    return withNotifications([...updated, ...inserted]);
   }
 
   Future<Map<int, List<MemNotificationEntity>>> repeatedNotificationsByMemId(

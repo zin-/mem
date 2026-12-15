@@ -110,15 +110,11 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
-          final savedNotifications = await applyRepeatedNotifications(
-            inserted.id,
+          return applyRepeatedNotifications(
+            MemEntity.fromTuple(inserted).updatedWith(
+              items: () => savedItems,
+            ),
             receiving: repeatedNotifications,
-          );
-          return MemEntity.fromTuple(inserted).updatedWith(
-            items: () => savedItems,
-            repeatedNotifications: savedNotifications == null
-                ? null
-                : () => savedNotifications,
           );
         },
         {
@@ -139,14 +135,7 @@ class MemRepository extends DriftRepository
                 ..where((t) => t.id.equals(entity.id)))
               .writeReturning(convertIntoMemsUpdateable(entity));
           var saved = MemEntity.fromTuple(updated.single);
-          final touchItems =
-              entity.items != null || receivingItems.isNotEmpty;
-          final touchNotifications = entity.repeatedNotifications != null ||
-              receivingNotifications.isNotEmpty;
-          if (!touchItems && !touchNotifications) {
-            return saved;
-          }
-          if (touchItems) {
+          if (entity.items != null || receivingItems.isNotEmpty) {
             final savedItems = [
               if (entity.items != null)
                 ...await _updateItems(saved.id, entity.items!),
@@ -154,17 +143,11 @@ class MemRepository extends DriftRepository
             ];
             saved = saved.updatedWith(items: () => savedItems);
           }
-          if (touchNotifications) {
-            final savedNotifications = await applyRepeatedNotifications(
-              saved.id,
-              replacing: entity.repeatedNotifications,
-              receiving: receivingNotifications,
-            );
-            saved = saved.updatedWith(
-              repeatedNotifications: () => savedNotifications ?? const [],
-            );
-          }
-          return saved;
+          return applyRepeatedNotifications(
+            saved,
+            replacing: entity.repeatedNotifications,
+            receiving: receivingNotifications,
+          );
         },
         {
           'entity': entity,
