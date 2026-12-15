@@ -503,7 +503,7 @@ void main() {
       );
     });
 
-    test('null deletes all notifications of the mem', () async {
+    test('empty list deletes all notifications of the mem', () async {
       final created = await repository.receive(Mem(null, 'saved', null, null));
       await repository.receiveRepeatedNotification(
         MemNotification.by(created.id, MemNotificationType.repeat, 3600, 'a'),
@@ -524,7 +524,7 @@ void main() {
       final (_, savedNotifications, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [],
-        null,
+        [],
         null,
         null,
       ));
@@ -533,6 +533,29 @@ void main() {
       expect(savedMem.repeatedNotifications, isEmpty);
       expect(await storedNotifications(created.id), isEmpty);
       expect((await storedNotifications(other.id)).single.message, 'keep');
+    });
+
+    test('null leaves stored notifications unchanged', () async {
+      final created = await repository.receive(Mem(null, 'saved', null, null));
+      final kept = await repository.receiveRepeatedNotification(
+        MemNotification.by(created.id, MemNotificationType.repeat, 3600, 'keep'),
+      );
+
+      final (_, savedNotifications, _, _, savedMem) = await MemService().save((
+        MemViewData.fromEntity(created),
+        [],
+        null,
+        null,
+        null,
+      ));
+
+      expect(savedNotifications, isNull);
+      expect(savedMem.repeatedNotifications, isNull);
+
+      final stored = await storedNotifications(created.id);
+      expect(stored, hasLength(1));
+      expect(stored.single.id, kept.id);
+      expect(stored.single.message, 'keep');
     });
   });
 }
