@@ -478,6 +478,31 @@ void main() {
   );
 
   testWidgets(
+    'hides a done paused mem that has a period',
+    (tester) async {
+      // 期間があると MemPeriodTexts が一覧を引く。完了は既定フィルタで一覧に無い
+      final notifyOn = DateTime(2024, 10, 12, 9);
+      await _pumpHome(tester, [
+        withHeldDueAt(
+          savedMem(
+            id: 2,
+            name: 'Mem 2',
+            createdAt: createdAt,
+            updatedAt: createdAt,
+            doneAt: DateTime(2024, 6, 3),
+            latestAct: PausedAct(2, notifyOn),
+            notifyOn: notifyOn,
+            notifyAt: notifyOn,
+          ),
+        ),
+      ]);
+
+      expect(find.text('Mem 2'), findsNothing);
+      expect(find.byType(ErrorWidget), findsNothing);
+    },
+  );
+
+  testWidgets(
     'shows a paused mem in the in-progress card when there is no active mem',
     (tester) async {
       await _pumpHome(tester, [

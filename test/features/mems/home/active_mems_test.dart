@@ -64,7 +64,7 @@ void main() {
       expect(result.paused, isEmpty);
     });
 
-    test('includes archived and done mems', () {
+    test('includes an archived active mem and omits a done paused mem', () {
       final result = selected(
         [
           ActiveAct(1, startedAt),
@@ -77,7 +77,7 @@ void main() {
       );
 
       expect(ids(result!.active), [1]);
-      expect(ids(result.paused), [2]);
+      expect(result.paused, isEmpty);
     });
 
     test('orders active by start and paused by pausedAt, newest first', () {

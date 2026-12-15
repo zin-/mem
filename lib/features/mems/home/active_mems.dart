@@ -27,7 +27,7 @@ class ActiveMems {
     for (final act in acts) {
       if (!act.isActiveOrPaused) continue;
       final mem = memById[act.memId];
-      if (mem == null) continue;
+      if (mem == null || mem.doneAt != null) continue;
       final shown = mem.updatedWith(latestAct: () => act);
       if (act is ActiveAct) {
         active.add((mem: shown, at: act.period!.start!));
