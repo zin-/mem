@@ -10,8 +10,8 @@ class BackupClient {
   final FilesClient _filesClient;
 
   Future<String> createBackup() => v(
-        () async => await _filesClient.saveOrShare((await _databaseRepository
-            .shipFileByNameIs(databaseFileName))!),
+        () async =>
+            await _filesClient.saveOrShare((await _databaseRepository.shipClosedCopy())!),
       );
 
   Future<String?> restore() => v(
