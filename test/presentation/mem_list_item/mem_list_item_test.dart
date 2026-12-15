@@ -142,6 +142,7 @@ Future<void> _pumpMemListCount(
 }) async {
   const startOfDay = TimeOfDay(hour: 0, minute: 0);
   final day = DateAndTime.now().logicalDay(startOfDay);
+  final periodActCount = periodCounts?[memId] ?? todayCount;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -161,6 +162,9 @@ Future<void> _pumpMemListCount(
         ),
         actsByMemIdAndDayProvider(memId, day).overrideWith(
           (ref) async => _countActs(memId, todayCount),
+        ),
+        actsByMemIdAndPeriodProvider.overrideWith(
+          (ref, args) async => _countActs(args.$1, periodActCount),
         ),
       ],
       child: MaterialApp(
@@ -1550,6 +1554,9 @@ void main() {
               ).overrideWith(
                 (ref) async => _countActs(memId, todayCount),
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _countActs(args.$1, todayCount),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1725,6 +1732,9 @@ void main() {
               actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, recorded),
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _recordedActs(args.$1, recorded),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1775,6 +1785,9 @@ void main() {
               ),
               actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, todayRecorded),
+              ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _recordedActs(args.$1, weekRecorded),
               ),
             ],
             child: MaterialApp(
