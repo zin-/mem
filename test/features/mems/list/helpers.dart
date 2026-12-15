@@ -59,7 +59,7 @@ MemNotificationEntity repeatAtHourNotificationEntity({
       memId: memId,
       hour: hour,
       fixedDate: fixedDate,
-    ).toEntityV2();
+    ).toEntity();
 
 MemNotification repeatAtHourMemNotification(int memId, int hour) =>
     MemNotification.by(
@@ -75,7 +75,7 @@ MemEntity withSavedNotifications(
 ) {
   final own = [
     for (final notification in notifications)
-      if (notification.value.memId == mem.id) notification.toEntityV2(),
+      if (notification.value.memId == mem.id) notification.toEntity(),
   ];
   if (own.isEmpty) return mem;
   return mem.updatedWith(repeatedNotifications: () => own);

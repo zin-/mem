@@ -128,7 +128,7 @@ MemEntity _memWithNotification(
   Target? target,
 }) =>
     savedMemFromDomain(mem).updatedWith(
-      repeatedNotifications: () => [notification.toEntityV2()],
+      repeatedNotifications: () => [notification.toEntity()],
       target: target == null ? null : () => target,
     );
 
@@ -461,7 +461,7 @@ void main() {
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
-                  repeatedNotifications: () => [notification.toEntityV2()],
+                  repeatedNotifications: () => [notification.toEntity()],
                 ),
               ]),
             ),
@@ -525,22 +525,22 @@ void main() {
                       id: 1,
                       type: MemNotificationType.repeatByDayOfWeek,
                       time: DateTime.monday,
-                    ).toEntityV2(),
+                    ).toEntity(),
                     notification(
                       id: 2,
                       type: MemNotificationType.repeatByDayOfWeek,
                       time: DateTime.sunday,
-                    ).toEntityV2(),
+                    ).toEntity(),
                     notification(
                       id: 3,
                       type: MemNotificationType.repeatByNDay,
                       time: everyNDays,
-                    ).toEntityV2(),
+                    ).toEntity(),
                     notification(
                       id: 4,
                       type: MemNotificationType.repeat,
                       time: notifyHour * Duration.secondsPerHour,
-                    ).toEntityV2(),
+                    ).toEntity(),
                   ],
                 ),
               ]),

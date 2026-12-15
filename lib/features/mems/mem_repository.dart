@@ -102,6 +102,7 @@ class MemRepository extends DriftRepository
   Future<MemEntity> receive(
     Mem domain, {
     List<MemItem> items = const <MemItem>[],
+    List<MemNotification> repeatedNotifications = const <MemNotification>[],
   }) =>
       v(
         () async {
@@ -109,39 +110,49 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
-          return MemEntity.fromTuple(inserted).updatedWith(
-            items: () => savedItems,
+          return applyRepeatedNotifications(
+            MemEntity.fromTuple(inserted).updatedWith(
+              items: () => savedItems,
+            ),
+            receiving: repeatedNotifications,
           );
         },
         {
           'domain': domain,
           'items': items,
+          'repeatedNotifications': repeatedNotifications,
         },
       );
 
   Future<MemEntity> replace(
     MemEntity entity, {
     List<MemItem> receivingItems = const <MemItem>[],
+    List<MemNotification> receivingNotifications = const <MemNotification>[],
   }) =>
       v(
         () async {
           final updated = await (driftDb.update(driftDb.mems)
                 ..where((t) => t.id.equals(entity.id)))
               .writeReturning(convertIntoMemsUpdateable(entity));
-          final saved = MemEntity.fromTuple(updated.single);
-          if (entity.items == null && receivingItems.isEmpty) {
-            return saved;
+          var saved = MemEntity.fromTuple(updated.single);
+          if (entity.items != null || receivingItems.isNotEmpty) {
+            final savedItems = [
+              if (entity.items != null)
+                ...await _updateItems(saved.id, entity.items!),
+              ...await _insertItems(saved.id, receivingItems),
+            ];
+            saved = saved.updatedWith(items: () => savedItems);
           }
-          final savedItems = [
-            if (entity.items != null)
-              ...await _updateItems(saved.id, entity.items!),
-            ...await _insertItems(saved.id, receivingItems),
-          ];
-          return saved.updatedWith(items: () => savedItems);
+          return applyRepeatedNotifications(
+            saved,
+            replacing: entity.repeatedNotifications,
+            receiving: receivingNotifications,
+          );
         },
         {
           'entity': entity,
           'receivingItems': receivingItems,
+          'receivingNotifications': receivingNotifications,
         },
       );
 

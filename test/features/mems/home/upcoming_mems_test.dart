@@ -73,7 +73,7 @@ void main() {
             plain(2).updatedWith(
               repeatedNotifications: () => [
                 savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13)
-                    .toEntityV2(),
+                    .toEntity(),
               ],
             ),
           ),
@@ -101,7 +101,7 @@ void main() {
           plain(1),
           plain(2).updatedWith(
             repeatedNotifications: () => [
-              savedAfterActStartedNotification(id: 1, memId: 2).toEntityV2(),
+              savedAfterActStartedNotification(id: 1, memId: 2).toEntity(),
             ],
           ),
           at(3, DateTime(2024, 10, 12, 13)),
@@ -179,8 +179,7 @@ void main() {
           latestAct: latestAct,
         ).updatedWith(
           repeatedNotifications: () => [
-            savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9)
-                .toEntityV2(),
+            savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9).toEntity(),
           ],
         );
         final laterToday = at(2, DateTime(2024, 10, 12, 15));

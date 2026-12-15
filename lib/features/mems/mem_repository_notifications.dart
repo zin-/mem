@@ -57,6 +57,68 @@ mixin MemRepositoryNotifications on DriftRepository {
         },
       );
 
+  Future<MemEntity> applyRepeatedNotifications(
+    MemEntity mem, {
+    List<MemNotificationEntity>? replacing,
+    List<MemNotification> receiving = const [],
+  }) async {
+    MemEntity withNotifications(List<MemNotificationEntity> notifications) =>
+        mem.updatedWith(repeatedNotifications: () => notifications);
+
+    if (replacing == null && receiving.isEmpty) {
+      return mem;
+    }
+
+    if (replacing != null) {
+      final keepIds = replacing.map((entity) => entity.id).toList();
+      if (keepIds.isEmpty) {
+        await wasteRepeatedNotifications(memId: mem.id);
+      } else {
+        await (driftDb.delete(driftDb.memRepeatedNotifications)
+              ..where(
+                (t) => t.memId.equals(mem.id) & t.id.isNotIn(keepIds),
+              ))
+            .go();
+      }
+    }
+
+    if ((replacing == null || replacing.isEmpty) && receiving.isEmpty) {
+      return withNotifications(const []);
+    }
+
+    final updated = replacing == null
+        ? const <MemNotificationEntity>[]
+        : await Future.wait(
+            replacing.map(
+              (entity) => replaceRepeatedNotification(
+                MemNotificationEntity(
+                  mem.id,
+                  entity.type,
+                  entity.time,
+                  entity.message,
+                  entity.id,
+                  entity.createdAt,
+                  entity.updatedAt,
+                  entity.archivedAt,
+                ),
+              ),
+            ),
+          );
+    final inserted = await Future.wait(
+      receiving.map(
+        (domain) => receiveRepeatedNotification(
+          MemNotification.by(
+            mem.id,
+            domain.type,
+            domain.time,
+            domain.message,
+          ),
+        ),
+      ),
+    );
+    return withNotifications([...updated, ...inserted]);
+  }
+
   Future<Map<int, List<MemNotificationEntity>>> repeatedNotificationsByMemId(
     Iterable<int> memIds,
   ) async {

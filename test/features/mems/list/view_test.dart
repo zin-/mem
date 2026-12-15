@@ -179,7 +179,7 @@ void main() {
         const noPeriodCount = 0;
         final saved = _savedMem(1, 'Repeat before 9')
             .updatedWith(
-              repeatedNotifications: () => [notification.toEntityV2()],
+              repeatedNotifications: () => [notification.toEntity()],
             )
             .withDueAt(startOfToday, periodCount: noPeriodCount);
         final entity = saved;

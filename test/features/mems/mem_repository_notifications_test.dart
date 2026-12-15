@@ -3,6 +3,7 @@ import 'package:mem/databases/database.dart' hide Mem;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
@@ -29,6 +30,24 @@ void main() {
 
   Future<List<MemNotificationEntity>> storedNotifications(int memId) async =>
       (await repository.shipById(memId)).repeatedNotifications!;
+
+  MemEntity memEntityFrom(
+    MemEntity source, {
+    String? name,
+    List<MemNotificationEntity>? repeatedNotifications,
+  }) =>
+      MemEntity(
+        source.id,
+        name ?? source.name,
+        source.doneAt,
+        source.period,
+        source.items,
+        source.createdAt,
+        source.updatedAt,
+        source.archivedAt,
+        target: source.target,
+        repeatedNotifications: repeatedNotifications,
+      );
 
   group('MemRepository repeated notifications', () {
     test('ship attaches each mem notifications and leaves others empty',
@@ -134,6 +153,175 @@ void main() {
       expect(deletedByMemId, hasLength(1));
       expect(await storedNotifications(mem.id), isEmpty);
       expect((await storedNotifications(other.id)).single.message, 'keep');
+    });
+
+    test('receive with notifications inserts them and returns them', () async {
+      final created = await repository.receive(
+        Mem(null, 'new', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            3600,
+            'hello',
+          ),
+        ],
+      );
+
+      expect(created.repeatedNotifications, hasLength(1));
+      expect(created.repeatedNotifications!.single.memId, created.id);
+      expect(created.repeatedNotifications!.single.message, 'hello');
+
+      final stored = await storedNotifications(created.id);
+      expect(stored, hasLength(1));
+      expect(stored.single.message, 'hello');
+    });
+
+    test('replace updates given notifications and returns them', () async {
+      final created = await repository.receive(
+        Mem(null, 'm', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            3600,
+            'old',
+          ),
+        ],
+      );
+      final notification = created.repeatedNotifications!.single;
+
+      final replaced = await repository.replace(
+        memEntityFrom(
+          created,
+          repeatedNotifications: [
+            MemNotificationEntity(
+              created.id,
+              notification.type,
+              notification.time,
+              'changed',
+              notification.id,
+              notification.createdAt,
+              notification.updatedAt,
+              notification.archivedAt,
+            ),
+          ],
+        ),
+      );
+
+      expect(replaced.repeatedNotifications, hasLength(1));
+      expect(replaced.repeatedNotifications!.single.id, notification.id);
+      expect(replaced.repeatedNotifications!.single.message, 'changed');
+      expect(replaced.repeatedNotifications!.single.updatedAt, isNotNull);
+
+      final stored = await storedNotifications(created.id);
+      expect(stored, hasLength(1));
+      expect(stored.single.id, notification.id);
+      expect(stored.single.message, 'changed');
+    });
+
+    test('replace inserts receivingNotifications', () async {
+      final created = await repository.receive(
+        Mem(null, 'm', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            3600,
+            'keep',
+          ),
+        ],
+      );
+      final existing = created.repeatedNotifications!.single;
+
+      final replaced = await repository.replace(
+        memEntityFrom(
+          created,
+          repeatedNotifications: [existing],
+        ),
+        receivingNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeatByNDay,
+            2,
+            'added',
+          ),
+        ],
+      );
+
+      expect(
+        replaced.repeatedNotifications!.map((n) => n.message),
+        ['keep', 'added'],
+      );
+      expect(replaced.repeatedNotifications!.last.memId, created.id);
+
+      final stored = await storedNotifications(created.id);
+      expect(stored.map((n) => n.message), unorderedEquals(['keep', 'added']));
+    });
+
+    test('replace with empty notifications deletes all', () async {
+      final created = await repository.receive(
+        Mem(null, 'm', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            3600,
+            'a',
+          ),
+          MemNotification.by(
+            null,
+            MemNotificationType.repeatByNDay,
+            3,
+            'b',
+          ),
+        ],
+      );
+      final other = await repository.receive(
+        Mem(null, 'other', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            60,
+            'keep',
+          ),
+        ],
+      );
+
+      final replaced = await repository.replace(
+        memEntityFrom(created, repeatedNotifications: []),
+      );
+
+      expect(replaced.repeatedNotifications, isEmpty);
+      expect(await storedNotifications(created.id), isEmpty);
+      expect((await storedNotifications(other.id)).single.message, 'keep');
+    });
+
+    test('replace without notifications leaves stored notifications unchanged',
+        () async {
+      final created = await repository.receive(
+        Mem(null, 'm', null, null),
+        repeatedNotifications: [
+          MemNotification.by(
+            null,
+            MemNotificationType.repeat,
+            3600,
+            'keep',
+          ),
+        ],
+      );
+
+      final replaced = await repository.replace(
+        memEntityFrom(created, name: 'renamed'),
+      );
+
+      expect(replaced.name, 'renamed');
+      expect(replaced.repeatedNotifications, isNull);
+
+      final reloaded = await repository.shipById(created.id);
+      expect(reloaded.name, 'renamed');
+      expect(reloaded.repeatedNotifications!.single.message, 'keep');
     });
   });
 
@@ -315,7 +503,7 @@ void main() {
       );
     });
 
-    test('null deletes all notifications of the mem', () async {
+    test('empty list deletes all notifications of the mem', () async {
       final created = await repository.receive(Mem(null, 'saved', null, null));
       await repository.receiveRepeatedNotification(
         MemNotification.by(created.id, MemNotificationType.repeat, 3600, 'a'),
@@ -336,7 +524,7 @@ void main() {
       final (_, savedNotifications, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [],
-        null,
+        [],
         null,
         null,
       ));
@@ -345,6 +533,29 @@ void main() {
       expect(savedMem.repeatedNotifications, isEmpty);
       expect(await storedNotifications(created.id), isEmpty);
       expect((await storedNotifications(other.id)).single.message, 'keep');
+    });
+
+    test('null leaves stored notifications unchanged', () async {
+      final created = await repository.receive(Mem(null, 'saved', null, null));
+      final kept = await repository.receiveRepeatedNotification(
+        MemNotification.by(created.id, MemNotificationType.repeat, 3600, 'keep'),
+      );
+
+      final (_, savedNotifications, _, _, savedMem) = await MemService().save((
+        MemViewData.fromEntity(created),
+        [],
+        null,
+        null,
+        null,
+      ));
+
+      expect(savedNotifications, isNull);
+      expect(savedMem.repeatedNotifications, isNull);
+
+      final stored = await storedNotifications(created.id);
+      expect(stored, hasLength(1));
+      expect(stored.single.id, kept.id);
+      expect(stored.single.message, 'keep');
     });
   });
 }
