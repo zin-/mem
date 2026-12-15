@@ -626,16 +626,20 @@ void main() {
 
     testWidgets('displays archived mem with grey background', (tester) async {
       final archivedMem = Mem(memId, 'Archived Mem', null, null);
-      // isArchived is always false in current implementation, but test the path
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             memNotificationsByMemIdProvider(memId).overrideWith(
                 (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
-            // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
-                () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
+              () => _FakeMemEntities([
+                savedMemFromDomain(
+                  archivedMem,
+                  archivedAt: DateTime(2024, 1, 1),
+                ),
+              ]),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -647,7 +651,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final listTile = tester.widget<ListTile>(find.byType(ListTile));
-      expect(listTile.tileColor, isNull);
+      expect(listTile.tileColor, secondaryGreyColor);
     });
 
     testWidgets('displays mem with period and notifications enabled',

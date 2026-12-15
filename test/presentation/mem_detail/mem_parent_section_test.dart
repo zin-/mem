@@ -31,6 +31,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
+import 'package:mem/values/colors.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -570,6 +571,104 @@ void main() {
     expect(
       find.descendant(of: dialog, matching: find.text('Archived')),
       findsNothing,
+    );
+  });
+
+  testWidgets('keeps an archived child and greys its row', (tester) async {
+    final parent = await insertMem('Parent');
+    final child = await insertMem('Archived Child');
+    await MemRepository().receiveParent(
+      MemParent(memId: child.id, parentMemId: parent.id),
+    );
+    await MemRepository().replace(
+      child.updatedWith(
+        archivedAt: () => DateTime(2024, 1, 1),
+        items: () => null,
+      ),
+    );
+
+    await pumpDetail(tester, parent.id);
+
+    expect(find.widgetWithText(ChildMemRow, 'Archived Child'), findsOneWidget);
+    final listTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Archived Child'),
+    );
+    expect(listTile.tileColor, secondaryGreyColor);
+  });
+
+  testWidgets('keeps an archived parent and greys its row', (tester) async {
+    final child = await insertMem('Child');
+    final parent = await insertMem('Archived Parent');
+    await MemRepository().receiveParent(
+      MemParent(memId: child.id, parentMemId: parent.id),
+    );
+    await MemRepository().replace(
+      parent.updatedWith(
+        archivedAt: () => DateTime(2024, 1, 1),
+        items: () => null,
+      ),
+    );
+
+    await pumpDetail(tester, child.id);
+
+    expect(find.text('Archived Parent'), findsOneWidget);
+    expect(find.text(_l10n.parentNone), findsNothing);
+    final listTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Archived Parent'),
+    );
+    expect(listTile.tileColor, secondaryGreyColor);
+  });
+
+  testWidgets('disconnects an archived parent and opens the picker',
+      (tester) async {
+    final child = await insertMem('Child');
+    final archivedParent = await insertMem('Archived Parent');
+    final nextParent = await insertMem('Next Parent');
+    await MemRepository().receiveParent(
+      MemParent(memId: child.id, parentMemId: archivedParent.id),
+    );
+    await MemRepository().replace(
+      archivedParent.updatedWith(
+        archivedAt: () => DateTime(2024, 1, 1),
+        items: () => null,
+      ),
+    );
+
+    await pumpDetail(tester, child.id);
+
+    expect(find.text('Archived Parent'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await settle(tester);
+
+    expect(find.text('Archived Parent'), findsNothing);
+    expect(find.text(_l10n.parentNone), findsOneWidget);
+    expect(await MemRepository().shipParentByMemId(child.id), isNull);
+
+    await tester.tap(find.text(_l10n.parentNone));
+    await settle(tester);
+
+    final dialog = find.byType(AlertDialog);
+    expect(find.text(_l10n.selectParentTitle), findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text('Next Parent')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Archived Parent')),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Next Parent')),
+    );
+    await confirmSelection(tester);
+    await settle(tester);
+
+    expect(find.text('Next Parent'), findsOneWidget);
+    expect(
+      (await MemRepository().shipParentByMemId(child.id))?.parentMemId,
+      nextParent.id,
     );
   });
 
