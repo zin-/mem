@@ -39,9 +39,13 @@ class ListPeriodCount {
     }
     if (target.period == Period.aWeek) {
       return CountReferenceAct.of(
-        latestAct: latestAct,
-        scheduleAnchorAct: scheduleAnchorAct,
-      )?.week(now, startOfDay);
+            latestAct: latestAct,
+            scheduleAnchorAct: scheduleAnchorAct,
+          )?.week(now, startOfDay) ??
+          Period.aWeek.toPeriod(
+            DateAndTime.from(now, timeOfDay: now),
+            startOfDay,
+          );
     }
     if (target.period == Period.aMonth ||
         target.period == Period.threeMonth ||

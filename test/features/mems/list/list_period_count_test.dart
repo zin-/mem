@@ -106,6 +106,18 @@ void main() {
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
     });
 
+    test('period for a week without a reference act uses toPeriod', () {
+      final period = ListPeriodCount.period(
+        target: countTarget(period: Period.aWeek),
+        latestAct: null,
+        startOfDay: startOfDay,
+        now: now,
+      );
+
+      expect(period?.start, DateAndTime(2026, 11, 3, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
     test('period for a month ends on the logical day of now', () {
       final period = ListPeriodCount.period(
         target: countTarget(period: Period.aMonth),
