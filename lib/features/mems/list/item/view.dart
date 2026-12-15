@@ -87,6 +87,7 @@ class MemListItemView extends ConsumerWidget {
             (_) => _durationAmount(memId, dayActs),
             dueAt,
             _subtitle,
+            entity?.isArchived == true,
           );
         },
         {
@@ -106,13 +107,14 @@ ListTile _render(
   ActDuration? Function(Rate rate) duration,
   MemDueAt? dueAt,
   Widget? subtitle,
+  bool isArchived,
 ) =>
     v(
       () => ListTile(
         title: _title(mem, latestActByMem, rates, count, duration),
         onTap: onTap,
         leading: LeadingIconButton(mem, status),
-        tileColor: mem.isArchived ? secondaryGreyColor : null,
+        tileColor: isArchived ? secondaryGreyColor : null,
         trailing: TrailingIconButton.of(mem, status),
         subtitle: subtitle ??
             (mem.period == null && dueAt == null
@@ -126,6 +128,7 @@ ListTile _render(
         'target': target,
         'rates': rates,
         'dueAt': dueAt,
+        'isArchived': isArchived,
       },
     );
 
