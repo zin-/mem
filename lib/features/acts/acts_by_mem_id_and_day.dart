@@ -40,8 +40,8 @@ Future<List<Act>> actsByMemIdAndDay(
 Future<List<Act>> actsByMemIdAndPeriod(
   Ref ref,
   int memId,
-  DateTime start,
-  DateTime end,
+  DateAndTime start,
+  DateAndTime end,
 ) =>
     v(
       () async {
@@ -51,8 +51,8 @@ Future<List<Act>> actsByMemIdAndPeriod(
         final acts = await ActQueryService().fetchByMemIds(
           {memId},
           DateAndTimePeriod(
-            start: DateAndTime.from(start, timeOfDay: start),
-            end: DateAndTime.from(end, timeOfDay: end),
+            start: start,
+            end: end,
           ),
         );
         return [for (final act in acts) act.toDomain()];
