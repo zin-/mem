@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart';
@@ -16,6 +17,7 @@ import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 class MemService {
   final MemRepository _memRepository;
   final TargetRepository _targetRepository;
+  final ActRepository _actRepository;
 
   Future<
       (
@@ -206,6 +208,10 @@ class MemService {
           final savedRepeatedNotifications =
               returnMemNotifications.nonNulls.toList(growable: false);
 
+          if (savedMemEntity.doneAt != null) {
+            await _actRepository.wastePausedAct(savedMemEntity.id);
+          }
+
           return (
             (savedMemEntity.items ?? const <MemItemEntity>[])
                 .map((e) => SavedMemItemEntityV1.fromEntityV2(e))
@@ -250,6 +256,7 @@ class MemService {
               null,
             ),
           );
+          await _actRepository.wastePausedAct(memId);
           return await _memRepository.shipById(
             memId,
             loadLatestAct: true,
@@ -353,6 +360,7 @@ class MemService {
   MemService._(
     this._memRepository,
     this._targetRepository,
+    this._actRepository,
   );
 
   static MemService? _instance;
@@ -367,11 +375,13 @@ class MemService {
   factory MemService({
     MemRepository? memRepository,
     TargetRepository? targetRepository,
+    ActRepository? actRepository,
   }) =>
       i(
         () => _instance ??= MemService._(
           memRepository ?? MemRepository(),
           targetRepository ?? TargetRepository(),
+          actRepository ?? ActRepository(),
         ),
       );
 }
