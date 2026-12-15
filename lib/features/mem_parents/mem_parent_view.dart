@@ -11,6 +11,7 @@ import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/transitions.dart';
 import 'package:mem/l10n/l10n.dart';
+import 'package:mem/values/colors.dart';
 
 class MemParentView extends ConsumerWidget {
   final int _memId;
@@ -32,7 +33,10 @@ class MemParentView extends ConsumerWidget {
             return _entityById(entities, id)?.toDomain();
           }
 
-          final parent = memById(mem.parentMemId);
+          final parentId = mem.parentMemId;
+          final parentEntity =
+              parentId == null ? null : _entityById(entities, parentId);
+          final parent = parentEntity?.toDomain();
           final children = <Mem>[
             for (final childId in mem.childMemIds)
               if (memById(childId) case final child?) child,
@@ -54,6 +58,7 @@ class MemParentView extends ConsumerWidget {
           return _MemParentSection(
             memId: _memId,
             parent: parent,
+            parentIsArchived: parentEntity?.isArchived == true,
             children: children,
             onOpen: (memId) => showMemDetailPage(context, ref, memId),
             onDisconnect: disconnect,
@@ -67,6 +72,7 @@ class MemParentView extends ConsumerWidget {
 class _MemParentSection extends StatelessWidget {
   final int _memId;
   final Mem? _parent;
+  final bool _parentIsArchived;
   final List<Mem> _children;
   final void Function(int memId) _onOpen;
   final void Function(int memId) _onDisconnect;
@@ -75,12 +81,14 @@ class _MemParentSection extends StatelessWidget {
   const _MemParentSection({
     required int memId,
     required Mem? parent,
+    required bool parentIsArchived,
     required List<Mem> children,
     required void Function(int memId) onOpen,
     required void Function(int memId) onDisconnect,
     required VoidCallback onSetParent,
   })  : _memId = memId,
         _parent = parent,
+        _parentIsArchived = parentIsArchived,
         _children = children,
         _onOpen = onOpen,
         _onDisconnect = onDisconnect,
@@ -98,12 +106,14 @@ class _MemParentSection extends StatelessWidget {
             required Widget title,
             required VoidCallback onTap,
             VoidCallback? onDisconnect,
+            Color? tileColor,
           }) =>
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(icon),
                 title: title,
                 onTap: onTap,
+                tileColor: tileColor,
                 trailing: onDisconnect == null
                     ? null
                     : IconButton(
@@ -122,6 +132,8 @@ class _MemParentSection extends StatelessWidget {
                     parentId == null ? _onSetParent : () => _onOpen(parentId),
                 onDisconnect:
                     parentId == null ? null : () => _onDisconnect(_memId),
+                tileColor:
+                    _parentIsArchived ? secondaryGreyColor : null,
               ),
               for (final child in _children)
                 if (child.id case final int childId)
@@ -135,6 +147,7 @@ class _MemParentSection extends StatelessWidget {
         {
           'memId': _memId,
           'parent': _parent,
+          'parentIsArchived': _parentIsArchived,
           'children': _children,
         },
       );
