@@ -136,6 +136,7 @@ void main() {
     when(mockMemRepository.replace(
       any,
       receivingItems: anyNamed('receivingItems'),
+      receivingNotifications: anyNamed('receivingNotifications'),
     )).thenAnswer(
       (invocation) async => invocation.positionalArguments[0] as MemEntity,
     );
@@ -536,13 +537,6 @@ void main() {
       );
 
   void stubSaveDependencies() {
-    when(mockMemRepository.wasteRepeatedNotifications(
-      memId: anyNamed('memId'),
-      type: anyNamed('type'),
-    )).thenAnswer((_) async => []);
-    when(mockMemRepository.wasteRepeatedNotifications(
-      memId: anyNamed('memId'),
-    )).thenAnswer((_) async => []);
     when(mockTargetRepository.waste(memId: anyNamed('memId')))
         .thenAnswer((_) async => []);
     when(mockMemRepository.wastePrePosts(
@@ -585,6 +579,7 @@ void main() {
       final replacedEntity = verify(mockMemRepository.replace(
         captureAny,
         receivingItems: anyNamed('receivingItems'),
+        receivingNotifications: anyNamed('receivingNotifications'),
       )).captured.single as MemEntity;
 
       expect(replacedEntity.period?.start?.hour, 14);
@@ -619,6 +614,7 @@ void main() {
       final replacedEntity = verify(mockMemRepository.replace(
         captureAny,
         receivingItems: anyNamed('receivingItems'),
+        receivingNotifications: anyNamed('receivingNotifications'),
       )).captured.single as MemEntity;
 
       expect(replacedEntity.period?.start?.isAllDay, isTrue);
@@ -626,7 +622,7 @@ void main() {
       expect(replacedEntity.period?.start?.minute, 0);
     });
 
-    test('wastes disabled repeatByNDay', () async {
+    test('omits disabled repeatByNDay from replace', () async {
       const memId = 1;
       final memEntity = savedMem(id: memId, name: 'Test mem');
       final repeat = _savedNotification(
@@ -648,10 +644,6 @@ void main() {
         memId,
         loadLatestAct: true,
       )).thenAnswer((_) async => memEntity);
-      when(mockMemRepository.replaceRepeatedNotification(any)).thenAnswer(
-        (invocation) async =>
-            invocation.positionalArguments[0] as MemNotificationEntity,
-      );
 
       stubSaveDependencies();
 
@@ -663,10 +655,21 @@ void main() {
         null,
       ));
 
-      verify(mockMemRepository.wasteRepeatedNotifications(
-        memId: memId,
-        type: MemNotificationType.repeatByNDay,
-      )).called(1);
+      final verification = verify(mockMemRepository.replace(
+        captureAny,
+        receivingItems: anyNamed('receivingItems'),
+        receivingNotifications: captureAnyNamed('receivingNotifications'),
+      ));
+      final replacedEntity = verification.captured.first as MemEntity;
+      final receivingNotifications =
+          verification.captured[1] as List<MemNotification>;
+
+      expect(
+        replacedEntity.repeatedNotifications!.map((n) => n.type),
+        [MemNotificationType.repeat],
+      );
+      expect(replacedEntity.repeatedNotifications!.single.id, 10);
+      expect(receivingNotifications, isEmpty);
     });
   });
 

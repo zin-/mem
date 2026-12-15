@@ -74,20 +74,8 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
+          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
-        when(mockMemRepository.wasteRepeatedNotifications(
-          memId: anyNamed('memId'),
-          type: anyNamed('type'),
-        )).thenAnswer((_) async => []);
-        when(mockMemRepository.wastePrePosts(
-          sourceMemId: anyNamed('sourceMemId'),
-        )).thenAnswer((_) async => []);
-        when(mockTargetRepository.waste(memId: anyNamed('memId')))
-            .thenAnswer((_) async => []);
-        when(mockMemRepository.wasteRepeatedNotifications(
-          memId: anyNamed('memId'),
-          type: anyNamed('type'),
-        )).thenAnswer((_) async => []);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
         )).thenAnswer((_) async => []);
@@ -123,11 +111,8 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
+          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
-        when(mockMemRepository.wasteRepeatedNotifications(
-          memId: anyNamed('memId'),
-          type: anyNamed('type'),
-        )).thenAnswer((_) async => []);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
         )).thenAnswer((_) async => []);
@@ -198,11 +183,8 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
+          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
-        when(mockMemRepository.wasteRepeatedNotifications(
-          memId: anyNamed('memId'),
-          type: anyNamed('type'),
-        )).thenAnswer((_) async => []);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
         )).thenAnswer((_) async => []);
@@ -256,11 +238,8 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
+          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
-        when(mockMemRepository.wasteRepeatedNotifications(
-          memId: anyNamed('memId'),
-          type: anyNamed('type'),
-        )).thenAnswer((_) async => []);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
         )).thenAnswer((_) async => []);
