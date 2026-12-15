@@ -10,8 +10,8 @@ class BackupClient {
   final FilesClient _filesClient;
 
   Future<String> createBackup() => v(
-        () async =>
-            await _filesClient.saveOrShare((await _databaseRepository.shipClosedCopy())!),
+        () async => await _filesClient.saveOrShare((await _databaseRepository
+            .shipFileByNameIs(databaseFileName))!),
       );
 
   Future<String?> restore() => v(
@@ -38,9 +38,15 @@ class BackupClient {
     this._filesClient,
   );
   static BackupClient? _instance;
-  factory BackupClient({BackupClient? mock}) => _instance ??= mock ??
-      BackupClient._(
-        DatabaseRepository(),
-        FilesClient(),
-      );
+  factory BackupClient({
+    BackupClient? mock,
+    FilesClient? filesClient,
+  }) =>
+      _instance ??= mock ??
+          BackupClient._(
+            DatabaseRepository(),
+            filesClient ?? FilesClient(),
+          );
+
+  static void resetSingleton() => _instance = null;
 }

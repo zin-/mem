@@ -3,15 +3,19 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem;
 import 'package:mem/databases/database_file_name.dart';
+import 'package:mem/features/settings/backup_client.dart';
+import 'package:mem/features/settings/files_client.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/repository/database_repository.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:share_plus/share_plus.dart';
 
 void main() {
   late Directory documentsDir;
   late Directory temporaryDir;
+  late _CapturingFilesClient filesClient;
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,10 +27,14 @@ void main() {
     );
     setOnTest(true);
     DriftDatabaseAccessor.reset();
+    BackupClient.resetSingleton();
+    filesClient = _CapturingFilesClient();
+    BackupClient(filesClient: filesClient);
   });
 
   tearDown(() async {
     await DriftRepository.close();
+    BackupClient.resetSingleton();
     setOnTest(false);
     if (documentsDir.existsSync()) {
       documentsDir.deleteSync(recursive: true);
@@ -37,9 +45,9 @@ void main() {
   });
 
   test(
-    'shipClosedCopy keeps open path and copies recent rows to another file',
+    'createBackup shares a closed copy of recent rows without changing open path',
     () async {
-      // 直近に書いた行が写しに入り、開いているパスは変わらないこと
+      // 直近に書いた行が Share へ渡す写しに入り、開いているパスは変わらないこと
       const memName = 'closed-copy-row';
       final repository = DatabaseRepository();
       final accessor = await repository.receive();
@@ -52,9 +60,10 @@ void main() {
 
       final pathBefore = await getDatabaseFilePath();
 
-      final copy = await repository.shipClosedCopy();
+      await BackupClient().createBackup();
 
       expect(await getDatabaseFilePath(), pathBefore);
+      final copy = filesClient.shared;
       expect(copy, isNotNull);
       expect(copy!.path, isNot(pathBefore));
       expect(path.basename(copy.path), testDatabaseFileName);
@@ -81,6 +90,19 @@ void main() {
       );
     },
   );
+}
+
+class _CapturingFilesClient implements FilesClient {
+  File? shared;
+
+  @override
+  Future<List<XFile>?> pick() async => null;
+
+  @override
+  Future<String> saveOrShare(File file) async {
+    shared = file;
+    return file.path;
+  }
 }
 
 class _TempPathProvider extends PathProviderPlatform {

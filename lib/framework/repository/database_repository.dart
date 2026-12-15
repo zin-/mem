@@ -6,7 +6,6 @@ import 'package:mem/framework/repository/repository.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 
 class DatabaseRepository extends Repository {
   DatabaseRepository._();
@@ -22,26 +21,6 @@ class DatabaseRepository extends Repository {
   Future<File?> shipFileByNameIs(String name) => v(
         () async => getDatabaseFile(),
         {"name": name},
-      );
-
-  Future<File?> shipClosedCopy() => v(
-        () async {
-          await DriftRepository.close();
-
-          final current = await getDatabaseFile();
-          if (current == null) {
-            await receive();
-            return null;
-          }
-
-          final tempDir = await getTemporaryDirectory();
-          final copyPath = path.join(tempDir.path, path.basename(current.path));
-          final copy = await current.copy(copyPath);
-
-          await receive();
-          return copy;
-        },
-        {},
       );
 
   Future<void> replace(String name, File backup) => v(
