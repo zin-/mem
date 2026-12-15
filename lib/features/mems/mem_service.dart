@@ -83,8 +83,6 @@ class MemService {
             );
           }
 
-          final savedMemItems = savedMemEntity.items ?? const <MemItemEntity>[];
-
           final memNotifications = memDetail.$3;
           final returnMemNotifications =
               List<MemNotificationEntity?>.empty(growable: true);
@@ -209,7 +207,7 @@ class MemService {
               returnMemNotifications.nonNulls.toList(growable: false);
 
           return (
-            savedMemItems
+            (savedMemEntity.items ?? const <MemItemEntity>[])
                 .map((e) => SavedMemItemEntityV1.fromEntityV2(e))
                 .toList(),
             savedRepeatedNotifications,
