@@ -6,6 +6,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_status.dart';
@@ -64,7 +65,15 @@ class MemListItemView extends ConsumerWidget {
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
           final memId = _mem.id as int;
           final periodCount = _periodCount(ref, memId);
-          final dayActs = _dayActs(ref, memId, rates, startOfDay);
+          final periodActs = _periodActs(
+            ref,
+            memId,
+            target,
+            rates,
+            entity?.latestAct ?? _mem.latestAct,
+            entity?.scheduleAnchorAct ?? _mem.scheduleAnchorAct,
+            startOfDay,
+          );
 
           final dueAt = MemDueAt.from(
             MemDueAt.of(
@@ -83,8 +92,8 @@ class MemListItemView extends ConsumerWidget {
             status,
             target,
             rates,
-            (rate) => _countAmount(memId, rate, periodCount, dayActs),
-            (_) => _durationAmount(memId, dayActs),
+            (rate) => _countAmount(memId, rate, periodCount, periodActs),
+            (_) => _durationAmount(memId, periodActs),
             dueAt,
             _subtitle,
             entity?.isArchived == true,
@@ -138,48 +147,49 @@ int? _periodCount(WidgetRef ref, int memId) {
   return counts.value![memId] ?? 0;
 }
 
-List<Act>? _viewedDayActs(
+List<Act>? _periodActs(
   WidgetRef ref,
   int memId,
-  TimeOfDay startOfDay,
-) {
-  final day = DateAndTime.now().logicalDay(startOfDay);
-  return ref.watch(actsByMemIdAndDayProvider(memId, day)).value;
-}
-
-List<Act>? _dayActs(
-  WidgetRef ref,
-  int memId,
+  Target? target,
   Iterable<Rate> rates,
+  Act? latestAct,
+  Act? scheduleAnchorAct,
   TimeOfDay startOfDay,
 ) {
-  final needsDay = rates.any(
-    (rate) =>
-        rate.unit == TargetUnit.time ||
-        (rate.unit == TargetUnit.count && !rate.isOneDayCount),
-  );
-  if (!needsDay) return null;
-  return _viewedDayActs(ref, memId, startOfDay);
+  final period = ListActsPeriod.of(
+    target: target,
+    rates: rates,
+    latestAct: latestAct,
+    scheduleAnchorAct: scheduleAnchorAct,
+    startOfDay: startOfDay,
+    now: DateTime.now(),
+  )?.period;
+  final start = period?.start;
+  final end = period?.end;
+  if (start != null && end != null) {
+    return ref.watch(actsByMemIdAndPeriodProvider(memId, start, end)).value;
+  }
+  return null;
 }
 
 ActCount? _countAmount(
   int memId,
   Rate rate,
   int? periodCount,
-  List<Act>? dayActs,
+  List<Act>? periodActs,
 ) {
   if (rate.isOneDayCount) {
     if (periodCount == null) return null;
     final shown = periodCount >= rate.measure ? 0 : periodCount;
     return _count(memId, shown);
   }
-  if (dayActs == null) return null;
-  return ActCount(memId: memId, acts: dayActs);
+  if (periodActs == null) return null;
+  return ActCount(memId: memId, acts: periodActs);
 }
 
-ActDuration? _durationAmount(int memId, List<Act>? dayActs) {
-  if (dayActs == null) return null;
-  return ActDuration(memId: memId, acts: dayActs);
+ActDuration? _durationAmount(int memId, List<Act>? periodActs) {
+  if (periodActs == null) return null;
+  return ActDuration(memId: memId, acts: periodActs);
 }
 
 // 件数は Act の本数。時刻は見ない

@@ -142,6 +142,7 @@ Future<void> _pumpMemListCount(
 }) async {
   const startOfDay = TimeOfDay(hour: 0, minute: 0);
   final day = DateAndTime.now().logicalDay(startOfDay);
+  final periodActCount = periodCounts?[memId] ?? todayCount;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -161,6 +162,9 @@ Future<void> _pumpMemListCount(
         ),
         actsByMemIdAndDayProvider(memId, day).overrideWith(
           (ref) async => _countActs(memId, todayCount),
+        ),
+        actsByMemIdAndPeriodProvider.overrideWith(
+          (ref, args) async => _countActs(args.$1, periodActCount),
         ),
       ],
       child: MaterialApp(
@@ -1387,7 +1391,7 @@ void main() {
         expect(find.text('w'), findsOneWidget);
       });
 
-      testWidgets('shows today count while the weekly target is unmet',
+      testWidgets('shows period count while the weekly target is unmet',
           (tester) async {
         const todayCount = 9;
         const weekCount = 1;
@@ -1405,15 +1409,15 @@ void main() {
           periodCounts: {memId: weekCount},
         );
 
-        expect(find.text('$todayCount'), findsOneWidget);
+        expect(find.text('$weekCount'), findsOneWidget);
         expect(find.text(' / '), findsNWidgets(2));
         expect(find.text('$targetValue'), findsOneWidget);
         expect(find.text('w'), findsOneWidget);
         expect(find.text('0~'), findsNothing);
-        expect(find.text('$weekCount'), findsNothing);
+        expect(find.text('$todayCount'), findsNothing);
       });
 
-      testWidgets('shows today count once the weekly count is reached',
+      testWidgets('shows period count once the weekly count is reached',
           (tester) async {
         const todayCount = 9;
         const targetValue = 2;
@@ -1430,15 +1434,16 @@ void main() {
           periodCounts: {memId: targetValue},
         );
 
-        expect(find.text('$todayCount'), findsOneWidget);
+        // 分子・分母とも達成件数
+        expect(find.text('$targetValue'), findsNWidgets(2));
         expect(find.text(' / '), findsNWidgets(2));
-        expect(find.text('$targetValue'), findsOneWidget);
         expect(find.text('w'), findsOneWidget);
         expect(find.text('0~'), findsNothing);
         expect(find.text('0'), findsNothing);
+        expect(find.text('$todayCount'), findsNothing);
       });
 
-      testWidgets('shows today count when a week has passed since the last act',
+      testWidgets('shows period count when a week has passed since the last act',
           (tester) async {
         const todayCount = 9;
         const weekCount = 1;
@@ -1456,17 +1461,17 @@ void main() {
           periodCounts: {memId: weekCount},
         );
 
-        expect(find.text('$todayCount'), findsOneWidget);
+        expect(find.text('$weekCount'), findsOneWidget);
         expect(find.text(' / '), findsNWidgets(2));
         expect(find.text('$targetValue'), findsOneWidget);
         expect(find.text('w'), findsOneWidget);
         expect(find.text('0~'), findsNothing);
         expect(find.text('0'), findsNothing);
-        expect(find.text('$weekCount'), findsNothing);
+        expect(find.text('$todayCount'), findsNothing);
       });
 
       testWidgets(
-          'shows today count for a count target that is not a day or a week',
+          'shows period count for a count target that is not a day or a week',
           (tester) async {
         const dayCount = 4;
         const periodCount = 7;
@@ -1484,8 +1489,8 @@ void main() {
           periodCounts: {memId: periodCount},
         );
 
-        expect(find.text('$dayCount'), findsOneWidget);
-        expect(find.text('$periodCount'), findsNothing);
+        expect(find.text('$periodCount'), findsOneWidget);
+        expect(find.text('$dayCount'), findsNothing);
         expect(find.text(' / '), findsNWidgets(2));
         expect(find.text('$targetValue'), findsOneWidget);
         expect(find.text('m'), findsOneWidget);
@@ -1548,6 +1553,9 @@ void main() {
                 ),
               ).overrideWith(
                 (ref) async => _countActs(memId, todayCount),
+              ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _countActs(args.$1, todayCount),
               ),
             ],
             child: MaterialApp(
@@ -1724,6 +1732,9 @@ void main() {
               actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, recorded),
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _recordedActs(args.$1, recorded),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1741,7 +1752,7 @@ void main() {
         );
       });
 
-      testWidgets('shows today recorded time over a weekly time target',
+      testWidgets('shows period recorded time over a weekly time target',
           (tester) async {
         const targetSeconds = 3 * Duration.secondsPerHour;
         const weekRecorded = Duration(hours: 1, minutes: 30);
@@ -1775,6 +1786,9 @@ void main() {
               actsByMemIdAndDayProvider(memId, day).overrideWith(
                 (ref) async => _recordedActs(memId, todayRecorded),
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => _recordedActs(args.$1, weekRecorded),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1785,8 +1799,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(todayRecorded.format()), findsOneWidget);
-        expect(find.text(weekRecorded.format()), findsNothing);
+        expect(find.text(weekRecorded.format()), findsOneWidget);
+        expect(find.text(todayRecorded.format()), findsNothing);
         expect(
           find.text(const Duration(seconds: targetSeconds).format()),
           findsOneWidget,
