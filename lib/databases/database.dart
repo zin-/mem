@@ -92,7 +92,6 @@ WHERE type = 'prePost'
         if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
           await migrate5To6(this, m);
         }
-        // 6 以下から 7 へ上げるとき、時刻と曜日を routines へ移す
         if (from < schemaVersionWithRoutines &&
             to >= schemaVersionWithRoutines) {
           await migrate6To7(this, m);
