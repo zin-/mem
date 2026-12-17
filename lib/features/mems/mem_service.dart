@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:mem/features/acts/act_repository.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
@@ -38,6 +39,7 @@ class MemService {
     bool undo = false,
     Iterable<Rate>? rates,
     Routine? Function()? routine,
+    Iterable<Reminder>? reminders,
   }) =>
       i(
         () async {
@@ -129,6 +131,7 @@ class MemService {
               receivingItems: receiving,
               receivingNotifications: receivingNotifications,
               routine: routine,
+              reminders: reminders,
             );
           } else {
             savedMemEntity = await _memRepository.receive(
@@ -141,6 +144,7 @@ class MemService {
                 ...receivingNotifications,
               ],
               routine: routine,
+              reminders: reminders,
             );
           }
 
@@ -228,6 +232,7 @@ class MemService {
           'undo': undo,
           'rates': rates,
           'routine': routine,
+          'reminders': reminders,
         },
       );
 
