@@ -92,16 +92,9 @@ WHERE type = 'prePost'
         if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
           await migrate5To6(this, m);
         }
-        if (from < schemaVersionWithRoutines &&
-            to >= schemaVersionWithRoutines) {
-          await migrate6To7(this, m);
-        }
+        await migrate6To7(this, m, from, to);
         // 7 未満へ戻すときは repeat と曜日を先に復帰する。そのあと 6 未満なら targets も戻す
-        if (from > to &&
-            from >= schemaVersionWithRoutines &&
-            to < schemaVersionWithRoutines) {
-          await migrate7To6(this, m);
-        }
+        await migrate7To6(this, m, from, to);
         if (from > to &&
             from >= schemaVersionWithRates &&
             to < schemaVersionWithRates) {

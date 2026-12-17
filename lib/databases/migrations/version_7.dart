@@ -9,7 +9,15 @@ const schemaVersionWithRoutines = 7;
 // 上げるときと戻すときで、曜日の区切りを同じにする
 const _weekdaySeparator = ',';
 
-Future<void> migrate6To7(AppDatabase db, Migrator m) async {
+Future<void> migrate6To7(
+  AppDatabase db,
+  Migrator m,
+  int from,
+  int to,
+) async {
+  if (from >= schemaVersionWithRoutines || to < schemaVersionWithRoutines) {
+    return;
+  }
   await m.createTable(db.routines);
   await _copyRepeatAndWeekdays(db);
 }
@@ -79,7 +87,17 @@ Future<void> _copyRepeatAndWeekdays(AppDatabase db) async {
       .go();
 }
 
-Future<void> migrate7To6(AppDatabase db, Migrator m) async {
+Future<void> migrate7To6(
+  AppDatabase db,
+  Migrator m,
+  int from,
+  int to,
+) async {
+  if (from <= to ||
+      from < schemaVersionWithRoutines ||
+      to >= schemaVersionWithRoutines) {
+    return;
+  }
   await _restoreRepeatAndWeekdays(db);
   await m.drop(db.routines);
 }
