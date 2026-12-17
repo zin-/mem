@@ -91,10 +91,11 @@ WHERE type = 'prePost'
             await customStatement('DROP TABLE mem_relations');
           }
         }
-        // schema 5 以下は targets をまだ読む
+
         await migrate5To6(this, m, from, to);
         await migrate6To7(this, m, from, to);
         await migrate7To8(this, m, from, to);
+
         await migrate8To7(this, m, from, to);
         await migrate7To6(this, m, from, to);
         await migrate6To5(this, m, from, to);
