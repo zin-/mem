@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:mem/databases/migrations/version_6.dart';
+import 'package:mem/databases/migrations/version_7.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
@@ -9,6 +10,7 @@ import 'package:mem/databases/table_definitions/mem_notifications.dart';
 import 'package:mem/databases/table_definitions/mem_parents.dart';
 import 'package:mem/databases/table_definitions/mem_preposts.dart';
 import 'package:mem/databases/table_definitions/mems.dart';
+import 'package:mem/features/routines/routine_table.dart';
 import 'package:mem/features/targets/rate_table.dart';
 import 'package:mem/features/targets/target_table.dart';
 import 'package:path_provider/path_provider.dart';
@@ -24,6 +26,7 @@ part 'database.g.dart';
   MemRepeatedNotifications,
   Targets,
   Rates,
+  Routines,
   MemPrePosts,
   MemParents,
 ])
@@ -34,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => schemaVersionWithRates;
+  int get schemaVersion => schemaVersionWithRoutines;
 
   @override
   MigrationStrategy get migration {
@@ -89,7 +92,17 @@ WHERE type = 'prePost'
         if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
           await migrate5To6(this, m);
         }
-        // 6 未満へ戻すときは targets と repeatByNDay を復帰する
+        // 6 以下から 7 へ上げるとき、時刻と曜日を routines へ移す
+        if (from < schemaVersionWithRoutines &&
+            to >= schemaVersionWithRoutines) {
+          await migrate6To7(this, m);
+        }
+        // 7 未満へ戻すときは repeat と曜日を先に復帰する。そのあと 6 未満なら targets も戻す
+        if (from > to &&
+            from >= schemaVersionWithRoutines &&
+            to < schemaVersionWithRoutines) {
+          await migrate7To6(this, m);
+        }
         if (from > to &&
             from >= schemaVersionWithRates &&
             to < schemaVersionWithRates) {
