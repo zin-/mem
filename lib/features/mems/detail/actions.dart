@@ -8,6 +8,7 @@ import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/mem_client.dart';
+import 'package:mem/features/routines/routine_edits.dart';
 
 import 'states.dart';
 
@@ -29,10 +30,13 @@ final saveMem =
                     .value
                     ?.toList(),
                 rates: ref.read(targetStateProvider(memId)).value?.toRates(),
+                routine:
+                    ref.read(routineEditsProvider.notifier).replacement(memId),
               );
 
               if (!ref.mounted) return nextNotifyAt;
 
+              ref.read(routineEditsProvider.notifier).saved(memId);
               ref.read(memEntitiesProvider.notifier).upsert([memEntityV2]);
               await ref
                   .read(parentMemIdsWithUndoneChildrenProvider.notifier)

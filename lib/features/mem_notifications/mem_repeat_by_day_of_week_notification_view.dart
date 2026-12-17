@@ -1,14 +1,12 @@
-import 'package:collection/collection.dart';
 import 'package:day_picker/day_picker.dart';
 // day_picker 2.3.0 のボタンは package:flutter/material.dart の Theme を読む
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/detail/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/routines/routine_edits.dart';
 import 'package:mem/framework/date_and_time/weekday.dart';
 
 const keyMemRepeatByDaysOfWeekNotification =
@@ -22,49 +20,21 @@ class MemRepeatByDaysOfWeekNotificationView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final daysOfWeek =
-              ref.watch(memNotificationsByMemIdProvider(_memId).select(
-            (value) =>
-                value.where((element) => element.value.isRepeatByDayOfWeek()),
-          ));
+          final saved = ref.watch(memByMemIdProvider(_memId))?.routine;
+          final routine = RoutineEdits.pick(
+            ref.watch(routineEditsProvider),
+            _memId,
+            saved,
+          );
 
           return _MemRepeatByDaysOfWeekNotificationView(
-            daysOfWeek
-                .map((e) => e.value.time!)
-                .sorted((a, b) => a.compareTo(b)),
-            (selected) => v(
-              () => ref
-                  .read(memNotificationsByMemIdProvider(_memId).notifier)
-                  .upsertAll(
-                    selected.map(
-                      (e) =>
-                          daysOfWeek.singleWhereOrNull(
-                              (element) => element.value.time == e) ??
-                          MemNotificationEntityV1(
-                            MemNotification.by(
-                              _memId,
-                              MemNotificationType.repeatByDayOfWeek,
-                              e,
-                              null,
-                            ),
-                          ),
+            routine?.weekdays ?? const {},
+            (selected) =>
+                ref.read(routineEditsProvider.notifier).changeWeekdays(
+                      _memId,
+                      selected,
+                      saved,
                     ),
-                    (current, updating) =>
-                        current.value.type == updating.value.type &&
-                        current.value.time == updating.value.time,
-                    removeWhere: (current) =>
-                        current.value.type ==
-                            MemNotificationType.repeatByDayOfWeek &&
-                        current.value.memId == _memId &&
-                        !selected.contains(current.value.time),
-                  ),
-// coverage:ignore-start
-              {
-// coverage:ignore-end
-                'selected': selected,
-                'daysOfWeek': daysOfWeek,
-              },
-            ),
           );
         },
         {
@@ -74,11 +44,11 @@ class MemRepeatByDaysOfWeekNotificationView extends ConsumerWidget {
 }
 
 class _MemRepeatByDaysOfWeekNotificationView extends StatelessWidget {
-  final List<int> _repeatByDaysOfWeek;
+  final Set<int> _weekdays;
   final void Function(Iterable<int> selected) _onChanged;
 
   const _MemRepeatByDaysOfWeekNotificationView(
-    this._repeatByDaysOfWeek,
+    this._weekdays,
     this._onChanged,
   );
 
@@ -89,15 +59,18 @@ class _MemRepeatByDaysOfWeekNotificationView extends StatelessWidget {
           final locale = Localizations.localeOf(context);
           final colorScheme = Theme.of(context).colorScheme;
 
+          final selected = _weekdays.toList()..sort();
           return flutter_material.Theme(
             data: flutter_material.ThemeData(),
             child: SelectWeekDays(
+              // day_picker は最初の選択を保持し、あとから渡した曜日を見ない
+              key: ValueKey(selected.join(',')),
               onSelect: (days) => _onChanged(days.map(int.parse)),
               days: weekdaysInLocalizedOrder(localizations)
                   .map((weekday) => DayInWeek(
                         weekdayLabel(localizations, locale, weekday),
                         dayKey: weekday.toString(),
-                        isSelected: _repeatByDaysOfWeek.contains(weekday),
+                        isSelected: _weekdays.contains(weekday),
                       ))
                   .toList(growable: false),
               backgroundColor: colorScheme.surface,
@@ -111,7 +84,7 @@ class _MemRepeatByDaysOfWeekNotificationView extends StatelessWidget {
           );
         },
         {
-          '_daysOfWeek': _repeatByDaysOfWeek,
+          '_daysOfWeek': _weekdays,
         },
       );
 }

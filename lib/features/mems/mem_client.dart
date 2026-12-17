@@ -1,5 +1,6 @@
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -31,6 +32,7 @@ class MemClient {
     TargetEntityV1? target,
     List<MemPrePostEntityV1>? memPrePosts, {
     Iterable<Rate>? rates,
+    Routine? Function()? routine,
   }) =>
       v(
         () async {
@@ -49,6 +51,7 @@ class MemClient {
               memPrePosts,
             ),
             rates: rates,
+            routine: routine,
           );
 
           await _notificationClient.discardShownReminders(memEntity.id);
@@ -74,6 +77,7 @@ class MemClient {
           "target": target,
           "memPrePosts": memPrePosts,
           "rates": rates,
+          "routine": routine,
         },
       );
 

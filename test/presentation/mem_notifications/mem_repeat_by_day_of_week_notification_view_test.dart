@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_notifications/mem_repeat_by_day_of_week_notification_view.dart';
-import 'package:mem/features/mems/detail/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
+import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/routines/routine_edits.dart';
+import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 
@@ -33,43 +34,36 @@ Widget _buildTestApp(
   );
 }
 
-SavedMemNotificationEntityV1 _dayOfWeekNotification({
-  required int? memId,
-  required int weekday,
-}) {
-  final now = DateTime.now();
-  return savedMemNotification(
-    id: weekday,
-    memId: memId,
-    type: MemNotificationType.repeatByDayOfWeek,
-    timeOfDaySeconds: weekday,
-    message: 'Repeat by day of week',
-    createdAt: now,
-    updatedAt: now,
-  );
-}
-
-Future<ListValueStateNotifier<MemNotificationEntityV1>> _pumpView(
+Future<void> _pumpView(
   WidgetTester tester, {
   required int? memId,
-  required List<SavedMemNotificationEntityV1> notifications,
+  required Set<int> weekdays,
   ThemeData? theme,
 }) async {
-  final listNotifier =
-      ListValueStateNotifier<MemNotificationEntityV1>(notifications);
   await tester.pumpWidget(
     _buildTestApp(
       MemRepeatByDaysOfWeekNotificationView(memId),
       theme: theme,
       overrides: [
-        memNotificationsByMemIdProvider(memId)
-            .overrideWith((ref) => listNotifier),
+        memByMemIdProvider(memId).overrideWith(
+          (ref) => ValueStateNotifier<MemEntity?>(
+            memId == null
+                ? null
+                : savedMem(id: memId, name: 'm').updatedWith(
+                    routine: () => Routine.of(weekdays: weekdays),
+                  ),
+          ),
+        ),
       ],
     ),
   );
   await tester.pumpAndSettle();
-  return listNotifier;
 }
+
+Set<int>? _editedWeekdays(WidgetTester tester, int? memId) =>
+    ProviderScope.containerOf(
+      tester.element(find.byType(MemRepeatByDaysOfWeekNotificationView)),
+    ).read(routineEditsProvider)[memId]?.weekdays;
 
 void main() {
   group('MemRepeatByDaysOfWeekNotificationView', () {
@@ -77,9 +71,7 @@ void main() {
       await _pumpView(
         tester,
         memId: 1,
-        notifications: [
-          _dayOfWeekNotification(memId: 1, weekday: DateTime.monday),
-        ],
+        weekdays: {DateTime.monday},
       );
 
       final selectWeekDays = tester.widget<SelectWeekDays>(
@@ -108,44 +100,32 @@ void main() {
     });
 
     testWidgets('adds tapped weekday', (tester) async {
-      final listNotifier = await _pumpView(
+      await _pumpView(
         tester,
         memId: 1,
-        notifications: [
-          _dayOfWeekNotification(memId: 1, weekday: DateTime.monday),
-        ],
+        weekdays: {DateTime.monday},
       );
 
       await tester.tap(find.text('Tue'));
       await tester.pump();
 
       expect(
-        listNotifier.state
-            .where((e) => e.value.isRepeatByDayOfWeek())
-            .map((e) => e.value.time),
-        containsAll([DateTime.monday, DateTime.tuesday]),
+        _editedWeekdays(tester, 1),
+        {DateTime.monday, DateTime.tuesday},
       );
     });
 
     testWidgets('removes tapped weekday', (tester) async {
-      final listNotifier = await _pumpView(
+      await _pumpView(
         tester,
         memId: 1,
-        notifications: [
-          _dayOfWeekNotification(memId: 1, weekday: DateTime.monday),
-          _dayOfWeekNotification(memId: 1, weekday: DateTime.tuesday),
-        ],
+        weekdays: {DateTime.monday, DateTime.tuesday},
       );
 
       await tester.tap(find.text('Mon'));
       await tester.pump();
 
-      expect(
-        listNotifier.state
-            .where((e) => e.value.isRepeatByDayOfWeek())
-            .map((e) => e.value.time),
-        [DateTime.tuesday],
-      );
+      expect(_editedWeekdays(tester, 1), {DateTime.tuesday});
     });
 
     for (final theme in [
@@ -159,9 +139,7 @@ void main() {
           await _pumpView(
             tester,
             memId: 1,
-            notifications: [
-              _dayOfWeekNotification(memId: 1, weekday: DateTime.monday),
-            ],
+            weekdays: {DateTime.monday},
             theme: theme,
           );
 
