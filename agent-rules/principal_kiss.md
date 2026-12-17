@@ -1,7 +1,3 @@
----
-alwaysApply: true
----
-
 # KISS(Keep It Simple Stupid)
 
 シンプルで愚鈍にしろ

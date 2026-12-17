@@ -1,7 +1,3 @@
----
-alwaysApply: true
----
-
 # No Magic Number
 
 数値や固定値を使用箇所に直書きしない。

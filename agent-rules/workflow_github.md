@@ -1,8 +1,3 @@
----
-description: GitHub の参照は gh を使い、GitKraken の認証を求めない
-alwaysApply: true
----
-
 # GitHub は gh
 
 Issue、PR、Actions、リポジトリの参照は `gh` で行う。

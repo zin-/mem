@@ -1,7 +1,3 @@
----
-description: 失敗テストを先に書き、1 To-do で Red→Green まで行い、analyze もその中で確認する
-alwaysApply: true
----
 # Red-Green（失敗テスト先行）
 
 機能追加・バグ修正のデフォルト手順は **Red → Green → Refactor** とする。

@@ -1,7 +1,3 @@
----
-alwaysApply: true
----
-
 # Entity
 
 永続化されるデータそのものを表現する。識別子（id）と metadata を持ち、ドメインではない。

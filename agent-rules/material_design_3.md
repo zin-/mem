@@ -1,9 +1,3 @@
----
-description: 画面は Material Design 3 に従う（UI 実装時）
-globs: lib/**/*.dart
-alwaysApply: false
----
-
 # Material Design 3
 
 画面は Material Design 3 に従う。色、形、高さ、文字、間隔は、仕様と `ThemeData` から取る。

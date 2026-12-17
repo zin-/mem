@@ -1,7 +1,3 @@
----
-alwaysApply: true
----
-
 # Dry(Don't Repeat Yourself)
 
 同じことを複数記述・定義してはならない
