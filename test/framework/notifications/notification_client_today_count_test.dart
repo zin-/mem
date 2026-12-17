@@ -1,10 +1,11 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act;
+import 'package:mem/databases/database.dart' hide Act, Routine;
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -313,6 +314,20 @@ void main() {
           otherWeekday,
           'weekday',
         ),
+      );
+
+      expect(await shouldNotifyRepeat(memId, now: now), isFalse);
+    });
+
+    test('shouldNotifyRepeat is false when the routine does not include today',
+        () async {
+      final memId = await insertMem();
+      final now = DateTime(2026, 11, 9, 10);
+      final otherWeekday =
+          now.weekday == DateTime.monday ? DateTime.tuesday : DateTime.monday;
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(weekdays: {otherWeekday}),
       );
 
       expect(await shouldNotifyRepeat(memId, now: now), isFalse);

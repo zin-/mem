@@ -94,6 +94,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         target: target,
         rates: rates,
         periodCount: periodCount,
+        routine: routine,
       );
 
   MemEntity withDueAt(

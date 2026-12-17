@@ -80,6 +80,7 @@ class _MemNotificationText extends StatelessWidget {
               memNotifications: memNotifications,
               target: _mem.target,
               rates: _mem.progressRates,
+              routine: _mem.routine,
             ).atFor(_periodCount),
           );
 
