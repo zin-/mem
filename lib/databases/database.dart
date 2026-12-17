@@ -88,18 +88,11 @@ WHERE type = 'prePost'
             await customStatement('DROP TABLE mem_relations');
           }
         }
-        // schema 5 以下の onUpgrade は targets をまだ読む。6 へ上げるときだけ移して消す
-        if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
-          await migrate5To6(this, m);
-        }
+        // schema 5 以下は targets をまだ読む
+        await migrate5To6(this, m, from, to);
         await migrate6To7(this, m, from, to);
-
         await migrate7To6(this, m, from, to);
-        if (from > to &&
-            from >= schemaVersionWithRates &&
-            to < schemaVersionWithRates) {
-          await migrate6To5(this, m);
-        }
+        await migrate6To5(this, m, from, to);
       },
     );
   }
