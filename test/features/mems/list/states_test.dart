@@ -3,7 +3,8 @@ import 'helpers.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act, Mem, Rate, Target;
+import 'package:mem/databases/database.dart'
+    hide Act, Mem, Rate, Reminder, Target;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
@@ -14,6 +15,7 @@ import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
@@ -133,29 +135,32 @@ void main() {
       );
     });
 
-    test('sorts mem with afterActStarted notification before mem without', () {
-      final notifications = [
-        savedAfterActStartedNotification(id: 1, memId: 2),
-      ];
-      final withAfter = withSavedNotifications(
-        finishedMem(id: 2),
-        notifications,
+    test('ignores an afterActStarted reminder and falls back to id', () {
+      // 分。経過が無い Reminder は作れない。並びは有無を見ない
+      const elapsedMinutes = 15;
+      final withReminder = finishedMem(id: 2).updatedWith(
+        reminders: () => [
+          Reminder.of(
+            kind: ReminderKind.afterActStarted,
+            elapsed: const Duration(minutes: elapsedMinutes),
+          )!,
+        ],
       );
-      final withoutAfter = finishedMem(id: 1);
+      final withoutReminder = finishedMem(id: 1);
 
       expect(
         compareMemListEntries(
-          withAfter,
-          withoutAfter,
+          withReminder,
+          withoutReminder,
         ),
-        lessThan(0),
+        greaterThan(0),
       );
       expect(
         compareMemListEntries(
-          withoutAfter,
-          withAfter,
+          withoutReminder,
+          withReminder,
         ),
-        greaterThan(0),
+        lessThan(0),
       );
     });
 

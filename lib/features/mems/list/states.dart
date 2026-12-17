@@ -144,11 +144,6 @@ int compareMemListEntries(
     return a.doneAt != null ? 1 : -1;
   }
 
-  final memNotificationsOfA =
-      a.repeatedNotifications?.map((notification) => notification.toDomain());
-  final memNotificationsOfB =
-      b.repeatedNotifications?.map((notification) => notification.toDomain());
-
   final timeOfThis = a.computedDueAt?.at;
   final timeOfOther = b.computedDueAt?.at;
 
@@ -160,18 +155,6 @@ int compareMemListEntries(
     } else {
       return timeOfThis.compareTo(timeOfOther);
     }
-  }
-
-  final thisHasAfterActStarted = memNotificationsOfA
-          ?.where((notification) => notification.isAfterActStarted())
-          .isNotEmpty ??
-      false;
-  final otherHasAfterActStarted = memNotificationsOfB
-          ?.where((notification) => notification.isAfterActStarted())
-          .isNotEmpty ??
-      false;
-  if (thisHasAfterActStarted != otherHasAfterActStarted) {
-    return thisHasAfterActStarted ? -1 : 1;
   }
 
   return a.id.compareTo(b.id);

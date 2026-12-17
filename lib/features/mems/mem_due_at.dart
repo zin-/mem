@@ -5,6 +5,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
@@ -46,8 +47,9 @@ class MemDueAt {
     String Function(int nDay) formatEveryNDay,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
-    String Function(String at) buildAfterActStartedNotificationText,
-  ) =>
+    String Function(String at) buildAfterActStartedNotificationText, {
+    Iterable<Reminder> reminders = const [],
+  }) =>
       _text(
         notifications,
         formatTime,
@@ -55,6 +57,7 @@ class MemDueAt {
         formatWeekday,
         weekdayOrder,
         buildAfterActStartedNotificationText,
+        reminders,
       );
 
   String _text(
@@ -64,6 +67,7 @@ class MemDueAt {
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
+    Iterable<Reminder> reminders,
   ) {
     final oneLine = _oneLine(
       notifications,
@@ -71,6 +75,7 @@ class MemDueAt {
       weekdayOrder,
       buildAfterActStartedNotificationText,
       formatTime,
+      reminders,
     );
     final parts = <String>[shortText(formatTime)];
     for (final notification in notifications) {
@@ -90,40 +95,38 @@ class MemDueAt {
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
     String Function(TimeOfDay time) formatTime,
+    Iterable<Reminder> reminders,
   ) =>
       v(
         () {
           final enables =
               memNotifications.where((element) => element.isEnabled());
+          final repeatByDayOfWeeks =
+              enables.where((element) => element.isRepeatByDayOfWeek());
+          final afterActStarted = reminders.singleWhereOrNull(
+            (reminder) => reminder.kind == ReminderKind.afterActStarted,
+          );
 
-          if (enables.isEmpty) {
-            return null;
-          } else {
-            final repeatByDayOfWeeks =
-                enables.where((element) => element.isRepeatByDayOfWeek());
-            final afterActStarted = enables
-                .singleWhereOrNull((element) => element.isAfterActStarted());
+          final text = [
+            if (repeatByDayOfWeeks.isNotEmpty)
+              _oneLineRepeatByDaysOfWeek(
+                repeatByDayOfWeeks,
+                formatWeekday,
+                weekdayOrder,
+              ),
+            if (afterActStarted != null)
+              _oneLineAfterAct(
+                afterActStarted,
+                buildAfterActStartedNotificationText,
+                formatTime,
+              ),
+          ].join(", ");
 
-            final text = [
-              if (repeatByDayOfWeeks.isNotEmpty)
-                _oneLineRepeatByDaysOfWeek(
-                  repeatByDayOfWeeks,
-                  formatWeekday,
-                  weekdayOrder,
-                ),
-              if (afterActStarted != null)
-                _oneLineAfterAct(
-                  afterActStarted,
-                  buildAfterActStartedNotificationText,
-                  formatTime,
-                ),
-            ].join(", ");
-
-            return text.isEmpty ? null : text;
-          }
+          return text.isEmpty ? null : text;
         },
         {
           'memNotifications': memNotifications,
+          'reminders': reminders,
         },
       );
 
@@ -146,12 +149,12 @@ class MemDueAt {
       );
 
   static String _oneLineAfterAct(
-    MemNotification afterActStarted,
+    Reminder afterActStarted,
     String Function(String at) buildAfterActStartedNotificationText,
     String Function(TimeOfDay time) formatTime,
   ) =>
       buildAfterActStartedNotificationText(
-        formatTime(TimeOfDayExt.fromSeconds(afterActStarted.time!)),
+        formatTime(TimeOfDayExt.fromSeconds(afterActStarted.elapsed.inSeconds)),
       );
 
   static MemDueAtSchedule of({
