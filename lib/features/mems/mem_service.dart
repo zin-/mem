@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:mem/features/acts/act_repository.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart';
@@ -36,6 +37,7 @@ class MemService {
     ) memDetail, {
     bool undo = false,
     Iterable<Rate>? rates,
+    Routine? Function()? routine,
   }) =>
       i(
         () async {
@@ -175,6 +177,15 @@ class MemService {
             );
           }
 
+          // 渡さない保存は今の行を残す。null を返す関数は行を消す
+          final savedRoutine = routine == null ? existing?.routine : routine();
+          if (routine != null) {
+            await _memRepository.replaceRoutine(
+              savedMemEntity.id,
+              routine: savedRoutine,
+            );
+          }
+
           final memPrePosts = memDetail.$5;
           final returnMemPrePosts =
               List<SavedMemPrePostEntityV1?>.empty(growable: true);
@@ -207,6 +218,7 @@ class MemService {
           final resultMem = savedMemEntity.updatedWith(
             target: () => savedTarget?.value,
             rates: () => savedRates,
+            routine: () => savedRoutine,
           );
 
           return (
@@ -223,6 +235,7 @@ class MemService {
           'memDetail': memDetail,
           'undo': undo,
           'rates': rates,
+          'routine': routine,
         },
       );
 
