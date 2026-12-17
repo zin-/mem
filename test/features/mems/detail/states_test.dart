@@ -415,6 +415,22 @@ void main() {
       expect(notifications.whereType<SavedMemNotificationEntityV1>(),
           hasLength(2));
     });
+
+    test('does not add an empty afterActStarted notification', () {
+      const memId = 1;
+      final container = containerFor();
+      addTearDown(container.dispose);
+
+      final notifications =
+          container.read(memNotificationsByMemIdProvider(memId));
+
+      expect(
+        notifications.where(
+          (notification) => notification.value.isAfterActStarted(),
+        ),
+        isEmpty,
+      );
+    });
   });
 
   group('memRepeatByNDayNotificationByMemIdProvider', () {
@@ -427,19 +443,6 @@ void main() {
           container.read(memRepeatByNDayNotificationByMemIdProvider(memId));
 
       expect(notification.value.isRepeatByNDay(), isTrue);
-    });
-  });
-
-  group('memAfterActStartedNotificationByMemIdProvider', () {
-    test('selects afterActStarted notification', () {
-      const memId = 1;
-      final container = containerFor();
-      addTearDown(container.dispose);
-
-      final notification =
-          container.read(memAfterActStartedNotificationByMemIdProvider(memId));
-
-      expect(notification.value.isAfterActStarted(), isTrue);
     });
   });
 }

@@ -114,27 +114,6 @@ final memRepeatByNDayNotificationByMemIdProvider =
   ),
 );
 
-final memAfterActStartedNotificationByMemIdProvider =
-    StateNotifierProvider.autoDispose.family<
-        ValueStateNotifier<MemNotificationEntityV1>,
-        MemNotificationEntityV1,
-        int?>(
-  (ref, memId) => v(
-    () => ValueStateNotifier(
-      ref.watch(
-        memNotificationsByMemIdProvider(memId).select(
-          (value) => value
-              .where(
-                (element) => element.value.isAfterActStarted(),
-              )
-              .single,
-        ),
-      ),
-    ),
-    {'memId': memId},
-  ),
-);
-
 final memNotificationsByMemIdProvider = StateNotifierProvider.autoDispose
     .family<ListValueStateNotifier<MemNotificationEntityV1>,
         List<MemNotificationEntityV1>, int?>(
@@ -164,14 +143,6 @@ final memNotificationsByMemIdProvider = StateNotifierProvider.autoDispose
             MemNotificationEntityV1(MemNotification.by(
               memId,
               MemNotificationType.repeatByNDay,
-              null,
-              null,
-            )),
-          if (memNotificationsByMemId
-              .every((element) => !element.value.isAfterActStarted()))
-            MemNotificationEntityV1(MemNotification.by(
-              memId,
-              MemNotificationType.afterActStarted,
               null,
               null,
             )),

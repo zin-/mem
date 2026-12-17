@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/framework/date_and_time/time_text_form_field.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/detail/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/reminders/reminder.dart';
+import 'package:mem/features/reminders/reminder_edits.dart';
 
 const keyMemAfterActStartedNotification =
     Key("mem-after-act-started-notification");
@@ -16,41 +17,40 @@ class AfterActStartedNotificationView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final notification =
-              ref.watch(memAfterActStartedNotificationByMemIdProvider(_memId));
+          final reminders = ref.watch(memByMemIdProvider(_memId))?.reminders;
+          Reminder? saved;
+          if (reminders != null) {
+            for (final reminder in reminders) {
+              if (reminder.kind == ReminderKind.afterActStarted) {
+                saved = reminder;
+                break;
+              }
+            }
+          }
+          final reminder = ReminderEdits.pick(
+            ref.watch(reminderEditsProvider),
+            _memId,
+            saved,
+          );
 
-          return _AfterActStartedNotificationView(
-            notification.value.time,
-            notification.value.message,
-            onTimeChanged: (picked) => ref
-                .read(memNotificationsByMemIdProvider(_memId).notifier)
-                .upsertAll(
-              [
-                notification.updatedWith(
-                  (v) => MemNotification.by(
-                    v.memId,
-                    v.type,
-                    picked,
-                    v.message,
-                  ),
-                ),
-              ],
-              (current, updating) => current.value.type == updating.value.type,
-            ),
-            onMessageChanged: (value) => ref
-                .read(memNotificationsByMemIdProvider(_memId).notifier)
-                .upsertAll(
-              [
-                notification.updatedWith(
-                  (v) => MemNotification.by(
-                    v.memId,
-                    v.type,
-                    v.time,
-                    value,
-                  ),
-                ),
-              ],
-              (current, updating) => current.value.type == updating.value.type,
+          return KeyedSubtree(
+            // TextFormField は initialValue を最初しか見ない。保存済みは読み込み後に届く
+            key: ValueKey((saved?.elapsed, saved?.message)),
+            child: _AfterActStartedNotificationView(
+              reminder?.elapsed.inSeconds,
+              reminder?.message ?? ReminderKind.afterActStarted.defaultMessage,
+              onTimeChanged: (picked) =>
+                  ref.read(reminderEditsProvider.notifier).changeElapsed(
+                        _memId,
+                        picked == null ? null : Duration(seconds: picked),
+                        saved,
+                      ),
+              onMessageChanged: (value) =>
+                  ref.read(reminderEditsProvider.notifier).changeMessage(
+                        _memId,
+                        value,
+                        saved,
+                      ),
             ),
           );
         },

@@ -2,7 +2,7 @@ enum ReminderKind {
   afterActStarted;
 
   // 開始後の既定。終わったかと聞く
-  String get _defaultMessage => switch (this) {
+  String get defaultMessage => switch (this) {
         afterActStarted => "Finish?",
       };
 }
@@ -20,6 +20,6 @@ class Reminder {
     String? message,
   }) {
     if (elapsed == null) return null;
-    return Reminder._(kind, elapsed, message ?? kind._defaultMessage);
+    return Reminder._(kind, elapsed, message ?? kind.defaultMessage);
   }
 }
