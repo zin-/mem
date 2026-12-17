@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:mem/databases/migrations/version_6.dart';
 import 'package:mem/databases/migrations/version_7.dart';
+import 'package:mem/databases/migrations/version_8.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
@@ -10,6 +11,7 @@ import 'package:mem/databases/table_definitions/mem_notifications.dart';
 import 'package:mem/databases/table_definitions/mem_parents.dart';
 import 'package:mem/databases/table_definitions/mem_preposts.dart';
 import 'package:mem/databases/table_definitions/mems.dart';
+import 'package:mem/features/reminders/reminder_table.dart';
 import 'package:mem/features/routines/routine_table.dart';
 import 'package:mem/features/targets/rate_table.dart';
 import 'package:mem/features/targets/target_table.dart';
@@ -27,6 +29,7 @@ part 'database.g.dart';
   Targets,
   Rates,
   Routines,
+  Reminders,
   MemPrePosts,
   MemParents,
 ])
@@ -37,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => schemaVersionWithRoutines;
+  int get schemaVersion => schemaVersionWithReminders;
 
   @override
   MigrationStrategy get migration {
@@ -88,9 +91,12 @@ WHERE type = 'prePost'
             await customStatement('DROP TABLE mem_relations');
           }
         }
-        // schema 5 以下は targets をまだ読む
+
         await migrate5To6(this, m, from, to);
         await migrate6To7(this, m, from, to);
+        await migrate7To8(this, m, from, to);
+
+        await migrate8To7(this, m, from, to);
         await migrate7To6(this, m, from, to);
         await migrate6To5(this, m, from, to);
       },

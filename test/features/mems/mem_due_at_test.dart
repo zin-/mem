@@ -4,6 +4,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
@@ -164,18 +165,18 @@ void main() {
               null,
               '',
             ),
-            MemNotification.by(
-              1,
-              MemNotificationType.afterActStarted,
-              oneHourAfterStart,
-              '',
-            ),
           ],
           formatTime,
           formatEveryNDay,
           formatWeekday,
           sundayFirstWeekdays,
           buildAfterActStartedNotificationText,
+          reminders: [
+            Reminder.of(
+              kind: ReminderKind.afterActStarted,
+              elapsed: const Duration(seconds: oneHourAfterStart),
+            )!,
+          ],
         ),
         '9:00 AM, every 2 days, Sun, Mon, after act at 1:00 AM',
       );
@@ -275,19 +276,18 @@ void main() {
 
       expect(
         dueAt.text(
-          [
-            MemNotification.by(
-              1,
-              MemNotificationType.afterActStarted,
-              twoSeconds,
-              '',
-            ),
-          ],
+          const [],
           formatTime,
           (nDay) => fail('no call'),
           (weekday) => fail('no call'),
           sundayFirstWeekdays,
           buildAfterActStartedNotificationText,
+          reminders: [
+            Reminder.of(
+              kind: ReminderKind.afterActStarted,
+              elapsed: const Duration(seconds: twoSeconds),
+            )!,
+          ],
         ),
         '9:00 AM, after act at 12:00 AM',
       );

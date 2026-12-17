@@ -11,6 +11,7 @@ import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
@@ -72,6 +73,7 @@ SavedMemNotificationEntityV1 _notification({
 
 MemEntity _mem({
   List<SavedMemNotificationEntityV1> notifications = const [],
+  Iterable<Reminder> reminders = const [],
   Target? target,
   Act? latestAct,
   DateAndTimePeriod? period,
@@ -85,6 +87,7 @@ MemEntity _mem({
       repeatedNotifications: () => [
         for (final notification in notifications) notification.toEntity(),
       ],
+      reminders: () => reminders,
       target: target == null ? null : () => target,
     );
 
@@ -123,6 +126,7 @@ String _line(WidgetTester tester, MemEntity mem, MemDueAt dueAt) {
     (weekday) => weekdayLabel(localizations, locale, weekday),
     weekdaysInLocalizedOrder(localizations),
     l10n.afterActStartedNotificationText,
+    reminders: mem.reminders,
   );
 }
 
@@ -236,11 +240,12 @@ void main() {
             type: MemNotificationType.repeatByDayOfWeek,
             time: DateTime.sunday,
           ),
-          _notification(
-            id: 3,
-            type: MemNotificationType.afterActStarted,
-            time: _oneHourAfterStart,
-          ),
+        ],
+        reminders: [
+          Reminder.of(
+            kind: ReminderKind.afterActStarted,
+            elapsed: const Duration(seconds: _oneHourAfterStart),
+          )!,
         ],
       );
       await _pump(tester, mem);
@@ -250,9 +255,12 @@ void main() {
       final dueTime = TimeOfDay.fromDateTime(dueAt.at).format(context);
       final afterAct = const TimeOfDay(hour: 1, minute: 0).format(context);
       final line = _line(tester, mem, dueAt);
+      final afterActText =
+          buildL10n(context).afterActStartedNotificationText(afterAct);
 
       expect(dueTime, isNot(afterAct));
       expect(line, startsWith(dueTime));
+      expect(line, contains(afterActText));
       _expectLine(tester, line, dueAt.at);
     });
 
@@ -408,12 +416,11 @@ void main() {
       await _pump(
         tester,
         _mem(
-          notifications: [
-            _notification(
-              id: 1,
-              type: MemNotificationType.afterActStarted,
-              time: _oneHourAfterStart,
-            ),
+          reminders: [
+            Reminder.of(
+              kind: ReminderKind.afterActStarted,
+              elapsed: const Duration(seconds: _oneHourAfterStart),
+            )!,
           ],
         ),
       );

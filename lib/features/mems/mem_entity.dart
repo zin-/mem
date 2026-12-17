@@ -7,6 +7,7 @@ import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
@@ -24,6 +25,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final Target? target;
   final Iterable<Rate> rates;
   final Routine? routine;
+  final Iterable<Reminder> reminders;
   final List<MemNotificationEntity>? repeatedNotifications;
   final List<MemPrePostEntity>? memPrePosts;
   final Act? latestAct;
@@ -65,6 +67,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     required this.target,
     this.rates = const <Rate>[],
     this.routine,
+    this.reminders = const <Reminder>[],
     this.repeatedNotifications,
     this.memPrePosts,
     this.latestAct,
@@ -138,6 +141,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     Target? Function()? target,
     Iterable<Rate> Function()? rates,
     Routine? Function()? routine,
+    Iterable<Reminder> Function()? reminders,
     List<MemNotificationEntity>? Function()? repeatedNotifications,
     List<MemPrePostEntity>? Function()? memPrePosts,
     Act? Function()? latestAct,
@@ -162,6 +166,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       target: target == null ? this.target : target(),
       rates: rates == null ? this.rates : rates(),
       routine: routine == null ? this.routine : routine(),
+      reminders: reminders == null ? this.reminders : reminders(),
       repeatedNotifications: repeatedNotifications == null
           ? this.repeatedNotifications
           : repeatedNotifications(),
@@ -206,6 +211,10 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         ? const <Rate>[]
         : List<Rate>.from(ratesRaw as Iterable);
     final routine = children['routine'] as Routine?;
+    final remindersRaw = children['reminders'];
+    final reminders = remindersRaw == null
+        ? const <Reminder>[]
+        : List<Reminder>.from(remindersRaw as Iterable);
 
     return MemEntity(
       row.id,
@@ -224,6 +233,7 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       target: target,
       rates: rates,
       routine: routine,
+      reminders: reminders,
       repeatedNotifications: repeatedNotifications,
       memPrePosts: memPrePosts,
       latestAct: latestAct,

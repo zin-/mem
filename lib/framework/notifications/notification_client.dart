@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/target_repository.dart';
@@ -256,22 +257,20 @@ class NotificationClient {
           );
 
           final now = DateTime.now();
-          final memNotifications =
-              await _memNotificationRepository.ship(memId: memId);
-          for (var notification in memNotifications.where((e) =>
-              e.toDomain().isEnabled() && e.toDomain().isAfterActStarted())) {
+          final savedMem = await _memRepository.shipById(memId);
+          for (final reminder in savedMem.reminders.where(
+            (reminder) => reminder.kind == ReminderKind.afterActStarted,
+          )) {
             await _scheduleClient.receive(
               Schedule.of(
                 memId,
-                now.add(Duration(seconds: notification.toDomain().time!)),
+                now.add(reminder.elapsed),
                 NotificationType.afterActStarted,
               ),
             );
           }
-          final mem =
-              await _memRepository.shipById(memId).then((v) => v.toDomain());
 
-          await registerMemNotifications(mem);
+          await registerMemNotifications(savedMem.toDomain());
           await setNotificationAfterInactivity();
         },
         {
@@ -398,8 +397,7 @@ Future<bool> shouldNotifyRepeat(
         if (routine != null) {
           if (!routine.includes(clock)) return false;
         } else {
-          final repeatByDayOfWeekMemNotifications =
-              savedMemNotifications.where(
+          final repeatByDayOfWeekMemNotifications = savedMemNotifications.where(
             (e) =>
                 e.toDomain().isEnabled() && e.toDomain().isRepeatByDayOfWeek(),
           );

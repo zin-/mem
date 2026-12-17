@@ -30,6 +30,7 @@ Future<void> wasteChildRowsReferencingMemIds(
         .go();
     await (db.delete(db.rates)..where((t) => t.memId.isIn(chunk))).go();
     await (db.delete(db.routines)..where((t) => t.memId.isIn(chunk))).go();
+    await (db.delete(db.reminders)..where((t) => t.memId.isIn(chunk))).go();
     if (targets.isNotEmpty) {
       await (db.delete(db.targets)..where((t) => t.memId.isIn(chunk))).go();
     }

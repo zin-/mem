@@ -111,6 +111,7 @@ class _MemNotificationText extends StatelessWidget {
               (weekday) => weekdayLabel(localizations, locale, weekday),
               weekdaysInLocalizedOrder(localizations),
               l10n.afterActStartedNotificationText,
+              reminders: _mem.reminders,
             ),
             style: TextStyle(
               color: DateTime.now().isAfter(dueAt.at) ? warningColor : null,
