@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:mem/databases/migrations/version_6.dart';
+import 'package:mem/databases/migrations/version_7.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
@@ -9,6 +10,7 @@ import 'package:mem/databases/table_definitions/mem_notifications.dart';
 import 'package:mem/databases/table_definitions/mem_parents.dart';
 import 'package:mem/databases/table_definitions/mem_preposts.dart';
 import 'package:mem/databases/table_definitions/mems.dart';
+import 'package:mem/features/routines/routine_table.dart';
 import 'package:mem/features/targets/rate_table.dart';
 import 'package:mem/features/targets/target_table.dart';
 import 'package:path_provider/path_provider.dart';
@@ -24,6 +26,7 @@ part 'database.g.dart';
   MemRepeatedNotifications,
   Targets,
   Rates,
+  Routines,
   MemPrePosts,
   MemParents,
 ])
@@ -34,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => schemaVersionWithRates;
+  int get schemaVersion => schemaVersionWithRoutines;
 
   @override
   MigrationStrategy get migration {
@@ -85,16 +88,11 @@ WHERE type = 'prePost'
             await customStatement('DROP TABLE mem_relations');
           }
         }
-        // schema 5 以下の onUpgrade は targets をまだ読む。6 へ上げるときだけ移して消す
-        if (from < schemaVersionWithRates && to >= schemaVersionWithRates) {
-          await migrate5To6(this, m);
-        }
-        // 6 未満へ戻すときは targets と repeatByNDay を復帰する
-        if (from > to &&
-            from >= schemaVersionWithRates &&
-            to < schemaVersionWithRates) {
-          await migrate6To5(this, m);
-        }
+        // schema 5 以下は targets をまだ読む
+        await migrate5To6(this, m, from, to);
+        await migrate6To7(this, m, from, to);
+        await migrate7To6(this, m, from, to);
+        await migrate6To5(this, m, from, to);
       },
     );
   }

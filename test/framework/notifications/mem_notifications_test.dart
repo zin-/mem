@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/notifications/mem_notifications.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -228,6 +229,29 @@ void main() {
       expect(
         (schedule as TimedSchedule).startAt,
         DateTime(2024, 10, 13, startOfDay.hour, startOfDay.minute),
+      );
+    });
+
+    test('periodicScheduleOf uses the routine clock and included weekday', () {
+      // 2026-12-14 は月曜 8:00。時計の 9:00 はまだ先で、含む曜日は金曜
+      final mondayMorning = DateTime(2026, 12, 14, 8);
+      // 時。起点の 8:00 より後なので、その週の含まれる日はこの時刻
+      const routineHour = 9;
+      final schedule = MemNotifications.periodicScheduleOf(
+        Mem(1, 'm', null, null),
+        const TimeOfDay(hour: 0, minute: 0),
+        const [],
+        mondayMorning,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
+          weekdays: const {DateTime.friday},
+        ),
+      );
+
+      expect(schedule, isA<TimedSchedule>());
+      expect(
+        (schedule as TimedSchedule).startAt,
+        DateTime(2026, 12, 18, routineHour),
       );
     });
   });

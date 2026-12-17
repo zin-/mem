@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' as drift;
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/child_fk_cascade.dart';
 import 'package:mem/databases/database.dart' as drift_schema;
 import 'package:mem/databases/table_definitions/mems.dart';
@@ -15,9 +16,11 @@ import 'package:mem/features/mem_preposts/mem_prepost.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart';
+import 'package:mem/framework/date_and_time/time_of_day.dart';
 import 'package:mem/framework/repository/drift_repository.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -28,6 +31,7 @@ part 'mem_repository_notifications.dart';
 part 'mem_repository_parents.dart';
 part 'mem_repository_preposts.dart';
 part 'mem_repository_rates.dart';
+part 'mem_repository_routines.dart';
 
 const _latestActPerMemChunkSize = 900;
 
@@ -38,7 +42,8 @@ class MemRepository extends DriftRepository
         MemRepositoryNotifications,
         MemRepositoryParents,
         MemRepositoryPrePosts,
-        MemRepositoryRates {
+        MemRepositoryRates,
+        MemRepositoryRoutines {
   Future<List<MemEntity>> ship({
     int? id,
     bool? archived,
@@ -103,6 +108,7 @@ class MemRepository extends DriftRepository
     Mem domain, {
     List<MemItem> items = const <MemItem>[],
     List<MemNotification> repeatedNotifications = const <MemNotification>[],
+    Routine? Function()? routine,
   }) =>
       v(
         () async {
@@ -110,17 +116,21 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
-          return applyRepeatedNotifications(
+          final saved = await applyRepeatedNotifications(
             MemEntity.fromTuple(inserted).updatedWith(
               items: () => savedItems,
             ),
             receiving: repeatedNotifications,
           );
+          // 新しい Mem に残す行は無い
+          if (routine == null) return saved;
+          return _storeRoutine(saved, routine);
         },
         {
           'domain': domain,
           'items': items,
           'repeatedNotifications': repeatedNotifications,
+          'routine': routine,
         },
       );
 
@@ -128,6 +138,7 @@ class MemRepository extends DriftRepository
     MemEntity entity, {
     List<MemItem> receivingItems = const <MemItem>[],
     List<MemNotification> receivingNotifications = const <MemNotification>[],
+    Routine? Function()? routine,
   }) =>
       v(
         () async {
@@ -143,16 +154,23 @@ class MemRepository extends DriftRepository
             ];
             saved = saved.updatedWith(items: () => savedItems);
           }
-          return applyRepeatedNotifications(
+          final notified = await applyRepeatedNotifications(
             saved,
             replacing: entity.repeatedNotifications,
             receiving: receivingNotifications,
           );
+          // 渡さない更新は今の行を残し、戻り値にその Routine を載せる
+          if (routine == null) {
+            final stored = (await _routinesByMemId([notified.id]))[notified.id];
+            return notified.updatedWith(routine: () => stored);
+          }
+          return _storeRoutine(notified, routine);
         },
         {
           'entity': entity,
           'receivingItems': receivingItems,
           'receivingNotifications': receivingNotifications,
+          'routine': routine,
         },
       );
 
@@ -183,6 +201,7 @@ class MemRepository extends DriftRepository
     final prePostsBySourceMemId = await _prePostsBySourceMemId(memIds);
     final targetsByMemId = await _targetsByMemId(memIds);
     final ratesByMemId = await _amountsByMemId(memIds);
+    final routinesByMemId = await _routinesByMemId(memIds);
     return [
       for (final row in rows)
         MemEntity.fromTuple(
@@ -195,6 +214,7 @@ class MemRepository extends DriftRepository
                 prePostsBySourceMemId[row.id] ?? const <MemPrePostEntity>[],
             'target': targetsByMemId[row.id],
             'rates': ratesByMemId[row.id] ?? const <Rate>[],
+            'routine': routinesByMemId[row.id],
           },
         ),
     ];

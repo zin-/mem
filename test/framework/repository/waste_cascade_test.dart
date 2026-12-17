@@ -110,5 +110,26 @@ void main() {
       expect(await db.select(db.mems).get(), isEmpty);
       expect(await db.select(db.rates).get(), isEmpty);
     });
+
+    test('deletes routines with the mem', () async {
+      final now = DateTime.now();
+      final mem = await db.into(db.mems).insertReturning(
+            MemsCompanion.insert(name: 'm', createdAt: now),
+          );
+      // 秒。削除される行だと分かる朝 8 時
+      await db.into(db.routines).insert(
+            RoutinesCompanion.insert(
+              memId: mem.id,
+              timeOfDaySeconds: Value(Duration(hours: 8).inSeconds),
+              weekdays: Value('${DateTime.monday},${DateTime.friday}'),
+              createdAt: now,
+            ),
+          );
+
+      await MemRepository().waste(id: mem.id);
+
+      expect(await db.select(db.mems).get(), isEmpty);
+      expect(await db.select(db.routines).get(), isEmpty);
+    });
   });
 }

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -291,4 +293,98 @@ void main() {
       );
     });
   });
+
+  group('routine', () {
+    // 2026-12-14 は月曜。18日は金曜、15日はその翌日
+    final monday = DateTime(2026, 12, 14);
+    final tuesdayAtNine = DateTime(2026, 12, 15, _routineHour);
+    final fridayAtNine = DateTime(2026, 12, 18, _routineHour);
+    // 時。月曜 0:00 より後なので、時計があるとその日のこの時刻になる
+    const routineClock = TimeOfDay(hour: _routineHour, minute: 0);
+
+    Mem skippedOnMonday() => Mem(
+          1,
+          'm',
+          null,
+          null,
+          latestAct: Act.by(
+            1,
+            startWhen: DateAndTime.from(
+              monday.subtract(const Duration(days: 1)),
+            ),
+            endWhen: DateAndTime.from(monday),
+            completionKind: ActKind.skipped,
+          ),
+        );
+
+    test('next time uses the routine clock', () {
+      expect(
+        MemDueAt.nextNotifyAt(
+          const [],
+          monday,
+          null,
+          routine: Routine.of(timeOfDay: routineClock),
+        ),
+        DateTime(2026, 12, 14, _routineHour),
+      );
+    });
+
+    test('next time moves to a weekday the routine includes', () {
+      expect(
+        MemDueAt.nextNotifyAt(
+          const [],
+          monday,
+          null,
+          routine: Routine.of(
+            timeOfDay: routineClock,
+            weekdays: const {DateTime.friday},
+          ),
+        ),
+        fridayAtNine,
+      );
+    });
+
+    test('after a skip, a clock on every day moves to the next day', () {
+      final schedule = MemDueAt.of(
+        mem: skippedOnMonday(),
+        startOfToday: monday,
+        memNotifications: const [],
+        routine: Routine.of(timeOfDay: routineClock),
+      );
+
+      expect(schedule.after(periodCount: 0), tuesdayAtNine);
+    });
+
+    test('after a skip, the next day is one the routine includes', () {
+      final schedule = MemDueAt.of(
+        mem: skippedOnMonday(),
+        startOfToday: monday,
+        memNotifications: const [],
+        routine: Routine.of(
+          timeOfDay: routineClock,
+          weekdays: const {DateTime.monday, DateTime.friday},
+        ),
+      );
+
+      expect(schedule.after(periodCount: 0), fridayAtNine);
+    });
+
+    test('a met weekly count moves to the next day the routine includes', () {
+      final schedule = MemDueAt.of(
+        mem: Mem(1, 'm', null, null),
+        startOfToday: monday,
+        memNotifications: const [],
+        rates: [threePerWeek],
+        routine: Routine.of(
+          timeOfDay: routineClock,
+          weekdays: const {DateTime.monday, DateTime.friday},
+        ),
+      );
+
+      expect(schedule.after(periodCount: weeklyTargetCount), fridayAtNine);
+    });
+  });
 }
+
+// 時。日付だけの起点より後なので、次の時刻はその日のこの時になる
+const _routineHour = 9;

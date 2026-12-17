@@ -82,6 +82,7 @@ class MemListItemView extends ConsumerWidget {
               memNotifications: notifications,
               target: target,
               rates: rates,
+              routine: entity?.routine,
             ).atFor(periodCount),
           );
 

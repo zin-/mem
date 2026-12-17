@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -22,6 +23,7 @@ class MemNotifications {
     Target? target,
     Iterable<Rate> rates = const [],
     int periodCount = 0,
+    Routine? routine,
   }) =>
       v(
         () {
@@ -35,7 +37,8 @@ class MemNotifications {
                             e.isRepeatByDayOfWeek()),
                   )
                   .isNotEmpty ||
-              span.stepsPastSkip;
+              span.stepsPastSkip ||
+              routine != null;
           return Schedule.of(
             mem.id,
             hasRepeat
@@ -47,6 +50,7 @@ class MemNotifications {
                     target: target,
                     rates: rates,
                     periodCount: periodCount,
+                    routine: routine,
                   )
                 : null,
             NotificationType.repeat,
@@ -60,6 +64,7 @@ class MemNotifications {
           'target': target,
           'rates': rates,
           'periodCount': periodCount,
+          'routine': routine,
         },
       );
 
@@ -71,6 +76,7 @@ class MemNotifications {
     Target? target,
     Iterable<Rate> rates = const [],
     int periodCount = 0,
+    Routine? routine,
   }) =>
       v(
         () {
@@ -83,6 +89,7 @@ class MemNotifications {
             memNotifications: memNotifications,
             target: target,
             rates: rates,
+            routine: routine,
           );
           final chosen = schedule.chosen(periodCount: periodCount);
           if (chosen == null) return null;
@@ -101,6 +108,7 @@ class MemNotifications {
           'target': target,
           'rates': rates,
           'periodCount': periodCount,
+          'routine': routine,
         },
       );
 }

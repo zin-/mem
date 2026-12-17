@@ -181,7 +181,8 @@ class NotificationClient {
     final startOfDay =
         (await _preferenceClientRepository.shipByKey(startOfDayKey)).value ??
             defaultStartOfDay;
-    final rates = (await _memRepository.shipById(mem.id!)).rates;
+    final savedMem = await _memRepository.shipById(mem.id!);
+    final rates = savedMem.rates;
     final notify = NotifyRate.of(rates);
     final today = await _actQueryService.todayActCount(
       memId: mem.id!,
@@ -210,6 +211,7 @@ class NotificationClient {
         target: today?.target,
         rates: rates,
         periodCount: periodCount,
+        routine: savedMem.routine,
       ),
     ];
   }
@@ -390,16 +392,24 @@ Future<bool> shouldNotifyRepeat(
 
         final savedMemNotifications =
             await notificationRepository.ship(memId: memId);
-        final rates = (await MemRepository().shipById(memId)).rates;
-        final repeatByDayOfWeekMemNotifications = savedMemNotifications.where(
-          (e) => e.toDomain().isEnabled() && e.toDomain().isRepeatByDayOfWeek(),
-        );
+        final savedMem = await MemRepository().shipById(memId);
+        final rates = savedMem.rates;
+        final routine = savedMem.routine;
+        if (routine != null) {
+          if (!routine.includes(clock)) return false;
+        } else {
+          final repeatByDayOfWeekMemNotifications =
+              savedMemNotifications.where(
+            (e) =>
+                e.toDomain().isEnabled() && e.toDomain().isRepeatByDayOfWeek(),
+          );
 
-        if (repeatByDayOfWeekMemNotifications.isNotEmpty &&
-            !repeatByDayOfWeekMemNotifications
-                .map((e) => e.toDomain().time)
-                .contains(clock.weekday)) {
-          return false;
+          if (repeatByDayOfWeekMemNotifications.isNotEmpty &&
+              !repeatByDayOfWeekMemNotifications
+                  .map((e) => e.toDomain().time)
+                  .contains(clock.weekday)) {
+            return false;
+          }
         }
 
         final latestAct = await actQuery

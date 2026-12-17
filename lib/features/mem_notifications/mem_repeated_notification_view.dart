@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/framework/date_and_time/time_of_day.dart';
 import 'package:mem/framework/date_and_time/time_of_day_view.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/detail/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/routines/routine_edits.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 
@@ -18,32 +17,21 @@ class MemRepeatedNotificationView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final memRepeatNotification = ref.watch(
-            memNotificationsByMemIdProvider(_memId).select(
-              (v) => v.singleWhere(
-                (e) => e.value.isRepeated(),
-              ),
-            ),
+          final saved = ref.watch(memByMemIdProvider(_memId))?.routine;
+          final routine = RoutineEdits.pick(
+            ref.watch(routineEditsProvider),
+            _memId,
+            saved,
           );
 
           return _MemRepeatedNotificationView(
-            memRepeatNotification.value.time,
+            routine?.timeOfDay,
             ref.watch(preferenceProvider(startOfDayKey)),
-            (picked) => ref
-                .read(memNotificationsByMemIdProvider(_memId).notifier)
-                .upsertAll(
-              [
-                memRepeatNotification.updatedWith(
-                  (v) => MemNotification.by(
-                    v.memId,
-                    v.type,
-                    picked,
-                    v.message,
-                  ),
+            (picked) => ref.read(routineEditsProvider.notifier).changeTime(
+                  _memId,
+                  picked,
+                  saved,
                 ),
-              ],
-              (current, updating) => current.value.type == updating.value.type,
-            ),
           );
         },
         {
@@ -53,9 +41,9 @@ class MemRepeatedNotificationView extends ConsumerWidget {
 }
 
 class _MemRepeatedNotificationView extends StatelessWidget {
-  final int? _time;
+  final TimeOfDay? _time;
   final TimeOfDay _defaultTime;
-  final void Function(int? picked) _onTimeChanged;
+  final void Function(TimeOfDay? picked) _onTimeChanged;
 
   const _MemRepeatedNotificationView(
     this._time,
@@ -68,13 +56,8 @@ class _MemRepeatedNotificationView extends StatelessWidget {
         () => ListTile(
           key: keyMemRepeatedNotification,
           title: TimeOfDayTextFormField(
-            timeOfDay:
-                _time == null ? _defaultTime : TimeOfDayExt.fromSeconds(_time),
-            onChanged: (pickedTimeOfDay) => _onTimeChanged(
-              pickedTimeOfDay == null
-                  ? null
-                  : ((pickedTimeOfDay.hour * 60 + pickedTimeOfDay.minute) * 60),
-            ),
+            timeOfDay: _time ?? _defaultTime,
+            onChanged: _onTimeChanged,
           ),
           trailing: _time == null
               ? null

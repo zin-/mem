@@ -9,7 +9,15 @@ import 'package:mem/framework/date_and_time/period.dart' show Period;
 // targets と repeatByNDay を rates へ移した版
 const schemaVersionWithRates = 6;
 
-Future<void> migrate5To6(AppDatabase db, Migrator m) async {
+Future<void> migrate5To6(
+  AppDatabase db,
+  Migrator m,
+  int from,
+  int to,
+) async {
+  if (from >= schemaVersionWithRates || to < schemaVersionWithRates) {
+    return;
+  }
   await m.createTable(db.rates);
   await _copyTargetsAndRepeatByNDay(db);
   await m.drop(db.targets);
@@ -151,7 +159,17 @@ Future<void> _copyTargetsAndRepeatByNDay(AppDatabase db) async {
       .go();
 }
 
-Future<void> migrate6To5(AppDatabase db, Migrator m) async {
+Future<void> migrate6To5(
+  AppDatabase db,
+  Migrator m,
+  int from,
+  int to,
+) async {
+  if (from <= to ||
+      from < schemaVersionWithRates ||
+      to >= schemaVersionWithRates) {
+    return;
+  }
   await m.createTable(db.targets);
   await _restoreTargetsAndRepeatByNDay(db);
   await m.drop(db.rates);

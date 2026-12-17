@@ -4,6 +4,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -84,6 +85,7 @@ class Mem {
     Target? target,
     Iterable<Rate> rates = const [],
     int periodCount = 0,
+    Routine? routine,
   }) =>
       v(
         () => MemDueAt.from(
@@ -93,6 +95,7 @@ class Mem {
             memNotifications: memNotifications,
             target: target,
             rates: rates,
+            routine: routine,
           ).after(periodCount: periodCount),
         ),
         {
@@ -102,6 +105,7 @@ class Mem {
           'target': target,
           'rates': rates,
           'periodCount': periodCount,
+          'routine': routine,
         },
       );
 

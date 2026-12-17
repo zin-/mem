@@ -5,6 +5,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -159,6 +160,7 @@ class MemDueAt {
     Iterable<MemNotification>? memNotifications,
     Target? target,
     Iterable<Rate> rates = const [],
+    Routine? routine,
   }) {
     final scheduleAnchor = mem.resolvedScheduleAnchor;
     final scheduledNotifications = memNotifications
@@ -170,12 +172,14 @@ class MemDueAt {
       startOfToday,
       scheduleAnchor,
       rates: rates,
+      routine: routine,
     );
     final withoutBase = nextNotifyAt(
       notifications,
       startOfToday,
       null,
       rates: rates,
+      routine: routine,
     );
     final periodAt = _periodAtValue(mem.period, startOfToday);
     return MemDueAtSchedule._(
@@ -188,6 +192,7 @@ class MemDueAt {
       scheduledNotifications: scheduledNotifications,
       target: target,
       rates: rates,
+      routine: routine,
     );
   }
 
@@ -231,6 +236,7 @@ class MemDueAt {
     DateTime startOfToday,
     Act? scheduleAnchor, {
     Iterable<Rate> rates = const [],
+    Routine? routine,
   }) =>
       v(
         () {
@@ -238,19 +244,24 @@ class MemDueAt {
               .where((notification) => notification.isEnabled());
           // 移した Rate の N を、今の repeatByNDay.time として使う
           final span = NotifyDaySpan.of(enabled, rates: rates);
-          if (enabled.isEmpty && !span.stepsPastSkip) {
+          if (routine == null && enabled.isEmpty && !span.stepsPastSkip) {
             return null;
           } else {
             var notifyAt = startOfToday;
 
-            final repeat = enabled.singleWhereOrNull(
-              (e) => e.isRepeated(),
-            );
-            if (repeat != null) {
-              notifyAt = _onProcessingDay(
-                startOfToday,
-                TimeOfDayExt.fromSeconds(repeat.time!),
+            final time = routine?.timeOfDay;
+            if (time != null) {
+              notifyAt = _onProcessingDay(startOfToday, time);
+            } else if (routine == null) {
+              final repeat = enabled.singleWhereOrNull(
+                (e) => e.isRepeated(),
               );
+              if (repeat != null) {
+                notifyAt = _onProcessingDay(
+                  startOfToday,
+                  TimeOfDayExt.fromSeconds(repeat.time!),
+                );
+              }
             }
 
             if (scheduleAnchor != null && scheduleAnchor.isScheduleAnchor) {
@@ -269,6 +280,7 @@ class MemDueAt {
               }
             }
 
+            if (routine != null) return _onIncludedDay(notifyAt, routine);
             return _onSelectedWeekday(notifyAt, enabled);
           }
         },
@@ -276,8 +288,17 @@ class MemDueAt {
           'memNotifications': memNotifications,
           'startOfToday': startOfToday,
           'scheduleAnchor': scheduleAnchor,
+          'routine': routine,
         },
       );
+
+  static DateTime _onIncludedDay(DateTime at, Routine routine) {
+    var notifyAt = at;
+    while (!routine.includes(notifyAt)) {
+      notifyAt = notifyAt.add(const Duration(days: 1));
+    }
+    return notifyAt;
+  }
 
   static DateTime _onSelectedWeekday(
     DateTime at,
@@ -341,6 +362,7 @@ class MemDueAt {
     Act? latestAct,
     Iterable<MemNotification>? scheduledNotifications,
     Iterable<Rate> rates,
+    Routine? routine,
   ) {
     if (notifyAt == null || latestAct?.isSkipped != true) {
       return notifyAt;
@@ -355,7 +377,7 @@ class MemDueAt {
     }
     final notifications = scheduledNotifications ?? const <MemNotification>[];
     final span = NotifyDaySpan.of(notifications, rates: rates);
-    if (notifications.isEmpty && !span.stepsPastSkip) {
+    if (routine == null && notifications.isEmpty && !span.stepsPastSkip) {
       return notifyAt;
     }
 
@@ -369,6 +391,14 @@ class MemDueAt {
           result.hour,
           result.minute,
         );
+      }
+      return result;
+    }
+
+    if (routine != null) {
+      while (_dateOnly(result).compareTo(skipDay) <= 0 ||
+          !routine.includes(result)) {
+        result = result.add(const Duration(days: 1));
       }
       return result;
     }
@@ -414,6 +444,7 @@ class MemDueAtSchedule {
   final Iterable<MemNotification>? _scheduledNotifications;
   final Target? _target;
   final Iterable<Rate> _rates;
+  final Routine? _routine;
 
   MemDueAtSchedule._(
     this.at, {
@@ -425,6 +456,7 @@ class MemDueAtSchedule {
     required Iterable<MemNotification>? scheduledNotifications,
     required Target? target,
     required Iterable<Rate> rates,
+    required Routine? routine,
   })  : _mem = mem,
         _withBase = withBase,
         _withoutBase = withoutBase,
@@ -432,7 +464,8 @@ class MemDueAtSchedule {
         _startOfToday = startOfToday,
         _scheduledNotifications = scheduledNotifications,
         _target = target,
-        _rates = rates;
+        _rates = rates,
+        _routine = routine;
 
   DateTime? atFor(int? periodCount) {
     // 取得前の 0 は未達になり、間隔の時刻へ変わる。件数が出るまでずらさない
@@ -454,10 +487,14 @@ class MemDueAtSchedule {
         latestAct: _mem.latestAct,
       );
 
-  DateTime onSelectedWeekday(DateTime at) => MemDueAt._onSelectedWeekday(
-        at,
-        _scheduledNotifications ?? const <MemNotification>[],
-      );
+  DateTime onSelectedWeekday(DateTime at) {
+    final routine = _routine;
+    if (routine != null) return MemDueAt._onIncludedDay(at, routine);
+    return MemDueAt._onSelectedWeekday(
+      at,
+      _scheduledNotifications ?? const <MemNotification>[],
+    );
+  }
 
   DateTime? after({required int periodCount}) {
     final latestAct = _mem.latestAct;
@@ -466,6 +503,7 @@ class MemDueAtSchedule {
       latestAct,
       _scheduledNotifications,
       _rates,
+      _routine,
     );
     return _afterClearedTargetDay(candidate, periodCount);
   }
@@ -485,13 +523,17 @@ class MemDueAtSchedule {
 
     final notifications = _scheduledNotifications ?? const <MemNotification>[];
     final nextStart = _startOfToday.add(const Duration(days: 1));
-    final next = notifications.isEmpty && !NotifyRate.of(_rates).stepsByDays
+    final routine = _routine;
+    final next = routine == null &&
+            notifications.isEmpty &&
+            !NotifyRate.of(_rates).stepsByDays
         ? null
         : MemDueAt.nextNotifyAt(
             notifications,
             nextStart,
             null,
             rates: _rates,
+            routine: routine,
           );
     return next ?? notifyAt.add(const Duration(days: 1));
   }
