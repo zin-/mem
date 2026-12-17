@@ -33,6 +33,16 @@ mixin MemRepositoryRoutines on DriftRepository {
         },
       );
 
+  // null を返す関数は行を消す
+  Future<MemEntity> _storeRoutine(
+    MemEntity saved,
+    Routine? Function() routine,
+  ) async {
+    final next = routine();
+    await replaceRoutine(saved.id, routine: next);
+    return saved.updatedWith(routine: () => next);
+  }
+
   Future<Map<int, Routine>> _routinesByMemId(Iterable<int> memIds) async {
     // 7 から 6 に戻した直後は routines が無い
     if (!await _routinesTableExists()) return {};

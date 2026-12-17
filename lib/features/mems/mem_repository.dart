@@ -108,6 +108,7 @@ class MemRepository extends DriftRepository
     Mem domain, {
     List<MemItem> items = const <MemItem>[],
     List<MemNotification> repeatedNotifications = const <MemNotification>[],
+    Routine? Function()? routine,
   }) =>
       v(
         () async {
@@ -115,17 +116,21 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
-          return applyRepeatedNotifications(
+          final saved = await applyRepeatedNotifications(
             MemEntity.fromTuple(inserted).updatedWith(
               items: () => savedItems,
             ),
             receiving: repeatedNotifications,
           );
+          // 新しい Mem に残す行は無い
+          if (routine == null) return saved;
+          return _storeRoutine(saved, routine);
         },
         {
           'domain': domain,
           'items': items,
           'repeatedNotifications': repeatedNotifications,
+          'routine': routine,
         },
       );
 
@@ -133,6 +138,7 @@ class MemRepository extends DriftRepository
     MemEntity entity, {
     List<MemItem> receivingItems = const <MemItem>[],
     List<MemNotification> receivingNotifications = const <MemNotification>[],
+    Routine? Function()? routine,
   }) =>
       v(
         () async {
@@ -148,16 +154,23 @@ class MemRepository extends DriftRepository
             ];
             saved = saved.updatedWith(items: () => savedItems);
           }
-          return applyRepeatedNotifications(
+          final notified = await applyRepeatedNotifications(
             saved,
             replacing: entity.repeatedNotifications,
             receiving: receivingNotifications,
           );
+          // 渡さない更新は今の行を残し、戻り値にその Routine を載せる
+          if (routine == null) {
+            final stored = (await _routinesByMemId([notified.id]))[notified.id];
+            return notified.updatedWith(routine: () => stored);
+          }
+          return _storeRoutine(notified, routine);
         },
         {
           'entity': entity,
           'receivingItems': receivingItems,
           'receivingNotifications': receivingNotifications,
+          'routine': routine,
         },
       );
 

@@ -128,6 +128,7 @@ class MemService {
               ),
               receivingItems: receiving,
               receivingNotifications: receivingNotifications,
+              routine: routine,
             );
           } else {
             savedMemEntity = await _memRepository.receive(
@@ -139,6 +140,7 @@ class MemService {
                 ...replacingNotifications.map((e) => e.toDomain()),
                 ...receivingNotifications,
               ],
+              routine: routine,
             );
           }
 
@@ -177,15 +179,6 @@ class MemService {
             );
           }
 
-          // 渡さない保存は今の行を残す。null を返す関数は行を消す
-          final savedRoutine = routine == null ? existing?.routine : routine();
-          if (routine != null) {
-            await _memRepository.replaceRoutine(
-              savedMemEntity.id,
-              routine: savedRoutine,
-            );
-          }
-
           final memPrePosts = memDetail.$5;
           final returnMemPrePosts =
               List<SavedMemPrePostEntityV1?>.empty(growable: true);
@@ -218,7 +211,6 @@ class MemService {
           final resultMem = savedMemEntity.updatedWith(
             target: () => savedTarget?.value,
             rates: () => savedRates,
-            routine: () => savedRoutine,
           );
 
           return (
