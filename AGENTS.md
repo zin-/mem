@@ -1,37 +1,29 @@
 # ルールの索引
 
-本文は `agent-rules/` にある。従うときは、常に読むファイルを毎ターン開く。
+本文は `agent-rules/` にある。毎ターン、各行の条件を見る。その条件が今の依頼と作業対象に当たるときだけ、そのファイルの本文を読む。当たらない本文は読まない。
 
-## 常に読む
-
-- [安全](agent-rules/safety-guardrails.md)
-- [KISS](agent-rules/principal_kiss.md)
-- [DRY](agent-rules/principal_dry.md)
-- [No Magic Number](agent-rules/principal_no_magic_number.md)
-- [ドメインは型](agent-rules/domain_type.md)
-- [Entity](agent-rules/entity.md)
-- [一塊の表示](agent-rules/display_component.md)
-- [meta パッケージ禁止](agent-rules/no_meta.md)
-- [Red-Green](agent-rules/workflow_red_green.md)
-- [ブランチ](agent-rules/workflow_branch.md)
-- [GitHub](agent-rules/workflow_github.md)
-- [コミット](agent-rules/workflow_commit.md)
-- [merge](agent-rules/workflow_merge.md)
-- [レビュー指摘](agent-rules/workflow_review_fix.md)
-
-## 触るファイルに応じて読む
-
-- `lib/**/*.dart`: [Material Design 3](agent-rules/material_design_3.md)、[固定幅禁止](agent-rules/layout_no_fixed_width.md)
-- `lib/**/*_service.dart`: [service は Flutter に依存しない](agent-rules/service_no_flutter.md)
-
-## 状況で読む
-
-- 別 Issue のブランチにいるとき: [worktree](agent-rules/workflow_worktree.md)
-- レビューのとき: [review](agent-rules/review.md)
+- [安全](agent-rules/safety-guardrails.md): 常に
+- [KISS](agent-rules/principal_kiss.md): コード、ルール、ドキュメントを書くか直すとき、またはレビューするとき
+- [DRY](agent-rules/principal_dry.md): コードを書くか直すとき、またはレビューするとき
+- [No Magic Number](agent-rules/principal_no_magic_number.md): 数値や固定値を書くか直すとき、またはレビューするとき
+- [ドメインは型](agent-rules/domain_type.md): ドメインの値や型を書くか直すとき
+- [Entity](agent-rules/entity.md): Entity を書くか直すとき
+- [一塊の表示](agent-rules/display_component.md): 一塊の表示を書くか直すとき
+- [meta パッケージ禁止](agent-rules/no_meta.md): package:meta やテスト用の公開に触れるとき
+- [Red-Green](agent-rules/workflow_red_green.md): 機能追加かバグ修正で実装するとき
+- [ブランチ](agent-rules/workflow_branch.md): Issue に着手してブランチを切るとき
+- [GitHub](agent-rules/workflow_github.md): Issue、PR、Actions、リポジトリを参照するとき
+- [コミット](agent-rules/workflow_commit.md): コミットを作るか、コミットの分け方を決めるとき
+- [merge](agent-rules/workflow_merge.md): ブランチへ別ブランチを取り込むとき
+- [レビュー指摘](agent-rules/workflow_review_fix.md): レビュー指摘を直すとき
+- [Material Design 3](agent-rules/material_design_3.md): `lib/**/*.dart` の画面を書くか直すとき
+- [固定幅禁止](agent-rules/layout_no_fixed_width.md): `lib/**/*.dart` のレイアウト幅を書くか直すとき
+- [service は Flutter に依存しない](agent-rules/service_no_flutter.md): `lib/**/*_service.dart` を書くか直すとき
+- [worktree](agent-rules/workflow_worktree.md): 別 Issue のブランチにいるとき、または worktree を使うとき
+- [review](agent-rules/review.md): レビューするとき
 
 ## ルールを足すとき
 
 - 本文は `agent-rules/<名前>.md` に一つ。frontmatter は付けない。一つの関心ごと。
-- `AGENTS.md` の索引に、いつ読むかを一行足す。
-- どの作業でも外すと壊れるものは「常に読む」。特定のパスを触るときだけで足りるものは「触るファイルに応じて読む」に glob を書く。レビューや worktree のように作業の種類で決まるものは「状況で読む」。
+- 索引に、名前とリンクと、いつ読むかを一行足す。
 - 本文を `AGENTS.md`、`.cursor/rules`、`.grok/rules`、`CLAUDE.md` に置かない。ツールごとの複製も足さない。
