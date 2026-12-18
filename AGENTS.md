@@ -28,3 +28,10 @@
 
 - 別 Issue のブランチにいるとき: [worktree](agent-rules/workflow_worktree.md)
 - レビューのとき: [review](agent-rules/review.md)
+
+## ルールを足すとき
+
+- 本文は `agent-rules/<名前>.md` に一つ。frontmatter は付けない。一つの関心ごと。
+- `AGENTS.md` の索引に、いつ読むかを一行足す。
+- どの作業でも外すと壊れるものは「常に読む」。特定のパスを触るときだけで足りるものは「触るファイルに応じて読む」に glob を書く。レビューや worktree のように作業の種類で決まるものは「状況で読む」。
+- 本文を `AGENTS.md`、`.cursor/rules`、`.grok/rules`、`CLAUDE.md` に置かない。ツールごとの複製も足さない。
