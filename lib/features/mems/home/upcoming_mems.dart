@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/home/home_mems.dart';
 import 'package:mem/features/mems/home/mems_by_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -14,9 +15,17 @@ final upcomingMemsProvider = Provider.autoDispose<List<MemEntity>>(
   (ref) => _homeMems(ref, upcomingMems),
 );
 
-final nextDayMemsProvider = Provider.autoDispose<List<MemEntity>>(
-  (ref) => _homeMems(ref, nextDayMems),
-);
+final nextDayMemsProvider = Provider.autoDispose<List<MemEntity>>((ref) {
+  final shownHabitualMemIds = {
+    for (final habitual in ref.watch(shownHabitualMemsProvider))
+      habitual.mem.id,
+  };
+  return _homeMems(
+    ref,
+    nextDayMems,
+    extraExcludeMemIds: shownHabitualMemIds,
+  );
+});
 
 List<MemEntity> _homeMems(
   Ref ref,
@@ -25,8 +34,9 @@ List<MemEntity> _homeMems(
     required DateTime now,
     required TimeOfDay startOfDay,
     Set<int> excludeMemIds,
-  }) select,
-) {
+  }) select, {
+  Set<int> extraExcludeMemIds = const {},
+}) {
   final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
   return HomeMems.of(
     ref,
@@ -34,7 +44,7 @@ List<MemEntity> _homeMems(
       mems,
       now: now,
       startOfDay: startOfDay,
-      excludeMemIds: excludeMemIds,
+      excludeMemIds: {...excludeMemIds, ...extraExcludeMemIds},
     ),
   );
 }
