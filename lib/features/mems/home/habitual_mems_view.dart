@@ -18,6 +18,7 @@ class HabitualMemsView extends ConsumerWidget {
           final shownIds = <int>{
             for (final mem in ref.watch(overdueMemsProvider)) mem.id,
             for (final mem in ref.watch(upcomingMemsProvider)) mem.id,
+            for (final mem in ref.watch(nextDayMemsProvider)) mem.id,
           };
           final count = ref.watch(preferenceProvider(habitualMemsCountKey));
           final habitualMems = [

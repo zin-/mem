@@ -15,8 +15,11 @@ import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/framework/date_and_time/weekday.dart';
 import 'package:mem/framework/view/list_value_state_notifier.dart';
+import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/home_screen.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/values/colors.dart';
@@ -529,14 +532,25 @@ void main() {
   );
 
   testWidgets(
-    'shows an often-this-hour card without mems already on overdue or upcoming',
+    'titles tomorrow with its date and weekday after habitual and leaves habitual without those mems',
     (tester) async {
+      final startOfToday = DateTimeExt.startOfToday(
+        const TimeOfDay(hour: 9, minute: 0),
+      );
+      final tomorrow = DateAndTime.from(startOfToday).shiftCalendarDays(1);
+      DateTime onLaterDay(int daysAfterTomorrow) {
+        final day = tomorrow.shiftCalendarDays(daysAfterTomorrow);
+        // 時。一日の開始 9 時より後なので、この暦日が section になる
+        const afterStartHour = 10;
+        return DateTime(day.year, day.month, day.day, afterStartHour);
+      }
+
       final overdueEarly = at(20, DateTime(2020, 1, 1, 10));
       final overdueLate = at(21, DateTime(2020, 1, 2, 10));
-      final upcomingFirst = at(2, DateTime(2099, 1, 1, 10));
-      final upcomingSecond = at(4, DateTime(2099, 1, 2, 10));
-      final upcomingThird = at(1, DateTime(2099, 1, 3, 10));
-      final upcomingFourth = at(3, DateTime(2099, 1, 4, 10));
+      final upcomingFirst = at(2, onLaterDay(0));
+      final upcomingSecond = at(4, onLaterDay(1));
+      final upcomingThird = at(1, onLaterDay(2));
+      final upcomingFourth = at(3, onLaterDay(3));
       final onlyHabitual = savedMem(
         id: 30,
         name: 'Mem 30',
@@ -552,6 +566,16 @@ void main() {
         overdueLate,
         onlyHabitual,
       ];
+      // px。既定の高さ 600 だと後ろのカードが画面外で作られない
+      const homeSurfaceWidth = 800.0;
+      const homeSurfaceHeight = 1600.0;
+      tester.view.physicalSize = const Size(
+        homeSurfaceWidth,
+        homeSurfaceHeight,
+      );
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -574,35 +598,83 @@ void main() {
             ),
           ],
           child: MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: HomeScreen(),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
+      final localizations = MaterialLocalizations.of(
+        tester.element(find.byType(NavigationBar)),
+      );
+      final dayTitle = localizations.formatMediumDate(
+        DateTime(tomorrow.year, tomorrow.month, tomorrow.day),
+      );
+      expect(
+        dayTitle,
+        contains(
+          weekdayLabel(localizations, const Locale('ja'), tomorrow.weekday),
+        ),
+      );
+      expect(find.text('完了しましたか'), findsNothing);
+      expect(find.text('Are you done?'), findsNothing);
       expect(
         tester
             .widgetList<Text>(find.byType(Text))
             .map((text) => text.data)
             .whereType<String>()
-            .where((data) => data.startsWith('Mem '))
+            .where((data) => data.startsWith('Mem ') || data == dayTitle)
             .toList(),
         [
           'Mem 20',
           'Mem 21',
+          'Mem 30',
+          'Mem 3',
+          dayTitle,
           'Mem 2',
           'Mem 4',
           'Mem 1',
-          'Mem 30',
-          'Mem 3',
         ],
       );
       expect(find.byType(Card), findsNWidgets(3));
       expect(find.byIcon(Icons.schedule), findsOneWidget);
 
+      final title = find.text(dayTitle);
+      final titleText = tester.widget<Text>(title);
+      final theme = Theme.of(tester.element(title));
+      expect(titleText.style, theme.textTheme.titleMedium);
+      expect(
+        tester.element(title).findAncestorWidgetOfExactType<Padding>()?.padding,
+        defaultPadding,
+      );
+
       final habitualCard = find.ancestor(
         of: find.byIcon(Icons.schedule),
         matching: find.byType(Card),
+      );
+      final questionCard = find.ancestor(
+        of: title,
+        matching: find.byType(Card),
+      );
+      expect(tester.widget<Card>(questionCard).color, isNull);
+      expect(
+        find.descendant(of: questionCard, matching: find.text('Mem 2')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: questionCard, matching: find.text('Mem 4')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: questionCard, matching: find.text('Mem 1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: questionCard, matching: find.text('Mem 3')),
+        findsNothing,
       );
       expect(
         find.descendant(of: habitualCard, matching: find.text('Mem 30')),
@@ -611,6 +683,10 @@ void main() {
       expect(
         find.descendant(of: habitualCard, matching: find.text('Mem 3')),
         findsOneWidget,
+      );
+      expect(
+        find.descendant(of: habitualCard, matching: find.text(dayTitle)),
+        findsNothing,
       );
       expect(
         find.descendant(of: habitualCard, matching: find.text('Mem 20')),
@@ -699,6 +775,8 @@ void main() {
       );
       expect(find.text('Mem 34'), findsNothing);
       expect(find.text('Mem 20'), findsOneWidget);
+      expect(find.text('完了しましたか'), findsNothing);
+      expect(find.text('Are you done?'), findsNothing);
     },
   );
 
