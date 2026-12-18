@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
@@ -13,6 +14,10 @@ import '../list/helpers.dart';
 
 void main() {
   final startOfToday = DateTime(2024, 10, 12, 9);
+  final startOfDay = TimeOfDay(
+    hour: startOfToday.hour,
+    minute: startOfToday.minute,
+  );
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
 
@@ -61,7 +66,14 @@ void main() {
       upcomingMems(
         mems,
         now: now,
+        startOfDay: startOfDay,
         excludeMemIds: excludeMemIds,
+      ).map((mem) => mem.id).toList();
+
+  List<int> nextDayIds(Iterable<MemEntity> mems) => nextDayMems(
+        mems,
+        now: now,
+        startOfDay: startOfDay,
       ).map((mem) => mem.id).toList();
 
   group('upcomingMems', () {
@@ -146,7 +158,7 @@ void main() {
           at(2, DateTime(2024, 10, 13, 10)),
           at(1, DateTime(2024, 10, 12, 18)),
         ]),
-        [1, 2],
+        [1],
       );
       expect(ids(const <MemEntity>[]), isEmpty);
     });
@@ -203,8 +215,8 @@ void main() {
             ),
             laterToday,
           ]),
-          // reached → schedule anchor pushes to tomorrow 09:00
-          [2, 1],
+          // 回数を達成すると翌日 9 時。一日の開始ちょうどなので今日の section ではない
+          [2],
         );
       },
     );
@@ -237,6 +249,60 @@ void main() {
         ),
         [2, 3, 4],
       );
+    });
+
+    test('keeps the next calendar morning before start of day in today', () {
+      // 時。一日の開始より前なので、翌日の暦日でも今日の section に残る
+      const beforeStartHour = 8;
+      final nextMorning = held(
+        plain(1).updatedWith(
+          repeatedNotifications: () => [
+            savedRepeatAtHourNotification(
+              id: 1,
+              memId: 1,
+              hour: beforeStartHour,
+            ).toEntity(),
+          ],
+        ),
+      ).updatedWith(
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 13, beforeStartHour)),
+        ),
+      );
+
+      expect(
+        ids([
+          nextMorning,
+          at(2, DateTime(2024, 10, 13, 10)),
+        ]),
+        [1],
+      );
+    });
+  });
+
+  group('nextDayMems', () {
+    test('is empty while today still has a mem', () {
+      expect(
+        nextDayIds([
+          at(1, DateTime(2024, 10, 12, 18)),
+          at(2, DateTime(2024, 10, 13, 10)),
+          at(3, DateTime(2024, 10, 14, 9)),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('returns the three soonest after today when today is empty', () {
+      final mems = [
+        at(1, DateTime(2024, 10, 12, 10)),
+        at(6, DateTime(2024, 10, 13, 9)),
+        at(2, DateTime(2024, 10, 13, 11)),
+        at(4, DateTime(2024, 10, 13, 18)),
+        at(3, DateTime(2024, 10, 14, 9)),
+      ];
+
+      expect(ids(mems), isEmpty);
+      expect(nextDayIds(mems), [6, 2, 4]);
     });
   });
 }

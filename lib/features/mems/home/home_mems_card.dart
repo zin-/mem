@@ -7,6 +7,7 @@ class HomeMemsCard extends StatelessWidget {
   final List<MemEntity> _mems;
   final Color? _color;
   final IconData? _icon;
+  final String? _title;
   final Widget Function(MemEntity mem)? _subtitle;
 
   const HomeMemsCard(
@@ -14,9 +15,11 @@ class HomeMemsCard extends StatelessWidget {
     super.key,
     Color? color,
     IconData? icon,
+    String? title,
     Widget Function(MemEntity mem)? subtitle,
   })  : _color = color,
         _icon = icon,
+        _title = title,
         _subtitle = subtitle;
 
   @override
@@ -26,6 +29,7 @@ class HomeMemsCard extends StatelessWidget {
     }
 
     final icon = _icon;
+    final title = _title;
     final subtitle = _subtitle;
     final theme = Theme.of(context);
 
@@ -46,6 +50,17 @@ class HomeMemsCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (title != null)
+            Padding(
+              padding: defaultPadding,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleMedium,
                 ),
               ),
             ),

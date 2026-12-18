@@ -4,6 +4,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/home/active_mems_view.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/home/habitual_mems_view.dart';
+import 'package:mem/features/mems/home/next_day_mems_view.dart';
 import 'package:mem/features/mems/home/overdue_mems_view.dart';
 import 'package:mem/features/mems/home/upcoming_mems_view.dart';
 import 'package:mem/features/mems/list/states.dart';
@@ -54,6 +55,7 @@ class _HomeView extends StatelessWidget {
               OverdueMemsView(),
               UpcomingMemsView(),
               HabitualMemsView(),
+              NextDayMemsView(),
             ],
           ),
         ),

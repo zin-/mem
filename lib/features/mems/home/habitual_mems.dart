@@ -3,6 +3,8 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/home/active_mems.dart';
+import 'package:mem/features/mems/home/overdue_mems.dart';
+import 'package:mem/features/mems/home/upcoming_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -200,8 +202,7 @@ final habitualMemsProvider =
   ref.listen(loadMemListProvider, (_, __) {});
 
   final mems = ref.watch(memEntitiesProvider);
-  final excludeMemIds =
-      ref.watch(activeMemsProvider)?.memIds ?? const <int>{};
+  final excludeMemIds = ref.watch(activeMemsProvider)?.memIds ?? const <int>{};
   final timeRadius = Duration(
     hours: ref.watch(preferenceProvider(habitualMemsTimeRadiusKey)),
   );
@@ -229,6 +230,29 @@ final habitualMemsProvider =
       'timeRadius': timeRadius,
       'lookback': lookback,
       'excludeMemIds': excludeMemIds,
+    },
+  );
+});
+
+final shownHabitualMemsProvider = Provider.autoDispose<List<HabitualMem>>((
+  ref,
+) {
+  final excludeMemIds = <int>{
+    for (final mem in ref.watch(overdueMemsProvider)) mem.id,
+    for (final mem in ref.watch(upcomingMemsProvider)) mem.id,
+  };
+  final count = ref.watch(preferenceProvider(habitualMemsCountKey));
+  final habitualMems =
+      ref.watch(habitualMemsProvider).value ?? const <HabitualMem>[];
+  return v(
+    () => [
+      for (final habitual in habitualMems)
+        if (!excludeMemIds.contains(habitual.mem.id)) habitual,
+    ].take(count).toList(),
+    {
+      'habitualMems': habitualMems,
+      'excludeMemIds': excludeMemIds,
+      'count': count,
     },
   );
 });
