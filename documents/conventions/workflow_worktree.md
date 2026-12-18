@@ -1,8 +1,3 @@
----
-description: 別の Issue のブランチにいるときは、Issue と対応する PR の完了を確認して作業中かを判断する。作業中のとき、または Issue のリンクと worktree の使用を一緒に頼まれたときは、兄弟ディレクトリの worktree を使い回す
-alwaysApply: false
----
-
 # Issue のリンクと worktree
 
 ## 作業中

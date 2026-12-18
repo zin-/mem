@@ -1,9 +1,3 @@
----
-description: レイアウトにピクセル固定幅を使わない（UI 実装時）
-globs: lib/**/*.dart
-alwaysApply: false
----
-
 # 固定幅の禁止
 
 レイアウトにピクセル固定の幅（`width: 56`、`SizedBox(width: 56)` 等）を使わない。

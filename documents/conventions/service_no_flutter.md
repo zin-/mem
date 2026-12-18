@@ -1,9 +1,3 @@
----
-description: service は package:flutter を import しない
-globs: lib/**/*_service.dart
-alwaysApply: false
----
-
 # service は Flutter に依存しない
 
 `lib/**/*_service.dart` は `package:flutter` を import しない。
