@@ -485,6 +485,14 @@ void main() {
     const ninetyMinutes = 90;
     // 回。一生の目標。繰り返す単位ではない
     const lifetimeCount = 5;
+    // 分。1日の時間目標
+    const thirtyMinutes = 30;
+    // 秒。Rate の時間 M は秒で持つ
+    const thirtyMinutesSeconds = thirtyMinutes * 60;
+    // 分。未達の実績。目標の半分より短い
+    const tenMinutes = 10;
+    // 分。二つ足すと30分になる
+    const fifteenMinutes = 15;
 
     Rate countRate({
       required int amount,
@@ -500,6 +508,20 @@ void main() {
           periodUnit: periodUnit,
         );
 
+    Rate timeRate({
+      required int amount,
+      required PeriodUnit periodUnit,
+      int periodUnitCount = 1,
+      TargetType type = TargetType.equalTo,
+    }) =>
+        Rate(
+          type: type,
+          periodUnitCount: periodUnitCount,
+          unit: TargetUnit.time,
+          amount: amount,
+          periodUnit: periodUnit,
+        );
+
     Act finishedAt(int hour, {int minute = 0, int day = 14}) => Act.by(
           1,
           startWhen: DateAndTime(2026, 12, day, hour, minute),
@@ -509,6 +531,18 @@ void main() {
     List<Act> finishedTimes(int count) => [
           for (var i = 0; i < count; i++) finishedAt(7, minute: i),
         ];
+
+    Act lastedMinutes(
+      int minutes, {
+      int hour = 7,
+      int minute = 0,
+      int day = 14,
+    }) =>
+        Act.by(
+          1,
+          startWhen: DateAndTime(2026, 12, day, hour, minute),
+          endWhen: DateAndTime(2026, 12, day, hour, minute + minutes),
+        );
 
     DateTime? dueAt({
       required Iterable<Rate> rates,
@@ -866,6 +900,108 @@ void main() {
           dueAt(
             rates: [fourADay(), threeAWeek()],
             acts: finishedTimes(oneTime),
+            now: mondayBeforeClock,
+          ),
+          mondayAtNine,
+        );
+      });
+    });
+
+    group('time rates', () {
+      Rate thirtyMinutesADay() => timeRate(
+            amount: thirtyMinutesSeconds,
+            periodUnit: PeriodUnit.day,
+          );
+
+      test('an unmet daily time stays on the routine time', () {
+        final acts = [lastedMinutes(tenMinutes)];
+
+        expect(
+          dueAt(
+            rates: [thirtyMinutesADay()],
+            acts: acts,
+            now: mondayBeforeClock,
+          ),
+          mondayAtNine,
+        );
+      });
+
+      test('a reached daily time moves to the next day', () {
+        final acts = [lastedMinutes(thirtyMinutes)];
+
+        expect(
+          dueAt(
+            rates: [thirtyMinutesADay()],
+            acts: acts,
+            now: mondayBeforeClock,
+          ),
+          tuesdayAtNine,
+        );
+      });
+
+      test('durations in the window add up to the time goal', () {
+        final acts = [
+          lastedMinutes(fifteenMinutes),
+          lastedMinutes(fifteenMinutes, minute: fifteenMinutes),
+        ];
+
+        expect(
+          dueAt(
+            rates: [thirtyMinutesADay()],
+            acts: acts,
+            now: mondayBeforeClock,
+          ),
+          tuesdayAtNine,
+        );
+      });
+
+      test('duration outside the window does not count', () {
+        final yesterday = lastedMinutes(thirtyMinutes, day: 13);
+        final today = lastedMinutes(tenMinutes);
+
+        expect(
+          dueAt(
+            rates: [thirtyMinutesADay()],
+            acts: [yesterday, today],
+            latestAct: today,
+            now: mondayBeforeClock,
+          ),
+          mondayAtNine,
+        );
+      });
+
+      test('lessThan time at the cap moves to the next unit', () {
+        final acts = [lastedMinutes(thirtyMinutes)];
+
+        expect(
+          dueAt(
+            rates: [
+              timeRate(
+                amount: thirtyMinutesSeconds,
+                periodUnit: PeriodUnit.day,
+                type: TargetType.lessThan,
+              ),
+            ],
+            acts: acts,
+            now: mondayBeforeClock,
+          ),
+          tuesdayAtNine,
+        );
+      });
+
+      test('moreThan time stays while the actual is only equal to M', () {
+        final acts = [lastedMinutes(thirtyMinutes)];
+
+        expect(
+          dueAt(
+            rates: [
+              timeRate(
+                amount: thirtyMinutesSeconds,
+                periodUnit: PeriodUnit.day,
+                type: TargetType.moreThan,
+              ),
+            ],
+            acts: acts,
             now: mondayBeforeClock,
           ),
           mondayAtNine,

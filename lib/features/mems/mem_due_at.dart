@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/count_target.dart';
@@ -263,7 +264,7 @@ class MemDueAt {
   }) {
     ({DateTime at, bool exact})? blocked;
     for (final rate in rates) {
-      if (rate.periodUnit == PeriodUnit.all || rate.unit != TargetUnit.count) {
+      if (rate.periodUnit == PeriodUnit.all) {
         continue;
       }
       final next = _rateBlockedUntil(
@@ -308,7 +309,7 @@ class MemDueAt {
         latestAct: latestAct,
       );
     }
-    if (!rate.isAchieved(_countIn(window, acts))) return null;
+    if (!rate.isAchieved(_actualIn(rate, window, acts))) return null;
     return (at: window.nextStart, exact: false);
   }
 
@@ -321,7 +322,9 @@ class MemDueAt {
     required Act? latestAct,
   }) {
     if (!candidate.isBefore(window.nextStart)) return null;
-    if (!rate.isAchieved(_countIn(window, acts, latestAct: latestAct))) {
+    if (!rate.isAchieved(
+      _actualIn(rate, window, acts, latestAct: latestAct),
+    )) {
       return null;
     }
     final end = latestAct?.period?.end;
@@ -336,21 +339,50 @@ class MemDueAt {
     return (at: nextDayStart, exact: false);
   }
 
+  static int _actualIn(
+    Rate rate,
+    RateWindow window,
+    Iterable<Act> acts, {
+    Act? latestAct,
+  }) =>
+      rate.unit == TargetUnit.time
+          ? _durationSecondsIn(window, acts, latestAct: latestAct)
+          : _countIn(window, acts, latestAct: latestAct);
+
+  static int _durationSecondsIn(
+    RateWindow window,
+    Iterable<Act> acts, {
+    Act? latestAct,
+  }) {
+    final inWindow = [
+      for (final act in acts)
+        if (_actStartsIn(act, window)) act,
+      if (_latestActEndsAtWindowStart(latestAct, window)) latestAct!,
+    ];
+    if (inWindow.isEmpty) return 0;
+    return ActDuration(memId: inWindow.first.memId, acts: inWindow)
+        .value
+        .inSeconds;
+  }
+
   static int _countIn(
     RateWindow window,
     Iterable<Act> acts, {
     Act? latestAct,
   }) {
     var count = acts.where((act) => _actStartsIn(act, window)).length;
-    if (latestAct != null &&
-        latestAct.isFinished &&
-        !latestAct.isSkipped &&
-        latestAct.period?.end?.compareTo(window.period.start) == 0 &&
-        !_actStartsIn(latestAct, window)) {
+    if (_latestActEndsAtWindowStart(latestAct, window)) {
       count += minimumNaturalAmount;
     }
     return count;
   }
+
+  static bool _latestActEndsAtWindowStart(Act? latestAct, RateWindow window) =>
+      latestAct != null &&
+      latestAct.isFinished &&
+      !latestAct.isSkipped &&
+      latestAct.period?.end?.compareTo(window.period.start) == 0 &&
+      !_actStartsIn(latestAct, window);
 
   static bool _actStartsIn(Act act, RateWindow window) {
     final start = act.period?.start;
