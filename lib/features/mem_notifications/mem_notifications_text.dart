@@ -74,7 +74,7 @@ class _MemNotificationText extends StatelessWidget {
               const [];
 
           final dueAt = MemDueAt.from(
-            MemDueAt.of(
+            MemDueAtSchedule.of(
               mem: _mem.toDomain(),
               startOfToday: DateTimeExt.startOfToday(_startOfDay),
               memNotifications: memNotifications,

@@ -157,46 +157,17 @@ class MemDueAt {
         formatTime(TimeOfDayExt.fromSeconds(afterActStarted.elapsed.inSeconds)),
       );
 
-  static MemDueAtSchedule of({
-    required Mem mem,
+  static MemDueAt? of({
     required DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications,
-    Target? target,
-    Iterable<Rate> rates = const [],
     Routine? routine,
-  }) {
-    final scheduleAnchor = mem.resolvedScheduleAnchor;
-    final scheduledNotifications = memNotifications
-        ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
-        .toList();
-    final notifications = scheduledNotifications ?? const <MemNotification>[];
-    final withBase = nextNotifyAt(
-      notifications,
-      startOfToday,
-      scheduleAnchor,
-      rates: rates,
-      routine: routine,
-    );
-    final withoutBase = nextNotifyAt(
-      notifications,
-      startOfToday,
-      null,
-      rates: rates,
-      routine: routine,
-    );
-    final periodAt = _periodAtValue(mem.period, startOfToday);
-    return MemDueAtSchedule._(
-      _laterOf(periodAt, withBase),
-      mem: mem,
-      withBase: withBase,
-      withoutBase: withoutBase,
-      periodAt: periodAt,
-      startOfToday: startOfToday,
-      scheduledNotifications: scheduledNotifications,
-      target: target,
-      rates: rates,
-      routine: routine,
-    );
+  }) =>
+      MemDueAt._(_nextRoutineAt(startOfToday, routine));
+
+  static DateTime _nextRoutineAt(DateTime startOfToday, Routine? routine) {
+    final time = routine?.timeOfDay ?? TimeOfDay.fromDateTime(startOfToday);
+    final at = _onProcessingDay(startOfToday, time);
+    if (routine == null) return at;
+    return _onIncludedDay(at, routine);
   }
 
   static DateTime? choose({
@@ -495,6 +466,48 @@ class MemDueAtSchedule {
         _target = target,
         _rates = rates,
         _routine = routine;
+
+  static MemDueAtSchedule of({
+    required Mem mem,
+    required DateTime startOfToday,
+    Iterable<MemNotification>? memNotifications,
+    Target? target,
+    Iterable<Rate> rates = const [],
+    Routine? routine,
+  }) {
+    final scheduleAnchor = mem.resolvedScheduleAnchor;
+    final scheduledNotifications = memNotifications
+        ?.where((e) => e.isEnabled() && !e.isAfterActStarted())
+        .toList();
+    final notifications = scheduledNotifications ?? const <MemNotification>[];
+    final withBase = MemDueAt.nextNotifyAt(
+      notifications,
+      startOfToday,
+      scheduleAnchor,
+      rates: rates,
+      routine: routine,
+    );
+    final withoutBase = MemDueAt.nextNotifyAt(
+      notifications,
+      startOfToday,
+      null,
+      rates: rates,
+      routine: routine,
+    );
+    final periodAt = MemDueAt._periodAtValue(mem.period, startOfToday);
+    return MemDueAtSchedule._(
+      MemDueAt._laterOf(periodAt, withBase),
+      mem: mem,
+      withBase: withBase,
+      withoutBase: withoutBase,
+      periodAt: periodAt,
+      startOfToday: startOfToday,
+      scheduledNotifications: scheduledNotifications,
+      target: target,
+      rates: rates,
+      routine: routine,
+    );
+  }
 
   DateTime? atFor(int? periodCount) {
     // 取得前の 0 は未達になり、間隔の時刻へ変わる。件数が出るまでずらさない

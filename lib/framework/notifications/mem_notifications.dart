@@ -83,7 +83,7 @@ class MemNotifications {
           // 実行中は通知を消す。一覧の dueAt は期間のまま残す
           if (mem.latestAct?.isActive == true) return null;
 
-          final schedule = MemDueAt.of(
+          final schedule = MemDueAtSchedule.of(
             mem: mem,
             startOfToday: DateTimeExt.startOfToday(startOfDay, now),
             memNotifications: memNotifications,

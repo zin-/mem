@@ -40,7 +40,7 @@ void main() {
 
   test('of stays on today and after moves off today when weekly count is met',
       () {
-    final schedule = MemDueAt.of(
+    final schedule = MemDueAtSchedule.of(
       mem: Mem(1, 'm', null, null),
       startOfToday: startOfToday,
       memNotifications: dailyAtNine,
@@ -55,7 +55,7 @@ void main() {
   });
 
   test('after moves a met count to the next day when nothing is scheduled', () {
-    final schedule = MemDueAt.of(
+    final schedule = MemDueAtSchedule.of(
       mem: Mem(
         1,
         'm',
@@ -345,7 +345,7 @@ void main() {
     });
 
     test('after a skip, a clock on every day moves to the next day', () {
-      final schedule = MemDueAt.of(
+      final schedule = MemDueAtSchedule.of(
         mem: skippedOnMonday(),
         startOfToday: monday,
         memNotifications: const [],
@@ -356,7 +356,7 @@ void main() {
     });
 
     test('after a skip, the next day is one the routine includes', () {
-      final schedule = MemDueAt.of(
+      final schedule = MemDueAtSchedule.of(
         mem: skippedOnMonday(),
         startOfToday: monday,
         memNotifications: const [],
@@ -370,7 +370,7 @@ void main() {
     });
 
     test('a met weekly count moves to the next day the routine includes', () {
-      final schedule = MemDueAt.of(
+      final schedule = MemDueAtSchedule.of(
         mem: Mem(1, 'm', null, null),
         startOfToday: monday,
         memNotifications: const [],
@@ -382,6 +382,80 @@ void main() {
       );
 
       expect(schedule.after(periodCount: weeklyTargetCount), fridayAtNine);
+    });
+  });
+
+  group('of from routine', () {
+    // 2026-12-14 は月曜。15日は火曜、18日は金曜
+    final monday = DateTime(2026, 12, 14);
+    final mondayAtNine = DateTime(2026, 12, 14, _routineHour);
+    final tuesdayAtNine = DateTime(2026, 12, 15, _routineHour);
+    final friday = DateTime(2026, 12, 18);
+    final fridayAtNine = DateTime(2026, 12, 18, _routineHour);
+    // 時。月曜 0:00 より後なので、時計があるとその日のこの時刻になる
+    const routineClock = TimeOfDay(hour: _routineHour, minute: 0);
+    // 時。開始 0:00 より後。時計 9:00 を過ぎているので次の対象は翌日
+    const afterClockHour = 10;
+    final mondayAfterClock = DateTime(2026, 12, 14, afterClockHour);
+    // 時。一日の開始。0:00 ではないので、時刻の無い Routine はこの時刻になる
+    const startHour = 5;
+    final mondayAtStart = DateTime(2026, 12, 14, startHour);
+
+    test('without a routine, the next time is the start of the day', () {
+      expect(
+        MemDueAt.of(startOfToday: monday)?.at,
+        monday,
+      );
+    });
+
+    test('uses the routine clock on the start day', () {
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(timeOfDay: routineClock),
+        )?.at,
+        mondayAtNine,
+      );
+    });
+
+    test('moves to a weekday the routine includes', () {
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(
+            timeOfDay: routineClock,
+            weekdays: const {DateTime.friday},
+          ),
+        )?.at,
+        fridayAtNine,
+      );
+    });
+
+    test('without a clock, an included weekday uses the start of the day', () {
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(weekdays: const {DateTime.friday}),
+        )?.at,
+        friday,
+      );
+    });
+
+    test('after the clock, the next time is the following included day', () {
+      expect(
+        MemDueAt.of(
+          startOfToday: mondayAfterClock,
+          routine: Routine.of(timeOfDay: routineClock),
+        )?.at,
+        tuesdayAtNine,
+      );
+    });
+
+    test('without a routine clock, a later start of day is the next time', () {
+      expect(
+        MemDueAt.of(startOfToday: mondayAtStart)?.at,
+        mondayAtStart,
+      );
     });
   });
 }

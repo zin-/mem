@@ -76,7 +76,7 @@ class MemListItemView extends ConsumerWidget {
           );
 
           final dueAt = MemDueAt.from(
-            MemDueAt.of(
+            MemDueAtSchedule.of(
               mem: _mem,
               startOfToday: DateTimeExt.startOfToday(startOfDay),
               memNotifications: notifications,

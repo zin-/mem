@@ -89,7 +89,7 @@ class Mem {
   }) =>
       v(
         () => MemDueAt.from(
-          MemDueAt.of(
+          MemDueAtSchedule.of(
             mem: this,
             startOfToday: startOfToday,
             memNotifications: memNotifications,

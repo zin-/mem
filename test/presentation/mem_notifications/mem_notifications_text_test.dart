@@ -94,7 +94,7 @@ MemEntity _mem({
 MemDueAt? _dueAt(MemEntity mem, int? periodCount) {
   final notifications =
       mem.repeatedNotifications?.map((notification) => notification.toDomain());
-  final schedule = MemDueAt.of(
+  final schedule = MemDueAtSchedule.of(
     mem: mem.toDomain(),
     startOfToday: DateTimeExt.startOfToday(_startOfDay),
     memNotifications: notifications,
