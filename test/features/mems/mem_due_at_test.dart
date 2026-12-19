@@ -458,6 +458,328 @@ void main() {
       );
     });
   });
+
+  group('of from rates', () {
+    // 2026-12-14 は月曜。15日は火曜、21日は翌週の月曜
+    // 時。開始 0:00 より後。時計 9:00 を過ぎている
+    const afterClockHour = 10;
+    // 時。時計 9:00 より前なので、未達なら当日の対象時刻が残る
+    const beforeClockHour = 8;
+    final monday = DateTime(2026, 12, 14);
+    final mondayAtNine = DateTime(2026, 12, 14, _routineHour);
+    final mondayAfterClock = DateTime(2026, 12, 14, afterClockHour);
+    final mondayBeforeClock = DateTime(2026, 12, 14, beforeClockHour);
+    final tuesdayAtNine = DateTime(2026, 12, 15, _routineHour);
+    final nextMondayAtNine = DateTime(2026, 12, 21, _routineHour);
+    const routineClock = TimeOfDay(hour: _routineHour, minute: 0);
+    final dailyRoutine = Routine.of(timeOfDay: routineClock);
+    // 回。1日の目標。未達と達成を分ける
+    const fourTimes = 4;
+    const threeTimes = 3;
+    const oneTime = 1;
+    // 日。2日に1回の窓
+    const twoDays = 2;
+    // 時間。24 で割り切れ、日とは別の単位
+    const sixHours = 6;
+    // 分。時の自然数にならない間隔
+    const ninetyMinutes = 90;
+    // 回。一生の目標。繰り返す単位ではない
+    const lifetimeCount = 5;
+
+    Rate countRate({
+      required int amount,
+      required PeriodUnit periodUnit,
+      int periodUnitCount = 1,
+      TargetType type = TargetType.equalTo,
+    }) =>
+        Rate(
+          type: type,
+          periodUnitCount: periodUnitCount,
+          unit: TargetUnit.count,
+          amount: amount,
+          periodUnit: periodUnit,
+        );
+
+    Act finishedAt(int hour, {int minute = 0, int day = 14}) => Act.by(
+          1,
+          startWhen: DateAndTime(2026, 12, day, hour, minute),
+          endWhen: DateAndTime(2026, 12, day, hour, minute + 30),
+        );
+
+    List<Act> finishedTimes(int count) => [
+          for (var i = 0; i < count; i++) finishedAt(7, minute: i),
+        ];
+
+    DateTime? dueAt({
+      required Iterable<Rate> rates,
+      Iterable<Act> acts = const [],
+      Act? latestAct,
+      Act? scheduleAnchorAct,
+      DateTime? now,
+      Routine? routine,
+    }) =>
+        MemDueAt.of(
+          startOfToday: monday,
+          now: now ?? mondayAfterClock,
+          routine: routine ?? dailyRoutine,
+          rates: rates,
+          acts: acts,
+          latestAct: latestAct ?? (acts.isEmpty ? null : acts.last),
+          scheduleAnchorAct: scheduleAnchorAct,
+        )?.at;
+
+    test('an unmet daily count stays on the routine time', () {
+      final acts = finishedTimes(oneTime);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: fourTimes, periodUnit: PeriodUnit.day)],
+          acts: acts,
+          now: mondayBeforeClock,
+        ),
+        mondayAtNine,
+      );
+    });
+
+    test('a reached daily count moves to the next day', () {
+      final acts = finishedTimes(fourTimes);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: fourTimes, periodUnit: PeriodUnit.day)],
+          acts: acts,
+        ),
+        tuesdayAtNine,
+      );
+    });
+
+    test('a reached count in two days moves to the end of that window', () {
+      final anchor = finishedAt(7, day: 13);
+      final acts = [anchor];
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.day,
+              periodUnitCount: twoDays,
+            ),
+          ],
+          acts: acts,
+          latestAct: anchor,
+          scheduleAnchorAct: anchor,
+        ),
+        tuesdayAtNine,
+      );
+    });
+
+    test('a reached weekly count moves to the next week', () {
+      final acts = finishedTimes(threeTimes);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: threeTimes, periodUnit: PeriodUnit.week)],
+          acts: acts,
+        ),
+        nextMondayAtNine,
+      );
+    });
+
+    test('a reached monthly count moves to the next month window', () {
+      final acts = finishedTimes(oneTime);
+      // 日。12/14 の実績が trailing の月窓から外れるのは 1/14
+      final nextMonthAtNine = DateTime(2027, 1, 14, _routineHour);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: oneTime, periodUnit: PeriodUnit.month)],
+          acts: acts,
+        ),
+        nextMonthAtNine,
+      );
+    });
+
+    test('a reached yearly count moves to the next year window', () {
+      final acts = finishedTimes(oneTime);
+      // 日。12/14 の実績が trailing の年窓から外れるのは翌年の 12/14
+      final nextYearAtNine = DateTime(2027, 12, 14, _routineHour);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: oneTime, periodUnit: PeriodUnit.year)],
+          acts: acts,
+        ),
+        nextYearAtNine,
+      );
+    });
+
+    test('an hour rate uses the end of the last act plus the interval', () {
+      final endedAtTen = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 9),
+        endWhen: DateAndTime(2026, 12, 14, 10),
+      );
+      final todayAtSixteen = DateTime(2026, 12, 14, 16);
+      // 時分。終了 10:00 のあと、間隔の 16:00 より前
+      final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtTen],
+          latestAct: endedAtTen,
+          now: afterEnd,
+        ),
+        todayAtSixteen,
+      );
+    });
+
+    test('a minute rate uses the end of the last act plus the interval', () {
+      final endedAtTen = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 9),
+        endWhen: DateAndTime(2026, 12, 14, 10),
+      );
+      final todayAtHalfPastEleven = DateTime(2026, 12, 14, 11, 30);
+      final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.minute,
+              periodUnitCount: ninetyMinutes,
+            ),
+          ],
+          acts: [endedAtTen],
+          latestAct: endedAtTen,
+          now: afterEnd,
+        ),
+        todayAtHalfPastEleven,
+      );
+    });
+
+    test('an hour interval that crosses the logical day uses the next routine',
+        () {
+      final endedAtElevenPm = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 22),
+        endWhen: DateAndTime(2026, 12, 14, 23),
+      );
+      // 時分。終了のあと。6時間後は翌日 5:00 で、論理日を越える
+      final afterEnd = DateTime(2026, 12, 14, 23, 30);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtElevenPm],
+          latestAct: endedAtElevenPm,
+          now: afterEnd,
+        ),
+        tuesdayAtNine,
+      );
+    });
+
+    test('a skip moves to the next routine slot', () {
+      final skipped = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 12),
+        endWhen: DateAndTime(2026, 12, 14, 12),
+        completionKind: ActKind.skipped,
+      );
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: fourTimes, periodUnit: PeriodUnit.day)],
+          acts: [skipped],
+          latestAct: skipped,
+          // 時分。skip の 12:00 より後
+          now: DateTime(2026, 12, 14, 12, 30),
+        ),
+        tuesdayAtNine,
+      );
+    });
+
+    test('lessThan at the cap moves to the next unit', () {
+      final acts = finishedTimes(threeTimes);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: threeTimes,
+              periodUnit: PeriodUnit.day,
+              type: TargetType.lessThan,
+            ),
+          ],
+          acts: acts,
+        ),
+        tuesdayAtNine,
+      );
+    });
+
+    test('moreThan stays while the actual is only equal to M', () {
+      final acts = finishedTimes(threeTimes);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: threeTimes,
+              periodUnit: PeriodUnit.day,
+              type: TargetType.moreThan,
+            ),
+          ],
+          acts: acts,
+          now: mondayBeforeClock,
+        ),
+        mondayAtNine,
+      );
+    });
+
+    test('a lifetime rate does not change the routine time', () {
+      expect(
+        dueAt(
+          rates: [
+            Rate(
+              type: TargetType.equalTo,
+              periodUnitCount: lifetimeCount,
+              unit: TargetUnit.count,
+              amount: null,
+              periodUnit: PeriodUnit.all,
+            ),
+          ],
+          acts: finishedTimes(lifetimeCount),
+          now: mondayBeforeClock,
+        ),
+        mondayAtNine,
+      );
+    });
+
+    test('without acts, a daily count stays on the routine time', () {
+      expect(
+        dueAt(
+          rates: [countRate(amount: fourTimes, periodUnit: PeriodUnit.day)],
+          now: mondayBeforeClock,
+        ),
+        mondayAtNine,
+      );
+    });
+  });
 }
 
 // 時。日付だけの起点より後なので、次の時刻はその日のこの時になる

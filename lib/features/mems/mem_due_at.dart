@@ -10,6 +10,7 @@ import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/next_at_after_last_act.dart';
 import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/rate_window.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -160,14 +161,201 @@ class MemDueAt {
   static MemDueAt? of({
     required DateTime startOfToday,
     Routine? routine,
+    DateTime? now,
+    Iterable<Rate> rates = const [],
+    Iterable<Act> acts = const [],
+    Act? latestAct,
+    Act? scheduleAnchorAct,
   }) =>
-      MemDueAt._(_nextRoutineAt(startOfToday, routine));
+      MemDueAt._(
+        _derivedAt(
+          startOfToday: startOfToday,
+          now: now ?? startOfToday,
+          routine: routine,
+          rates: rates,
+          acts: acts,
+          latestAct: latestAct,
+          scheduleAnchorAct: scheduleAnchorAct,
+        ),
+      );
 
-  static DateTime _nextRoutineAt(DateTime startOfToday, Routine? routine) {
-    final time = routine?.timeOfDay ?? TimeOfDay.fromDateTime(startOfToday);
-    final at = _onProcessingDay(startOfToday, time);
-    if (routine == null) return at;
-    return _onIncludedDay(at, routine);
+  // 日。年の窓でも、渡した実績が外れるまで候補を進められる上限
+  static const _maxDueAtSteps = 400;
+
+  static DateTime _derivedAt({
+    required DateTime startOfToday,
+    required DateTime now,
+    required Routine? routine,
+    required Iterable<Rate> rates,
+    required Iterable<Act> acts,
+    required Act? latestAct,
+    required Act? scheduleAnchorAct,
+  }) {
+    final startOfDay = TimeOfDay.fromDateTime(startOfToday);
+    var candidate = latestAct?.isSkipped == true
+        ? _nextSlotAfterSkip(latestAct!, startOfToday, startOfDay, routine)
+        : now;
+    var exact = false;
+    DateTime settled() =>
+        exact ? candidate : _nextRoutineSlot(candidate, startOfToday, routine);
+    for (var step = 0; step < _maxDueAtSteps; step++) {
+      final blocked = _blockedUntil(
+        candidate: candidate,
+        startOfDay: startOfDay,
+        rates: rates,
+        acts: acts,
+        latestAct: latestAct,
+        scheduleAnchorAct: scheduleAnchorAct,
+      );
+      if (blocked == null) return settled();
+      final next = blocked.exact
+          ? blocked.at
+          : _nextRoutineSlot(blocked.at, startOfToday, routine);
+      if (!next.isAfter(candidate)) return settled();
+      candidate = next;
+      exact = blocked.exact;
+    }
+    return settled();
+  }
+
+  static DateTime _nextSlotAfterSkip(
+    Act latestAct,
+    DateTime startOfToday,
+    TimeOfDay startOfDay,
+    Routine? routine,
+  ) {
+    final skipEnd = latestAct.period?.end;
+    if (skipEnd == null) {
+      return _nextRoutineSlot(startOfToday, startOfToday, routine);
+    }
+    final skipDay =
+        DateAndTime.from(skipEnd, timeOfDay: skipEnd).logicalDay(startOfDay);
+    final nextDayStart = DateTime(skipDay.year, skipDay.month, skipDay.day)
+        .atStartOfDay(startOfDay)
+        .shiftCalendarDays(minimumNaturalAmount);
+    return _nextRoutineSlot(nextDayStart, startOfToday, routine);
+  }
+
+  static DateTime _nextRoutineSlot(
+    DateTime from,
+    DateTime startOfToday,
+    Routine? routine,
+  ) {
+    final startOfDay = TimeOfDay.fromDateTime(startOfToday);
+    final time = routine?.timeOfDay ?? startOfDay;
+    final day = DateAndTime.from(from, timeOfDay: from).logicalDay(startOfDay);
+    var slot = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (slot.isBefore(from)) {
+      slot = DateAndTime.from(slot, timeOfDay: slot)
+          .shiftCalendarDays(minimumNaturalAmount);
+    }
+    if (routine == null) return slot;
+    return _onIncludedDay(slot, routine);
+  }
+
+  static ({DateTime at, bool exact})? _blockedUntil({
+    required DateTime candidate,
+    required TimeOfDay startOfDay,
+    required Iterable<Rate> rates,
+    required Iterable<Act> acts,
+    required Act? latestAct,
+    required Act? scheduleAnchorAct,
+  }) {
+    ({DateTime at, bool exact})? blocked;
+    for (final rate in rates) {
+      if (rate.periodUnit == PeriodUnit.all || rate.unit != TargetUnit.count) {
+        continue;
+      }
+      final next = _rateBlockedUntil(
+        rate: rate,
+        candidate: candidate,
+        startOfDay: startOfDay,
+        acts: acts,
+        latestAct: latestAct,
+        scheduleAnchorAct: scheduleAnchorAct,
+      );
+      if (next == null) continue;
+      if (blocked == null || next.at.isAfter(blocked.at)) {
+        blocked = next;
+      }
+    }
+    return blocked;
+  }
+
+  static ({DateTime at, bool exact})? _rateBlockedUntil({
+    required Rate rate,
+    required DateTime candidate,
+    required TimeOfDay startOfDay,
+    required Iterable<Act> acts,
+    required Act? latestAct,
+    required Act? scheduleAnchorAct,
+  }) {
+    final window = rate.window(
+      now: candidate,
+      startOfDay: startOfDay,
+      latestAct: latestAct,
+      scheduleAnchorAct: scheduleAnchorAct,
+    );
+    if (window == null) return null;
+    if (rate.periodUnit == PeriodUnit.hour ||
+        rate.periodUnit == PeriodUnit.minute) {
+      return _hourBlockedUntil(
+        rate: rate,
+        window: window,
+        candidate: candidate,
+        startOfDay: startOfDay,
+        acts: acts,
+        latestAct: latestAct,
+      );
+    }
+    if (!rate.isAchieved(_countIn(window, acts))) return null;
+    return (at: window.nextStart, exact: false);
+  }
+
+  static ({DateTime at, bool exact})? _hourBlockedUntil({
+    required Rate rate,
+    required RateWindow window,
+    required DateTime candidate,
+    required TimeOfDay startOfDay,
+    required Iterable<Act> acts,
+    required Act? latestAct,
+  }) {
+    if (!candidate.isBefore(window.nextStart)) return null;
+    if (!rate.isAchieved(_countIn(window, acts, latestAct: latestAct))) {
+      return null;
+    }
+    final end = latestAct?.period?.end;
+    if (end == null) return null;
+    if (_sameLogicalDay(end, window.nextStart, startOfDay)) {
+      return (at: window.nextStart, exact: true);
+    }
+    final endDay = DateAndTime.from(end, timeOfDay: end).logicalDay(startOfDay);
+    final nextDayStart = DateTime(endDay.year, endDay.month, endDay.day)
+        .atStartOfDay(startOfDay)
+        .shiftCalendarDays(minimumNaturalAmount);
+    return (at: nextDayStart, exact: false);
+  }
+
+  static int _countIn(
+    RateWindow window,
+    Iterable<Act> acts, {
+    Act? latestAct,
+  }) {
+    var count = acts.where((act) => _actStartsIn(act, window)).length;
+    if (latestAct != null &&
+        latestAct.isFinished &&
+        !latestAct.isSkipped &&
+        latestAct.period?.end?.compareTo(window.period.start) == 0 &&
+        !_actStartsIn(latestAct, window)) {
+      count += minimumNaturalAmount;
+    }
+    return count;
+  }
+
+  static bool _actStartsIn(Act act, RateWindow window) {
+    final start = act.period?.start;
+    if (start == null || act.isSkipped) return false;
+    return window.period.includesStart(start);
   }
 
   static DateTime? choose({
