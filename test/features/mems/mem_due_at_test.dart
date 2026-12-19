@@ -779,6 +779,99 @@ void main() {
         mondayAtNine,
       );
     });
+
+    group('multiple rates', () {
+      Rate fourADay() =>
+          countRate(amount: fourTimes, periodUnit: PeriodUnit.day);
+
+      Rate everySixHours() => countRate(
+            amount: oneTime,
+            periodUnit: PeriodUnit.hour,
+            periodUnitCount: sixHours,
+          );
+
+      Rate threeAWeek() =>
+          countRate(amount: threeTimes, periodUnit: PeriodUnit.week);
+
+      Act endedAtTen() => Act.by(
+            1,
+            startWhen: DateAndTime(2026, 12, 14, 9),
+            endWhen: DateAndTime(2026, 12, 14, 10),
+          );
+
+      test(
+          'one act waits the later hour interval while the daily count is unmet',
+          () {
+        final last = endedAtTen();
+        final todayAtSixteen = DateTime(2026, 12, 14, 16);
+        // 時分。終了 10:00 のあと、間隔の 16:00 より前
+        final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+        expect(
+          dueAt(
+            rates: [fourADay(), everySixHours()],
+            acts: [last],
+            latestAct: last,
+            now: afterEnd,
+          ),
+          todayAtSixteen,
+        );
+      });
+
+      test('a reached daily count moves to the next day past the hour interval',
+          () {
+        final acts = [
+          ...finishedTimes(threeTimes),
+          endedAtTen(),
+        ];
+        final last = acts.last;
+        // 時分。終了 10:00 のあと。6 時間後は当日 16:00 で、翌日より早い
+        final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+        expect(
+          dueAt(
+            rates: [everySixHours(), fourADay()],
+            acts: acts,
+            latestAct: last,
+            now: afterEnd,
+          ),
+          tuesdayAtNine,
+        );
+      });
+
+      test(
+          'a reached weekly count waits the next week while the daily count is unmet',
+          () {
+        expect(
+          dueAt(
+            rates: [fourADay(), threeAWeek()],
+            acts: finishedTimes(threeTimes),
+          ),
+          nextMondayAtNine,
+        );
+      });
+
+      test('the later allowed time does not depend on the order of rates', () {
+        expect(
+          dueAt(
+            rates: [threeAWeek(), fourADay()],
+            acts: finishedTimes(threeTimes),
+          ),
+          nextMondayAtNine,
+        );
+      });
+
+      test('unmet rates stay on the routine time', () {
+        expect(
+          dueAt(
+            rates: [fourADay(), threeAWeek()],
+            acts: finishedTimes(oneTime),
+            now: mondayBeforeClock,
+          ),
+          mondayAtNine,
+        );
+      });
+    });
   });
 }
 
