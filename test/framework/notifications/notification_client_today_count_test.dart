@@ -127,7 +127,8 @@ void main() {
     test('registerMemNotifications keeps an unmet count on today\'s interval',
         () async {
       final memId = await insertMem();
-      final now = DateTime.now();
+      // 時。終了 12:10 のあと、間隔の 14:10 より前
+      final now = DateTime(2026, 6, 15, 13);
       final noon = DateTime(now.year, now.month, now.day, 12);
       await insertTarget(
         memId: memId,
@@ -150,13 +151,12 @@ void main() {
           (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
 
       final registered =
-          await client.registerMemNotifications(loaded.toDomain());
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
 
-      final interval = DateTime(noon.year, noon.month, noon.day, 14, 10);
-      final expected = DateTime.now().isAfter(interval)
-          ? interval.add(const Duration(days: 1))
-          : interval;
-      expect(registered, expected);
+      expect(
+        registered,
+        DateTime(noon.year, noon.month, noon.day, 14, 10),
+      );
     });
 
     test('registerMemNotifications moves on once the count is reached',
@@ -252,7 +252,8 @@ void main() {
 
     test('registerMemNotifications keeps an unmet count from rates', () async {
       final memId = await insertMem();
-      final now = DateTime.now();
+      // 時。終了 12:10 のあと、間隔の 14:10 より前
+      final now = DateTime(2026, 6, 15, 13);
       final noon = DateTime(now.year, now.month, now.day, 12);
       // 回。1日4回のうち1回だけ終わっている
       const fourTimes = 4;
@@ -280,13 +281,54 @@ void main() {
           (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
 
       final registered =
-          await client.registerMemNotifications(loaded.toDomain());
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
 
-      final interval = DateTime(noon.year, noon.month, noon.day, 14, 10);
-      final expected = DateTime.now().isAfter(interval)
-          ? interval.add(const Duration(days: 1))
-          : interval;
-      expect(registered, expected);
+      expect(
+        registered,
+        DateTime(noon.year, noon.month, noon.day, 14, 10),
+      );
+    });
+
+    test(
+        'registerMemNotifications moves an unmet count to the next routine after the interval',
+        () async {
+      final memId = await insertMem();
+      // 時。終了 12:10 の2時間後 14:10 を過ぎた時刻
+      final now = DateTime(2026, 6, 15, 15);
+      final noon = DateTime(now.year, now.month, now.day, 12);
+      // 回。1日4回のうち1回だけ終わっている
+      const fourTimes = 4;
+      // 時間。終了の2時間後が次の時刻
+      const twoHours = 2;
+      await insertRate(
+        memId: memId,
+        amount: fourTimes,
+        n: 1,
+        periodUnit: PeriodUnit.day,
+      );
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: twoHours,
+        periodUnit: PeriodUnit.hour,
+      );
+      await insertAct(
+        memId: memId,
+        start: noon,
+        end: noon.add(const Duration(minutes: 10)),
+      );
+      await insertRepeat(memId);
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      final tomorrow = noon.add(const Duration(days: 1));
+      expect(
+        registered,
+        DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 9),
+      );
     });
 
     test('shouldNotifyRepeat stays true while a rate count is unmet', () async {
