@@ -33,6 +33,12 @@ class Rate {
   // 一生の M は periodUnitCount。それ以外の M は amount
   int get measure => periodUnit == PeriodUnit.all ? periodUnitCount : amount!;
 
+  // ちょうどと上限は M 以上、より多いだけ M を超えたとき
+  bool isAchieved(int actual) => switch (type) {
+        TargetType.equalTo || TargetType.lessThan => actual >= measure,
+        TargetType.moreThan => actual > measure,
+      };
+
   // 1 日 1 回の回数だけ、一覧は達成したら 0 に戻す
   bool get isOneDayCount =>
       unit == TargetUnit.count &&
