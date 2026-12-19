@@ -75,15 +75,11 @@ class MemListItemView extends ConsumerWidget {
             startOfDay,
           );
 
-          final dueAt = MemDueAt.from(
-            MemDueAt.of(
-              mem: _mem,
-              startOfToday: DateTimeExt.startOfToday(startOfDay),
-              memNotifications: notifications,
-              target: target,
-              rates: rates,
-              routine: entity?.routine,
-            ).atFor(periodCount),
+          final dueAt = _mem.dueAt(
+            DateTimeExt.startOfToday(startOfDay),
+            rates: rates,
+            acts: ref.watch(dueActsProvider(memId)) ?? const [],
+            routine: entity?.routine,
           );
 
           return _render(

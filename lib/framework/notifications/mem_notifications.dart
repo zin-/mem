@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/routines/routine.dart';
-import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
-import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
 import 'notification/type.dart';
@@ -20,39 +19,23 @@ class MemNotifications {
     TimeOfDay startOfDay,
     Iterable<MemNotification> memNotifications,
     DateTime now, {
-    Target? target,
     Iterable<Rate> rates = const [],
-    int periodCount = 0,
+    Iterable<Act> acts = const [],
     Routine? routine,
   }) =>
       v(
         () {
-          final span = NotifyDaySpan.of(memNotifications, rates: rates);
-          final hasRepeat = memNotifications
-                  .where(
-                    (e) =>
-                        e.isEnabled() &&
-                        (e.isRepeated() ||
-                            e.isRepeatByNDay() ||
-                            e.isRepeatByDayOfWeek()),
-                  )
-                  .isNotEmpty ||
-              span.stepsPastSkip ||
-              routine != null;
           return Schedule.of(
             mem.id,
-            hasRepeat
-                ? nextRepeatNotifyAt(
-                    mem,
-                    memNotifications,
-                    startOfDay,
-                    now,
-                    target: target,
-                    rates: rates,
-                    periodCount: periodCount,
-                    routine: routine,
-                  )
-                : null,
+            nextRepeatNotifyAt(
+              mem,
+              memNotifications,
+              startOfDay,
+              now,
+              rates: rates,
+              acts: acts,
+              routine: routine,
+            ),
             NotificationType.repeat,
           );
         },
@@ -61,9 +44,8 @@ class MemNotifications {
           'startOfDay': startOfDay,
           'memNotifications': memNotifications,
           'now': now,
-          'target': target,
           'rates': rates,
-          'periodCount': periodCount,
+          'acts': acts,
           'routine': routine,
         },
       );
@@ -73,9 +55,8 @@ class MemNotifications {
     Iterable<MemNotification> memNotifications,
     TimeOfDay startOfDay,
     DateTime now, {
-    Target? target,
     Iterable<Rate> rates = const [],
-    int periodCount = 0,
+    Iterable<Act> acts = const [],
     Routine? routine,
   }) =>
       v(
@@ -83,31 +64,29 @@ class MemNotifications {
           // 実行中は通知を消す。一覧の dueAt は期間のまま残す
           if (mem.latestAct?.isActive == true) return null;
 
-          final schedule = MemDueAt.of(
-            mem: mem,
-            startOfToday: DateTimeExt.startOfToday(startOfDay, now),
-            memNotifications: memNotifications,
-            target: target,
-            rates: rates,
-            routine: routine,
-          );
-          final chosen = schedule.chosen(periodCount: periodCount);
-          if (chosen == null) return null;
+          final startOfToday = DateTimeExt.startOfToday(startOfDay, now);
+          DateTime? dueAt(DateTime at) => mem
+              .dueAt(
+                startOfToday,
+                rates: rates,
+                acts: acts,
+                routine: routine,
+                now: at,
+              )
+              ?.at;
 
-          var notifyAt = chosen;
-          while (notifyAt.isBefore(now)) {
-            notifyAt = notifyAt.add(const Duration(days: 1));
-          }
-          return schedule.onSelectedWeekday(notifyAt);
+          final due = dueAt(startOfToday);
+          if (due == null) return null;
+          if (!due.isBefore(now)) return due;
+          return dueAt(now);
         },
         {
           'mem': mem,
           'memNotifications': memNotifications,
           'startOfDay': startOfDay,
           'now': now,
-          'target': target,
           'rates': rates,
-          'periodCount': periodCount,
+          'acts': acts,
           'routine': routine,
         },
       );

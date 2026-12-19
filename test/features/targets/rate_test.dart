@@ -296,6 +296,56 @@ void main() {
       );
       expect(yearly!.periodUnit, PeriodUnit.year);
     });
+
+    test('is achieved when equalTo actual is at least M', () {
+      // 回。ちょうど M の境界を、未達・ちょうど・超過で分けられる最小の複数回
+      const threeTimes = 3;
+      const twoTimes = 2;
+      const fourTimes = 4;
+      final exactlyThree = rate(
+        periodUnitCount: 1,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.day,
+      );
+
+      expect(exactlyThree.isAchieved(twoTimes), isFalse);
+      expect(exactlyThree.isAchieved(threeTimes), isTrue);
+      expect(exactlyThree.isAchieved(fourTimes), isTrue);
+    });
+
+    test('is achieved when moreThan actual is greater than M', () {
+      // 回。より多い M の境界を、ちょうどと超過で分けられる最小の複数回
+      const threeTimes = 3;
+      const twoTimes = 2;
+      const fourTimes = 4;
+      final moreThanThree = rate(
+        periodUnitCount: 1,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.day,
+        type: TargetType.moreThan,
+      );
+
+      expect(moreThanThree.isAchieved(twoTimes), isFalse);
+      expect(moreThanThree.isAchieved(threeTimes), isFalse);
+      expect(moreThanThree.isAchieved(fourTimes), isTrue);
+    });
+
+    test('is achieved when lessThan actual has reached the cap M', () {
+      // 回。上限 M の境界を、未満と到達で分けられる最小の複数回
+      const threeTimes = 3;
+      const twoTimes = 2;
+      const fourTimes = 4;
+      final fewerThanThree = rate(
+        periodUnitCount: 1,
+        amount: threeTimes,
+        periodUnit: PeriodUnit.day,
+        type: TargetType.lessThan,
+      );
+
+      expect(fewerThanThree.isAchieved(twoTimes), isFalse);
+      expect(fewerThanThree.isAchieved(threeTimes), isTrue);
+      expect(fewerThanThree.isAchieved(fourTimes), isTrue);
+    });
   });
 
   group('RateViewData', () {

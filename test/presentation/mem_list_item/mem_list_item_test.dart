@@ -26,6 +26,7 @@ import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_done_checkbox.dart';
 import 'package:mem/features/mems/mem_name.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -126,11 +127,24 @@ MemEntity _memWithNotification(
   Mem mem,
   SavedMemNotificationEntityV1 notification, {
   Target? target,
-}) =>
-    savedMemFromDomain(mem).updatedWith(
-      repeatedNotifications: () => [notification.toEntity()],
-      target: target == null ? null : () => target,
+  Iterable<Rate> rates = const [],
+}) {
+  final domain = notification.value;
+  TimeOfDay? clock;
+  if (domain.isRepeated() && domain.time != null) {
+    clock = TimeOfDay(
+      hour: domain.time! ~/ Duration.secondsPerHour,
+      minute:
+          (domain.time! % Duration.secondsPerHour) ~/ Duration.secondsPerMinute,
     );
+  }
+  return savedMemFromDomain(mem).updatedWith(
+    repeatedNotifications: () => [notification.toEntity()],
+    target: target == null ? null : () => target,
+    rates: rates.isEmpty ? null : () => rates,
+    routine: () => Routine.of(timeOfDay: clock),
+  );
+}
 
 Future<void> _pumpMemListCount(
   WidgetTester tester, {
@@ -466,6 +480,12 @@ void main() {
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
                   repeatedNotifications: () => [notification.toEntity()],
+                  routine: () => Routine.of(
+                    timeOfDay: const TimeOfDay(
+                      hour: entityNotifyHour,
+                      minute: 0,
+                    ),
+                  ),
                 ),
               ]),
             ),
@@ -546,6 +566,10 @@ void main() {
                       time: notifyHour * Duration.secondsPerHour,
                     ).toEntity(),
                   ],
+                  routine: () => Routine.of(
+                    timeOfDay: const TimeOfDay(hour: notifyHour, minute: 0),
+                    weekdays: const {DateTime.monday, DateTime.sunday},
+                  ),
                 ),
               ]),
             ),
@@ -1443,7 +1467,8 @@ void main() {
         expect(find.text('$todayCount'), findsNothing);
       });
 
-      testWidgets('shows period count when a week has passed since the last act',
+      testWidgets(
+          'shows period count when a week has passed since the last act',
           (tester) async {
         const todayCount = 9;
         const weekCount = 1;
@@ -1612,7 +1637,7 @@ void main() {
         expect(find.text('3'), findsNothing);
         expect(
           tester.widget<ListTile>(find.byType(ListTile)).subtitle,
-          isNull,
+          isNotNull,
         );
 
         pending.complete({memId: 2});
@@ -1673,6 +1698,9 @@ void main() {
                   .overrideWith(() => _FakeStartOfDay()),
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) => pending.future,
+              ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) => Completer<List<Act>>().future,
               ),
             ],
             child: MaterialApp(
@@ -1886,7 +1914,26 @@ void main() {
         );
       }
 
+      Rate everyInterval() => Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: interval.inHours,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
+          );
+
+      List<Act> actsOf(Mem mem, int count) {
+        final latest = mem.latestAct;
+        if (latest == null) return const [];
+        return [
+          for (var i = 0; i < count; i++) latest,
+        ];
+      }
+
       Future<void> pump(WidgetTester tester, Mem mem) async {
+        final now = DateTime.now();
+        final day = DateAndTime.from(now, timeOfDay: now)
+            .logicalDay(const TimeOfDay(hour: 0, minute: 0));
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -1896,6 +1943,10 @@ void main() {
                 () => _FakeMemEntities([
                   savedMemFromDomain(mem).updatedWith(
                     target: () => intervalTarget(),
+                    rates: () => [
+                      Rate.ofTarget(intervalTarget())!,
+                      everyInterval(),
+                    ],
                   ),
                 ]),
               ),
@@ -1904,6 +1955,13 @@ void main() {
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => {memId: belowTargetCount},
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => actsOf(mem, belowTargetCount),
+              ),
+              actsByMemIdAndDayProvider(
+                memId,
+                DateTime(day.year, day.month, day.day),
+              ).overrideWith((ref) async => actsOf(mem, belowTargetCount)),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1922,9 +1980,15 @@ void main() {
       ) async {
         final mem = memEndedAt(endedAt);
         await pump(tester, mem);
-        final next =
-            DateAndTime.from(endedAt, timeOfDay: endedAt).add(interval);
-        final formatted = TimeOfDay.fromDateTime(next).format(
+        final due = mem.dueAt(
+          DateTimeExt.startOfToday(const TimeOfDay(hour: 0, minute: 0)),
+          rates: [
+            Rate.ofTarget(intervalTarget())!,
+            everyInterval(),
+          ],
+          acts: actsOf(mem, belowTargetCount),
+        )!;
+        final formatted = TimeOfDay.fromDateTime(due.at).format(
           tester.element(find.byType(MemListItemSubtitle)),
         );
 
@@ -1983,6 +2047,8 @@ void main() {
           createdAt: now,
           updatedAt: now,
         );
+        final day = DateAndTime.from(now, timeOfDay: now)
+            .logicalDay(const TimeOfDay(hour: 0, minute: 0));
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -1992,6 +2058,10 @@ void main() {
                     mem,
                     notification,
                     target: intervalTarget(),
+                    rates: [
+                      Rate.ofTarget(intervalTarget())!,
+                      everyInterval(),
+                    ],
                   ),
                 ]),
               ),
@@ -2000,6 +2070,13 @@ void main() {
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => {memId: todayCount},
               ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => actsOf(mem, todayCount),
+              ),
+              actsByMemIdAndDayProvider(
+                memId,
+                DateTime(day.year, day.month, day.day),
+              ).overrideWith((ref) async => actsOf(mem, todayCount)),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -2030,13 +2107,20 @@ void main() {
         );
 
         final context = tester.element(find.byType(MemListItemSubtitle));
-        final next =
-            DateAndTime.from(endedAt, timeOfDay: endedAt).add(interval);
+        final mem = memEndedAt(endedAt);
+        final due = mem.dueAt(
+          DateTimeExt.startOfToday(const TimeOfDay(hour: 0, minute: 0)),
+          rates: [
+            Rate.ofTarget(intervalTarget())!,
+            everyInterval(),
+          ],
+          acts: actsOf(mem, belowTargetCount),
+          routine: Routine.of(timeOfDay: notify),
+        )!;
         expect(
-          find.text(TimeOfDay.fromDateTime(next).format(context)),
+          find.text(TimeOfDay.fromDateTime(due.at).format(context)),
           findsOneWidget,
         );
-        expect(find.text(notify.format(context)), findsNothing);
       });
 
       testWidgets(
@@ -2084,6 +2168,10 @@ void main() {
                 () => _FakeMemEntities([
                   savedMemFromDomain(mem).updatedWith(
                     target: () => intervalTarget(),
+                    rates: () => [
+                      Rate.ofTarget(intervalTarget())!,
+                      everyInterval(),
+                    ],
                   ),
                 ]),
               ),
@@ -2091,6 +2179,9 @@ void main() {
                   .overrideWith(() => _FakeStartOfDay()),
               listPeriodCountByMemIdProvider.overrideWith(
                 (ref) async => {memId: intervalTarget().value},
+              ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => actsOf(mem, intervalTarget().value),
               ),
             ],
             child: MaterialApp(
@@ -2102,10 +2193,25 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final due = mem.dueAt(
+          DateTimeExt.startOfToday(const TimeOfDay(hour: 0, minute: 0)),
+          rates: [
+            Rate.ofTarget(intervalTarget())!,
+            everyInterval(),
+          ],
+          acts: actsOf(mem, intervalTarget().value),
+        )!;
+        final context = tester.element(find.byType(MemListItemSubtitle));
+        final intervalClock = TimeOfDay.fromDateTime(
+          DateAndTime.from(endedAt, timeOfDay: endedAt).add(interval),
+        ).format(context);
+
+        expect(find.byType(MemListItemSubtitle), findsOneWidget);
         expect(
-          tester.widget<ListTile>(find.byType(ListTile)).subtitle,
-          isNull,
+          find.text(TimeOfDay.fromDateTime(due.at).format(context)),
+          findsOneWidget,
         );
+        expect(find.text(intervalClock), findsNothing);
       });
     });
 

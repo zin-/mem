@@ -1,8 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/features/mems/list/states.dart';
-import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -26,16 +25,11 @@ class MemNotificationText extends ConsumerWidget {
               (mems) => mems.singleWhereOrNull((entity) => entity.id == _memId),
             ),
           );
-          final counts = ref.watch(listPeriodCountByMemIdProvider);
-          // 件。期間の件数マップに無い mem は 0 件
-          const noPeriodActs = 0;
-
+          final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
           return _MemNotificationText(
             mem,
-            ref.watch(preferenceProvider(startOfDayKey)),
-            _memId == null || !counts.hasValue
-                ? null
-                : counts.value![_memId] ?? noPeriodActs,
+            startOfDay,
+            mem == null ? const [] : ref.watch(dueActsProvider(mem.id)),
           );
         },
         {
@@ -47,12 +41,12 @@ class MemNotificationText extends ConsumerWidget {
 class _MemNotificationText extends StatelessWidget {
   final MemEntity? _mem;
   final TimeOfDay _startOfDay;
-  final int? _periodCount;
+  final List<Act>? _acts;
 
   const _MemNotificationText(
     this._mem,
     this._startOfDay,
-    this._periodCount,
+    this._acts,
   );
 
   @override
@@ -73,15 +67,9 @@ class _MemNotificationText extends StatelessWidget {
                   ?.map((notification) => notification.toDomain()) ??
               const [];
 
-          final dueAt = MemDueAt.from(
-            MemDueAt.of(
-              mem: _mem.toDomain(),
-              startOfToday: DateTimeExt.startOfToday(_startOfDay),
-              memNotifications: memNotifications,
-              target: _mem.target,
-              rates: _mem.progressRates,
-              routine: _mem.routine,
-            ).atFor(_periodCount),
+          final dueAt = _mem.dueAtFor(
+            DateTimeExt.startOfToday(_startOfDay),
+            acts: _acts ?? const [],
           );
 
           if (dueAt == null) {
@@ -121,7 +109,7 @@ class _MemNotificationText extends StatelessWidget {
         {
           '_mem': _mem,
           '_startOfDay': _startOfDay,
-          '_periodCount': _periodCount,
+          '_acts': _acts,
         },
       );
 }

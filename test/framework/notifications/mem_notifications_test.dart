@@ -69,6 +69,9 @@ void main() {
           ],
           startOfDay,
           now,
+          routine: Routine.of(
+            timeOfDay: TimeOfDay(hour: hour, minute: 0),
+          ),
         );
 
     test('nextRepeatNotifyAt uses now when schedule anchor is absent', () {
@@ -88,6 +91,9 @@ void main() {
           notifications,
           startOfDay,
           now,
+          routine: Routine.of(
+            timeOfDay: const TimeOfDay(hour: 1, minute: 2),
+          ),
         ),
         DateTime(2024, 10, 13, 1, 2),
       );
@@ -118,6 +124,9 @@ void main() {
           notifications,
           startOfDay,
           now,
+          routine: Routine.of(
+            timeOfDay: startOfDay,
+          ),
         ),
         DateTime(2024, 10, 13, 9, 0),
       );
@@ -170,6 +179,7 @@ void main() {
         startOfDay,
         notifications,
         now,
+        routine: Routine.of(timeOfDay: startOfDay),
       );
 
       expect(schedule, isA<TimedSchedule>());
@@ -223,6 +233,7 @@ void main() {
         startOfDay,
         notifications,
         now,
+        routine: Routine.of(weekdays: const {sunday}),
       );
 
       expect(schedule, isA<TimedSchedule>());

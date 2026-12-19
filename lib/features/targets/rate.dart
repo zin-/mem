@@ -1,3 +1,6 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/targets/rate_window.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 
@@ -32,6 +35,26 @@ class Rate {
 
   // 一生の M は periodUnitCount。それ以外の M は amount
   int get measure => periodUnit == PeriodUnit.all ? periodUnitCount : amount!;
+
+  // ちょうどと上限は M 以上、より多いだけ M を超えたとき
+  bool isAchieved(int actual) => switch (type) {
+        TargetType.equalTo || TargetType.lessThan => actual >= measure,
+        TargetType.moreThan => actual > measure,
+      };
+
+  RateWindow? window({
+    required DateTime now,
+    required TimeOfDay startOfDay,
+    Act? latestAct,
+    Act? scheduleAnchorAct,
+  }) =>
+      RateWindow.of(
+        rate: this,
+        now: now,
+        startOfDay: startOfDay,
+        latestAct: latestAct,
+        scheduleAnchorAct: scheduleAnchorAct,
+      );
 
   // 1 日 1 回の回数だけ、一覧は達成したら 0 に戻す
   bool get isOneDayCount =>

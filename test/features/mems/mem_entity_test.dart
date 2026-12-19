@@ -218,8 +218,6 @@ void main() {
         () {
       // 一日の開始。期間の始まりより後なので、期限は終わりになる
       final startOfToday = DateTime(2024, 10, 12, 9);
-      // 件。期間の回数目標は無いので、0 でも期限は期間の終わり
-      const periodCount = 0;
       final period = DateAndTimePeriod(
         start: DateAndTime(2024, 10, 10),
         end: DateAndTime(2024, 10, 15, 14, 30),
@@ -254,11 +252,11 @@ void main() {
       expect(loaded.dueAt, Lazy<MemDueAt?>.uncomputed());
 
       expect(
-        entity().withDueAt(startOfToday, periodCount: periodCount).dueAt,
+        entity().withDueAt(startOfToday).dueAt,
         Lazy<MemDueAt?>.uncomputed(),
       );
 
-      final computed = loaded.withDueAt(startOfToday, periodCount: periodCount);
+      final computed = loaded.withDueAt(startOfToday);
       expect(atOf(computed), DateTime(2024, 10, 15, 14, 30));
 
       // 時刻。あとから計算しても、渡した計算済みの期限を残す
@@ -267,7 +265,7 @@ void main() {
         entity(
           repeatedNotifications: const [],
           dueAt: held,
-        ).withDueAt(startOfToday, periodCount: periodCount).dueAt,
+        ).withDueAt(startOfToday).dueAt,
         held,
       );
     });

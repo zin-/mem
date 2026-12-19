@@ -145,16 +145,13 @@ void main() {
   final createdAt = DateTime(2024, 6, 1);
   // 一日の開始。開始だけがある期間の期限は、この日付に依存しない
   final dueAtStartOfToday = DateTime(2024, 6, 1, 9);
-  // 件。回数目標の間隔が無いので、期限は期間の開始のまま
-  const noPeriodCount = 0;
-
   MemEntity withHeldDueAt(MemEntity mem) {
     final ready = mem.repeatedNotifications == null
         ? mem.updatedWith(
             repeatedNotifications: () => const <MemNotificationEntity>[],
           )
         : mem;
-    return ready.withDueAt(dueAtStartOfToday, periodCount: noPeriodCount);
+    return ready.withDueAt(dueAtStartOfToday);
   }
 
   MemEntity at(int id, DateTime when) => withHeldDueAt(

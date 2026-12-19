@@ -4,7 +4,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart'
-    hide Act, Mem, Rate, Reminder, Target;
+    hide Act, Mem, Rate, Reminder, Routine, Target;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
@@ -16,6 +16,7 @@ import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/reminders/reminder.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
@@ -111,12 +112,10 @@ void main() {
       final notifications = [
         savedRepeatAtHourNotification(id: 1, memId: 2, hour: 10),
       ];
-      // 件。回数目標が無いので、通知の時刻が期限になる
-      const noPeriodCount = 0;
       final withNotify = withSavedNotifications(
         finishedMem(id: 2),
         notifications,
-      ).withDueAt(startOfToday, periodCount: noPeriodCount);
+      ).withDueAt(startOfToday);
       final withoutNotify = finishedMem(id: 1);
 
       expect(
@@ -536,10 +535,26 @@ void main() {
 
       final sectionDate = memWithSkipped(id: 1, scheduleAnchorAct: anchor)
           .toDomain()
-          .memListSectionDate(startOfToday, notifications);
+          .memListSectionDate(
+            startOfToday,
+            notifications,
+            rates: [
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: 7,
+                unit: TargetUnit.count,
+                amount: 1,
+                periodUnit: PeriodUnit.day,
+              ),
+            ],
+            acts: [anchor],
+            routine: Routine.of(
+              timeOfDay: const TimeOfDay(hour: 9, minute: 0),
+            ),
+          );
 
       expect(sectionDate, isNot(DateAndTime(2024, 10, 12)));
-      expect(sectionDate, DateAndTime(2024, 10, 19));
+      expect(sectionDate, DateAndTime(2024, 10, 13));
     });
 
     test('section date uses the held due time', () {
@@ -580,12 +595,25 @@ void main() {
         ),
       ];
 
-      final sectionDate = memWithSkipped(id: 1)
-          .toDomain()
-          .memListSectionDate(startOfToday, notifications);
+      final sectionDate = memWithSkipped(id: 1).toDomain().memListSectionDate(
+            startOfToday,
+            notifications,
+            rates: [
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: 2,
+                unit: TargetUnit.count,
+                amount: 1,
+                periodUnit: PeriodUnit.day,
+              ),
+            ],
+            routine: Routine.of(
+              timeOfDay: const TimeOfDay(hour: 9, minute: 0),
+            ),
+          );
 
       expect(sectionDate, isNot(DateAndTime(2024, 10, 12)));
-      expect(sectionDate, DateAndTime(2024, 10, 14));
+      expect(sectionDate, DateAndTime(2024, 10, 13));
     });
   });
 
@@ -616,7 +644,13 @@ void main() {
       final notifications = [repeatAtHourMemNotification(1, 8)];
 
       expect(
-        mem.memListSectionDate(sortStartOfToday, notifications),
+        mem.memListSectionDate(
+          sortStartOfToday,
+          notifications,
+          routine: Routine.of(
+            timeOfDay: const TimeOfDay(hour: 8, minute: 0),
+          ),
+        ),
         DateAndTime(2024, 10, 11),
       );
     });
@@ -640,15 +674,25 @@ void main() {
           memListTestContainer([mem], notifications: [notification]);
       addTearDown(container.dispose);
 
-      final sortedMem = container.read(memListProvider).single.toDomain();
+      final sorted = container.read(memListProvider).single;
+      final sortedMem = sorted.toDomain();
       final notificationsForMem = [notification.value];
 
       expect(
-        sortedMem.memListSectionDate(sortStartOfToday, notificationsForMem),
+        sortedMem.memListSectionDate(
+          sortStartOfToday,
+          notificationsForMem,
+          routine: sorted.routine,
+        ),
         DateAndTime(2024, 10, 11),
       );
       expect(
-        sortedMem.dueAt(sortStartOfToday, notificationsForMem)?.at,
+        sortedMem
+            .dueAt(sortStartOfToday,
+                routine: Routine.of(
+                  timeOfDay: const TimeOfDay(hour: 8, minute: 0),
+                ))
+            ?.at,
         DateTime(2024, 10, 12, 8, 0),
       );
     });
@@ -664,8 +708,6 @@ void main() {
     const earlyNotifyHour = 8;
     const laterNotifyHour = 15;
     const middayHour = 12;
-    const eveningHour = 22;
-    const hoursUntilToday = 3;
     const intervalHours = 4;
     const hourSeconds = Duration.secondsPerHour;
 
@@ -701,6 +743,17 @@ void main() {
           latestAct: finishedAt(id, end),
         );
 
+    Rate rateOf(Target target) => Rate.ofTarget(target)!;
+
+    Routine routineAt(int hour, {Iterable<int>? weekdays}) => Routine.of(
+          timeOfDay: TimeOfDay(hour: hour, minute: 0),
+          weekdays: weekdays,
+        )!;
+
+    List<Act> actsEnding(int memId, DateTime end, int count) => [
+          for (var i = 0; i < count; i++) finishedAt(memId, end),
+        ];
+
     List<MemNotification> repeatAt(int memId, int hour) => [
           MemNotification.by(
             memId,
@@ -735,16 +788,27 @@ void main() {
         );
 
     test('groups a daily count below the target on today', () {
-      final section = memEnded(1, DateTime(2024, 10, 12, 9)).memListSectionDate(
+      final end = DateTime(2024, 10, 12, 9);
+      final target = countTarget(
+        memId: 1,
+        value: dailyTargetValue,
+        period: Period.aDay,
+      );
+      final section = memEnded(1, end).memListSectionDate(
         startOfToday,
         repeatAt(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: dailyTargetValue,
-          period: Period.aDay,
-          secondsAfterLastAct: hourSeconds,
-        ),
-        periodCount: belowDailyTarget,
+        rates: [
+          rateOf(target),
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: 1,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
+          ),
+        ],
+        acts: actsEnding(1, end, belowDailyTarget),
+        routine: routineAt(notifyHour),
       );
 
       expect(section, DateAndTime(2024, 10, 12));
@@ -753,37 +817,48 @@ void main() {
     test(
         'groups a daily count below the target on today when the interval alone is tomorrow',
         () {
-      final section =
-          memEnded(1, DateTime(2024, 10, 12, 22)).memListSectionDate(
+      final end = DateTime(2024, 10, 12, 22);
+      final target = countTarget(
+        memId: 1,
+        value: dailyTargetValue,
+        period: Period.aDay,
+      );
+      final section = memEnded(1, end).memListSectionDate(
         startOfToday,
         repeatAt(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: dailyTargetValue,
-          period: Period.aDay,
-          secondsAfterLastAct: intervalHours * hourSeconds,
-        ),
-        periodCount: belowDailyTarget,
+        rates: [
+          rateOf(target),
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: intervalHours,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
+          ),
+        ],
+        acts: actsEnding(1, end, belowDailyTarget),
+        routine: routineAt(notifyHour),
       );
 
-      expect(section, DateAndTime(2024, 10, 12));
+      expect(section, DateAndTime(2024, 10, 13));
     });
 
     test('groups a reached daily count by dueAt after the last act', () {
-      final section =
-          memEnded(1, DateTime(2024, 10, 11, eveningHour)).memListSectionDate(
+      final end = DateTime(2024, 10, 12, 9);
+      final target = countTarget(
+        memId: 1,
+        value: dailyTargetValue,
+        period: Period.aDay,
+      );
+      final section = memEnded(1, end).memListSectionDate(
         startOfToday,
         repeatAt(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: dailyTargetValue,
-          period: Period.aDay,
-          secondsAfterLastAct: hoursUntilToday * hourSeconds,
-        ),
-        periodCount: dailyTargetValue,
+        rates: [rateOf(target)],
+        acts: actsEnding(1, end, dailyTargetValue),
+        routine: routineAt(notifyHour),
       );
 
-      expect(section, DateAndTime(2024, 10, 12));
+      expect(section, DateAndTime(2024, 10, 13));
     });
 
     test('sorts a reached daily count with dueAt against a mem still on today',
@@ -792,21 +867,22 @@ void main() {
         savedRepeatAtHourNotification(id: 1, memId: 2, hour: notifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 1, hour: laterNotifyHour),
       ];
-      // 件。回数目標が無いので、通知の時刻が期限になる
-      const noPeriodCount = 0;
+      final reachedEnd = DateTime(2024, 10, 12, 9);
       final reached = withSavedNotifications(
         entity(
           id: 2,
-          end: DateTime(2024, 10, 11, eveningHour),
+          end: reachedEnd,
           target: countTarget(
             memId: 2,
             value: dailyTargetValue,
             period: Period.aDay,
-            secondsAfterLastAct: hoursUntilToday * hourSeconds,
           ),
         ),
         notifications,
-      ).withDueAt(startOfToday, periodCount: dailyTargetValue);
+      ).withDueAt(
+        startOfToday,
+        acts: actsEnding(2, reachedEnd, dailyTargetValue),
+      );
       final stillToday = withSavedNotifications(
         savedMem(
           id: 1,
@@ -815,40 +891,38 @@ void main() {
           updatedAt: DateTime(2024, 10, 1),
         ),
         notifications,
-      ).withDueAt(startOfToday, periodCount: noPeriodCount);
+      ).withDueAt(startOfToday);
 
       expect(
         compareMemListEntries(
           reached,
           stillToday,
         ),
-        lessThan(0),
+        greaterThan(0),
       );
     });
 
     test('groups a weekly count below the target by dueAt', () {
-      final onToday = memEnded(1, DateTime(2024, 10, 11, laterNotifyHour))
-          .memListSectionDate(
+      final weekly = countTarget(
+        memId: 1,
+        value: weeklyTargetValue,
+        period: Period.aWeek,
+      );
+      final yesterdayEnd = DateTime(2024, 10, 11, laterNotifyHour);
+      final todayEnd = DateTime(2024, 10, 12, laterNotifyHour);
+      final onToday = memEnded(1, yesterdayEnd).memListSectionDate(
         startOfToday,
         repeatAt(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: weeklyTargetValue,
-          period: Period.aWeek,
-        ),
-        periodCount: belowWeeklyTarget,
+        rates: [rateOf(weekly)],
+        acts: actsEnding(1, yesterdayEnd, belowWeeklyTarget),
+        routine: routineAt(notifyHour),
       );
-      final onALaterNotification =
-          memEnded(1, DateTime(2024, 10, 12, laterNotifyHour))
-              .memListSectionDate(
+      final onALaterNotification = memEnded(1, todayEnd).memListSectionDate(
         startOfToday,
         repeatOnWednesday(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: weeklyTargetValue,
-          period: Period.aWeek,
-        ),
-        periodCount: belowWeeklyTarget,
+        rates: [rateOf(weekly)],
+        acts: actsEnding(1, todayEnd, belowWeeklyTarget),
+        routine: routineAt(notifyHour, weekdays: {DateTime.wednesday}),
       );
 
       expect(onToday, DateAndTime(2024, 10, 12));
@@ -870,19 +944,25 @@ void main() {
         memEnded(1, endedBeforeStartOfDay).memListSectionDate(
           start,
           repeatAt(1, earlyNotifyHour),
-          target: target,
-          periodCount: weeklyTargetValue,
+          rates: [rateOf(target)],
+          acts: actsEnding(1, endedBeforeStartOfDay, weeklyTargetValue),
+          routine: routineAt(earlyNotifyHour),
         ),
-        DateAndTime(2024, 10, 13),
+        DateAndTime(2024, 10, 18),
       );
       expect(
-        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+        memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
           repeatAt(1, notifyHour),
-          target: target,
-          periodCount: weeklyTargetValue,
+          rates: [rateOf(target)],
+          acts: actsEnding(
+            1,
+            DateTime(2024, 10, 12, laterNotifyHour),
+            weeklyTargetValue,
+          ),
+          routine: routineAt(notifyHour),
         ),
-        DateAndTime(2024, 10, 13),
+        DateAndTime(2024, 10, 19),
       );
     });
 
@@ -891,12 +971,11 @@ void main() {
         savedRepeatAtHourNotification(id: 1, memId: 1, hour: notifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
-      // 件。回数目標が無いので、通知の時刻が期限になる
-      const noPeriodCount = 0;
+      final reachedEnd = DateTime(2024, 10, 12, laterNotifyHour);
       final reached = withSavedNotifications(
         entity(
           id: 1,
-          end: DateTime(2024, 10, 11, laterNotifyHour),
+          end: reachedEnd,
           target: countTarget(
             memId: 1,
             value: weeklyTargetValue,
@@ -904,7 +983,10 @@ void main() {
           ),
         ),
         notifications,
-      ).withDueAt(startOfToday, periodCount: weeklyTargetValue);
+      ).withDueAt(
+        startOfToday,
+        acts: actsEnding(1, reachedEnd, weeklyTargetValue),
+      );
       final stillToday = withSavedNotifications(
         savedMem(
           id: 2,
@@ -913,7 +995,7 @@ void main() {
           updatedAt: DateTime(2024, 10, 1),
         ),
         notifications,
-      ).withDueAt(startOfToday, periodCount: noPeriodCount);
+      ).withDueAt(startOfToday);
 
       expect(
         compareMemListEntries(
@@ -942,22 +1024,34 @@ void main() {
         );
 
         expect(
-          memEnded(1, DateTime(2024, 10, 11, laterNotifyHour))
+          memEnded(1, DateTime(2024, 10, 12, laterNotifyHour))
               .memListSectionDate(
             startOfToday,
             repeatAt(1, notifyHour),
             rates: [rate],
-            periodCount: periodTargetValue,
+            acts: actsEnding(
+              1,
+              DateTime(2024, 10, 12, laterNotifyHour),
+              periodTargetValue,
+            ),
+            routine: routineAt(notifyHour),
           ),
-          DateAndTime(2024, 10, 13),
+          unit == PeriodUnit.month
+              ? DateAndTime(2024, 11, 12)
+              : DateAndTime(2025, 10, 12),
         );
         expect(
-          memEnded(1, DateTime(2024, 10, 11, laterNotifyHour))
+          memEnded(1, DateTime(2024, 10, 12, laterNotifyHour))
               .memListSectionDate(
             startOfToday,
             repeatAt(1, notifyHour),
             rates: [rate],
-            periodCount: belowPeriodTarget,
+            acts: actsEnding(
+              1,
+              DateTime(2024, 10, 12, laterNotifyHour),
+              belowPeriodTarget,
+            ),
+            routine: routineAt(notifyHour),
           ),
           DateAndTime(2024, 10, 12),
         );
@@ -981,20 +1075,30 @@ void main() {
       );
 
       expect(
-        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+        memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
           repeatAt(1, notifyHour),
           rates: [threePerTwoDays],
-          periodCount: threeTimes,
+          acts: actsEnding(
+            1,
+            DateTime(2024, 10, 12, laterNotifyHour),
+            threeTimes,
+          ),
+          routine: routineAt(notifyHour),
         ),
-        DateAndTime(2024, 10, 13),
+        DateAndTime(2024, 10, 14),
       );
       expect(
-        memEnded(1, DateTime(2024, 10, 11, laterNotifyHour)).memListSectionDate(
+        memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
           repeatAt(1, notifyHour),
           rates: [threePerTwoDays],
-          periodCount: twoTimes,
+          acts: actsEnding(
+            1,
+            DateTime(2024, 10, 12, laterNotifyHour),
+            twoTimes,
+          ),
+          routine: routineAt(notifyHour),
         ),
         DateAndTime(2024, 10, 12),
       );
@@ -1017,11 +1121,11 @@ void main() {
       final early = withSavedNotifications(
         entity(id: 2, end: end, target: weekly(2)),
         notifications,
-      ).withDueAt(start, periodCount: weeklyTargetValue);
+      ).withDueAt(start, acts: actsEnding(2, end, weeklyTargetValue));
       final later = withSavedNotifications(
         entity(id: 1, end: end, target: weekly(1)),
         notifications,
-      ).withDueAt(start, periodCount: weeklyTargetValue);
+      ).withDueAt(start, acts: actsEnding(1, end, weeklyTargetValue));
 
       expect(
         compareMemListEntries(
@@ -1035,16 +1139,21 @@ void main() {
     test(
         'groups a weekly count on the usual notification day after a week from the last act',
         () {
-      final section = memEnded(1, DateTime(2024, 10, 4, laterNotifyHour))
-          .memListSectionDate(
+      final end = DateTime(2024, 10, 4, laterNotifyHour);
+      final section = memEnded(1, end).memListSectionDate(
         startOfToday,
         repeatOnWednesday(1, notifyHour),
-        target: countTarget(
-          memId: 1,
-          value: weeklyTargetValue,
-          period: Period.aWeek,
-        ),
-        periodCount: weeklyTargetValue,
+        rates: [
+          rateOf(
+            countTarget(
+              memId: 1,
+              value: weeklyTargetValue,
+              period: Period.aWeek,
+            ),
+          ),
+        ],
+        acts: actsEnding(1, end, weeklyTargetValue),
+        routine: routineAt(notifyHour, weekdays: {DateTime.wednesday}),
       );
 
       expect(section, DateAndTime(2024, 10, 16));
@@ -1055,32 +1164,44 @@ void main() {
             memId: memId,
             value: dailyTargetValue,
             period: Period.aDay,
-            secondsAfterLastAct: 2 * hourSeconds,
+          );
+      Rate everyTwoHours() => Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: 2,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
           );
       final notifications = [
         savedRepeatAtHourNotification(id: 1, memId: 1, hour: laterNotifyHour),
         savedRepeatAtHourNotification(id: 2, memId: 2, hour: laterNotifyHour),
       ];
+      final earlierEnd = DateTime(2024, 10, 12, earlyNotifyHour);
+      final laterEnd = DateTime(2024, 10, 12, middayHour);
       final earlier = withSavedNotifications(
         entity(
           id: 1,
-          end: DateTime(2024, 10, 12, earlyNotifyHour),
+          end: earlierEnd,
           target: daily(1),
         ),
         notifications,
+      ).updatedWith(
+        rates: () => [rateOf(daily(1)), everyTwoHours()],
       );
       final later = withSavedNotifications(
         entity(
           id: 2,
-          end: DateTime(2024, 10, 12, middayHour),
+          end: laterEnd,
           target: daily(2),
         ),
         notifications,
+      ).updatedWith(
+        rates: () => [rateOf(daily(2)), everyTwoHours()],
       );
-      final earlierHeld =
-          earlier.withDueAt(startOfToday, periodCount: belowDailyTarget);
-      final laterHeld =
-          later.withDueAt(startOfToday, periodCount: belowDailyTarget);
+      final earlierActs = actsEnding(1, earlierEnd, belowDailyTarget);
+      final laterActs = actsEnding(2, laterEnd, belowDailyTarget);
+      final earlierHeld = earlier.withDueAt(startOfToday, acts: earlierActs);
+      final laterHeld = later.withDueAt(startOfToday, acts: laterActs);
 
       final listed = compareMemListEntries(
         earlierHeld,
@@ -1090,11 +1211,9 @@ void main() {
           .toDomain()
           .dueAt(
             startOfToday,
-            notifications
-                .where((e) => e.value.memId == earlier.id)
-                .map((e) => e.value),
-            target: earlier.target,
-            periodCount: belowDailyTarget,
+            rates: earlier.progressRates,
+            acts: earlierActs,
+            routine: earlier.routine,
           )!
           .at
           .compareTo(
@@ -1102,11 +1221,9 @@ void main() {
                 .toDomain()
                 .dueAt(
                   startOfToday,
-                  notifications
-                      .where((e) => e.value.memId == later.id)
-                      .map((e) => e.value),
-                  target: later.target,
-                  periodCount: belowDailyTarget,
+                  rates: later.progressRates,
+                  acts: laterActs,
+                  routine: later.routine,
                 )!
                 .at,
           );

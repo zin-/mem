@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -33,19 +34,28 @@ import 'mems_state_test.mocks.dart';
 void main() {
   final mockMemRepository = MockMemRepository();
   final mockMemNotificationRepository = MockMemNotificationRepository();
+  final mockActQueryService = MockActQueryService();
 
   setUp(() {
     reset(mockMemRepository);
     reset(mockMemNotificationRepository);
+    reset(mockActQueryService);
 
     MemRepository(mock: mockMemRepository);
     MemNotificationRepository(mock: mockMemNotificationRepository);
+    Singleton.override<ActQueryService>(mockActQueryService);
 
     when(mockMemRepository.shipParentMemIdsWithUndoneChildren())
         .thenAnswer((_) async => <int>{});
     when(mockMemRepository.repeatedNotificationsByMemId(any)).thenAnswer(
       (_) async => <int, List<MemNotificationEntity>>{},
     );
+    when(mockActQueryService.fetchByMemIds(any, any))
+        .thenAnswer((_) async => <ActEntity>[]);
+  });
+
+  tearDown(() {
+    Singleton.reset<ActQueryService>();
   });
 
   group('loadRepeatedNotifications', () {
@@ -914,10 +924,9 @@ void main() {
           ],
         ),
       ]);
-      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
-          .thenAnswer((_) async {
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
         notifier.remove([memId]);
-        return {};
+        return <ActEntity>[];
       });
 
       await notifier.loadRepeatedNotifications([memId]);
@@ -944,10 +953,9 @@ void main() {
       final container = loadMemListTestContainer();
       addTearDown(container.dispose);
       final notifier = container.read(memEntitiesProvider.notifier);
-      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
-          .thenAnswer((_) async {
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
         notifier.remove([memId]);
-        return {};
+        return <ActEntity>[];
       });
 
       await notifier.refreshLatestActForMem(memId);
@@ -985,13 +993,12 @@ void main() {
       final container = loadMemListTestContainer();
       addTearDown(container.dispose);
       final notifier = container.read(memEntitiesProvider.notifier);
-      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
-          .thenAnswer((_) async {
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
         final current = container.read(memEntitiesProvider).single;
         notifier.upsert([
           current.updatedWith(repeatedNotifications: () => null),
         ]);
-        return {};
+        return <ActEntity>[];
       });
 
       await notifier.refreshLatestActForMem(memId);
@@ -1053,29 +1060,54 @@ void main() {
         loadLatestAct: true,
       )).thenAnswer((_) async => [shipped]);
 
+      ActEntity finishedAt(int id, int minute) {
+        final at = DateAndTime(
+          today.year,
+          today.month,
+          today.day,
+          anchorHour,
+          minute,
+        );
+        return ActEntity(
+          memId,
+          at,
+          at,
+          null,
+          id,
+          today,
+          null,
+          null,
+          actKind: ActKind.finished,
+        );
+      }
+
       var calls = 0;
       final container = loadMemListTestContainer(startOfDay: startOfDay);
       addTearDown(container.dispose);
       final notifier = container.read(memEntitiesProvider.notifier);
-      when(query.listPeriodCountsByMemId(mems: anyNamed('mems')))
-          .thenAnswer((_) async {
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
         calls += 1;
         if (calls == 1) {
           await notifier.refreshLatestActForMem(memId);
-          // 回。未達。あとから返っても、新しい refresh の達成を上書きしない
-          return {memId: 0};
+          return <ActEntity>[];
         }
-        return {memId: dailyTargetCount};
+        return [
+          for (var i = 0; i < dailyTargetCount; i++) finishedAt(i + 1, i),
+        ];
       });
 
       await notifier.refreshLatestActForMem(memId);
 
       final startOfToday = DateTimeExt.startOfToday(startOfDay);
+      final reachedActs = [
+        for (var i = 0; i < dailyTargetCount; i++)
+          finishedAt(i + 1, i).toDomain(),
+      ];
       final reached = shipped.dueAtFor(
         startOfToday,
-        periodCount: dailyTargetCount,
+        acts: reachedActs,
       );
-      final missed = shipped.dueAtFor(startOfToday, periodCount: 0);
+      final missed = shipped.dueAtFor(startOfToday);
       final cached = container.read(memEntitiesProvider).single;
       expect(reached?.at, isNot(missed?.at));
       expect(cached.computedDueAt?.at, reached?.at);

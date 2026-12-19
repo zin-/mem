@@ -89,27 +89,28 @@ class MemEntity implements Entity<int>, Identifiable<int> {
 
   MemDueAt? dueAtFor(
     DateTime startOfToday, {
-    required int periodCount,
+    Iterable<Act> acts = const [],
+    DateTime? now,
   }) =>
       toDomain().dueAt(
         startOfToday,
-        _repeatedNotifications(),
-        target: target,
-        rates: rates,
-        periodCount: periodCount,
+        rates: progressRates,
+        acts: acts,
         routine: routine,
+        now: now,
       );
 
   MemEntity withDueAt(
     DateTime startOfToday, {
-    required int periodCount,
+    Iterable<Act> acts = const [],
+    DateTime? now,
   }) {
     if (dueAt.isComputed) return this;
     // 未取得の null を空として計算すると、通知なしになる
     if (repeatedNotifications == null) return this;
     return updatedWith(
       dueAt: () => Lazy.of(
-        dueAtFor(startOfToday, periodCount: periodCount),
+        dueAtFor(startOfToday, acts: acts, now: now),
       ),
     );
   }

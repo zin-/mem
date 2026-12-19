@@ -1,10 +1,12 @@
 import 'package:collection/collection.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/list/list_period_count.dart';
+import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -12,6 +14,8 @@ import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/shared/entities_state.dart';
@@ -26,9 +30,6 @@ class MemEntities extends _$MemEntities
   final _latestActEpochs = <int, int>{};
 
   static const _initialLatestActEpoch = 0;
-
-  // 件。集計期間が無い mem は map に無い。回数目標も無いので、期限の選択には使われない
-  static const _absentPeriodCount = 0;
 
   @override
   Iterable<MemEntity> build() => v(() => []);
@@ -383,7 +384,7 @@ class MemEntities extends _$MemEntities
           if (!latest.dueAt.isComputed && latest.repeatedNotifications != null)
             latest.withDueAt(
               due.startOfToday,
-              periodCount: _countFor(due.counts, latest.id),
+              acts: due.acts[latest.id] ?? const [],
             ),
     ];
     if (written.isEmpty) return;
@@ -404,50 +405,33 @@ class MemEntities extends _$MemEntities
         dueAt: () => Lazy.of(
           latest.dueAtFor(
             due.startOfToday,
-            periodCount: _countFor(due.counts, latest.id),
+            acts: due.acts[latest.id] ?? const [],
           ),
         ),
       ),
     ]);
   }
 
-  Future<({DateTime startOfToday, Map<int, int> counts})> _loadDueAt(
+  Future<({DateTime startOfToday, Map<int, List<Act>> acts})> _loadDueAt(
     Iterable<MemEntity> entities,
   ) async {
     final now = DateTime.now();
     final startOfDay = ref.read(preferenceProvider(startOfDayKey));
     return (
       startOfToday: DateTimeExt.startOfToday(startOfDay, now),
-      counts: await _periodCounts(entities, now, startOfDay),
+      acts: await _actsByMemId(entities),
     );
   }
 
-  int _countFor(Map<int, int> counts, int id) =>
-      counts[id] ?? _absentPeriodCount;
-
-  Future<Map<int, int>> _periodCounts(
-    Iterable<MemEntity> entities,
-    DateTime now,
-    TimeOfDay startOfDay,
-  ) =>
-      ActQueryService().listPeriodCountsByMemId(
-        mems: [
-          for (final mem in entities)
-            if (ListPeriodCount.countedPeriod(
-              target: mem.target,
-              rates: mem.rates,
-              latestAct: mem.latestAct,
-              scheduleAnchorAct: mem.scheduleAnchorAct,
-              startOfDay: startOfDay,
-              now: now,
-            )
-                case final period?)
-              (
-                id: mem.id,
-                period: period,
-              ),
-        ],
-      );
+  Future<Map<int, List<Act>>> _actsByMemId(Iterable<MemEntity> entities) async {
+    final ids = {for (final mem in entities) mem.id};
+    final rows = await ActQueryService().fetchByMemIds(ids, null);
+    final acts = {for (final id in ids) id: <Act>[]};
+    for (final row in rows) {
+      acts[row.memId]?.add(row.toDomain());
+    }
+    return acts;
+  }
 
   // ship は DueAt を含まない。計算済みの DueAt を後から来た ship で消さない
   MemEntity _keepingLoadedDueAt(MemEntity shipped) {
@@ -473,6 +457,50 @@ class MemEntities extends _$MemEntities
   Future<void> _refreshParentMemIdsWithUndoneChildren() =>
       ref.read(parentMemIdsWithUndoneChildrenProvider.notifier).refresh();
 }
+
+@riverpod
+List<Act>? dueActs(Ref ref, int memId) => v(
+      () {
+        final mem = ref.watch(
+          memEntitiesProvider.select(
+            (mems) => mems.singleWhereOrNull((entity) => entity.id == memId),
+          ),
+        );
+        if (mem == null) return const [];
+        final rates = mem.progressRates;
+        if (!rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
+          return const [];
+        }
+        final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
+        final now = DateTime.now();
+        final period = ListActsPeriod.of(
+          target: mem.target,
+          rates: rates,
+          latestAct: mem.latestAct,
+          scheduleAnchorAct: mem.scheduleAnchorAct,
+          startOfDay: startOfDay,
+          now: now,
+        )?.period;
+        final start = period?.start;
+        final end = period?.end;
+        if (start != null && end != null) {
+          return ref
+              .watch(actsByMemIdAndPeriodProvider(memId, start, end))
+              .value;
+        }
+        final day =
+            DateAndTime.from(now, timeOfDay: now).logicalDay(startOfDay);
+        return ref
+            .watch(
+              actsByMemIdAndDayProvider(
+                memId,
+                DateTime(day.year, day.month, day.day),
+              ),
+            )
+            .value;
+      },
+      {'memId': memId},
+    );
 
 @Riverpod(keepAlive: true)
 class ParentMemIdsWithUndoneChildren extends _$ParentMemIdsWithUndoneChildren {
