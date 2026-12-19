@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/framework/lazy.dart';
+import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
@@ -21,16 +22,13 @@ void main() {
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
 
-  // 件。回数目標が無いので、期限は期間か通知の時刻になる
-  const noPeriodCount = 0;
-
-  MemEntity held(MemEntity mem, {int periodCount = noPeriodCount}) {
+  MemEntity held(MemEntity mem) {
     final ready = mem.repeatedNotifications == null
         ? mem.updatedWith(
             repeatedNotifications: () => const [],
           )
         : mem;
-    return ready.withDueAt(startOfToday, periodCount: periodCount);
+    return ready.withDueAt(startOfToday);
   }
 
   MemEntity at(
@@ -87,6 +85,9 @@ void main() {
                 savedRepeatAtHourNotification(id: 1, memId: 2, hour: 13)
                     .toEntity(),
               ],
+              routine: () => Routine.of(
+                timeOfDay: const TimeOfDay(hour: 13, minute: 0),
+              ),
             ),
           ),
           at(4, DateTime(2024, 10, 12, 16)),
@@ -166,30 +167,47 @@ void main() {
     test(
       'orders by dueAt that uses target and periodCount like the mem list',
       () {
-        const intervalSeconds = 2 * 60 * 60;
+        // 時間。終了 10:00 の2時間後が 12:00
+        const twoHours = 2;
         const dailyTarget = 4;
-        const belowDailyTarget = 1;
-        final dailyCountTarget = Target(
-          memId: 1,
-          targetType: TargetType.equalTo,
-          targetUnit: TargetUnit.count,
-          value: dailyTarget,
-          period: Period.aDay,
-          secondsAfterLastAct: intervalSeconds,
+        final fourADay = Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: 1,
+          unit: TargetUnit.count,
+          amount: dailyTarget,
+          periodUnit: PeriodUnit.day,
+        );
+        final everyTwoHours = Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: twoHours,
+          unit: TargetUnit.count,
+          amount: 1,
+          periodUnit: PeriodUnit.hour,
         );
         final latestAct = Act.by(
           1,
           startWhen: DateAndTime(2024, 10, 12, 9),
           endWhen: DateAndTime(2024, 10, 12, 10),
         );
+        final reachedActs = [
+          for (var i = 0; i < dailyTarget; i++)
+            Act.by(
+              1,
+              startWhen: DateAndTime(2024, 10, 12, 9, i),
+              endWhen: DateAndTime(2024, 10, 12, 10),
+            ),
+        ];
         final dailyCountMem = savedMem(
           id: 1,
           name: 'Mem 1',
           createdAt: createdAt,
           updatedAt: createdAt,
-          target: dailyCountTarget,
           latestAct: latestAct,
         ).updatedWith(
+          rates: () => [fourADay, everyTwoHours],
+          routine: () => Routine.of(
+            timeOfDay: const TimeOfDay(hour: 9, minute: 0),
+          ),
           repeatedNotifications: () => [
             savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9).toEntity(),
           ],
@@ -200,7 +218,7 @@ void main() {
           ids([
             dailyCountMem.withDueAt(
               startOfToday,
-              periodCount: belowDailyTarget,
+              acts: [latestAct],
             ),
             laterToday,
           ]),
@@ -211,7 +229,7 @@ void main() {
           ids([
             dailyCountMem.withDueAt(
               startOfToday,
-              periodCount: dailyTarget,
+              acts: reachedActs,
             ),
             laterToday,
           ]),

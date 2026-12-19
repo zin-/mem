@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act;
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/databases/database.dart' hide Act, Routine;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/notifications/android_alarm_manager_wrapper.dart';
 import 'package:mem/framework/notifications/mem_notifications.dart';
@@ -75,6 +77,12 @@ void main() {
         MemNotificationType.repeat,
         repeatAtSeconds,
         'repeat at 09:30',
+      ),
+    );
+    await MemRepository().replaceRoutine(
+      memId,
+      routine: Routine.of(
+        timeOfDay: const TimeOfDay(hour: 9, minute: 30),
       ),
     );
   }

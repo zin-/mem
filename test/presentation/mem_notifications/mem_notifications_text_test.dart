@@ -4,18 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_text.dart';
-import 'package:mem/features/mems/count_target.dart';
-import 'package:mem/features/mems/list/states.dart';
+import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -71,10 +73,31 @@ SavedMemNotificationEntityV1 _notification({
   );
 }
 
+Routine? _routineOf(List<SavedMemNotificationEntityV1> notifications) {
+  TimeOfDay? clock;
+  final weekdays = <int>{};
+  for (final notification in notifications) {
+    final domain = notification.value;
+    if (!domain.isEnabled()) continue;
+    if (domain.isRepeated() && domain.time != null) {
+      clock = TimeOfDay(
+        hour: domain.time! ~/ Duration.secondsPerHour,
+        minute: (domain.time! % Duration.secondsPerHour) ~/
+            Duration.secondsPerMinute,
+      );
+    }
+    if (domain.isRepeatByDayOfWeek() && domain.time != null) {
+      weekdays.add(domain.time!);
+    }
+  }
+  return Routine.of(timeOfDay: clock, weekdays: weekdays);
+}
+
 MemEntity _mem({
   List<SavedMemNotificationEntityV1> notifications = const [],
   Iterable<Reminder> reminders = const [],
   Target? target,
+  Iterable<Rate> rates = const [],
   Act? latestAct,
   DateAndTimePeriod? period,
 }) =>
@@ -89,23 +112,15 @@ MemEntity _mem({
       ],
       reminders: () => reminders,
       target: target == null ? null : () => target,
+      rates: rates.isEmpty ? null : () => rates,
+      routine: () => _routineOf(notifications),
     );
 
-MemDueAt? _dueAt(MemEntity mem, int? periodCount) {
-  final notifications =
-      mem.repeatedNotifications?.map((notification) => notification.toDomain());
-  final schedule = MemDueAtSchedule.of(
-    mem: mem.toDomain(),
-    startOfToday: DateTimeExt.startOfToday(_startOfDay),
-    memNotifications: notifications,
-    target: mem.target,
-    rates: mem.progressRates,
-  );
-  final at = CountTarget.of(mem.target, 0) != null && periodCount == null
-      ? schedule.at
-      : schedule.after(periodCount: periodCount ?? 0);
-  return MemDueAt.from(at);
-}
+MemDueAt? _dueAt(MemEntity mem, {Iterable<Act> acts = const []}) =>
+    mem.dueAtFor(
+      DateTimeExt.startOfToday(_startOfDay),
+      acts: acts,
+    );
 
 String _everyNDay(AppLocalizations l10n, int nDay) {
   // 1 日ごとだけ「毎日」。それ以外は日数を入れる
@@ -133,10 +148,20 @@ String _line(WidgetTester tester, MemEntity mem, MemDueAt dueAt) {
 Future<void> _pump(
   WidgetTester tester,
   MemEntity mem, {
-  int? periodCount,
-  Future<Map<int, int>>? periodCounts,
+  List<Act> acts = const [],
+  Future<List<Act>>? pendingActs,
   bool settle = true,
 }) async {
+  final now = DateTime.now();
+  final period = ListActsPeriod.of(
+    target: mem.target,
+    rates: mem.progressRates,
+    latestAct: mem.latestAct,
+    scheduleAnchorAct: mem.scheduleAnchorAct,
+    startOfDay: _startOfDay,
+    now: now,
+  )?.period;
+  final day = DateAndTime.from(now, timeOfDay: now).logicalDay(_startOfDay);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -144,15 +169,13 @@ Future<void> _pump(
           () => _FakePreference(),
         ),
         memEntitiesProvider.overrideWithValue([mem]),
-        listPeriodCountByMemIdProvider.overrideWith(
-          (ref) =>
-              periodCounts ??
-              Future.value(
-                periodCount == null
-                    ? const <int, int>{}
-                    : {_memId: periodCount},
-              ),
-        ),
+        if (period?.start != null && period?.end != null)
+          actsByMemIdAndPeriodProvider(mem.id, period!.start!, period.end!)
+              .overrideWith((ref) => pendingActs ?? Future.value(acts)),
+        actsByMemIdAndDayProvider(
+          mem.id,
+          DateTime(day.year, day.month, day.day),
+        ).overrideWith((ref) => pendingActs ?? Future.value(acts)),
       ],
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -250,7 +273,7 @@ void main() {
       );
       await _pump(tester, mem);
 
-      final dueAt = _dueAt(mem, 0)!;
+      final dueAt = _dueAt(mem)!;
       final context = tester.element(find.byType(MemNotificationText));
       final dueTime = TimeOfDay.fromDateTime(dueAt.at).format(context);
       final afterAct = const TimeOfDay(hour: 1, minute: 0).format(context);
@@ -277,15 +300,26 @@ void main() {
           _everyNDays(),
         ],
         target: _dailyCountWithInterval(),
+        rates: [
+          Rate.ofTarget(_dailyCountWithInterval())!,
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: _intervalHours,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
+          ),
+        ],
         latestAct: Act.by(
           _memId,
           startWhen: endAt.subtract(const Duration(minutes: _actMinutes)),
           endWhen: endAt,
         ),
       );
-      await _pump(tester, mem, periodCount: _belowDailyTarget);
+      final acts = [mem.latestAct!];
+      await _pump(tester, mem, acts: acts);
 
-      final dueAt = _dueAt(mem, _belowDailyTarget)!;
+      final dueAt = _dueAt(mem, acts: acts)!;
       final context = tester.element(find.byType(MemNotificationText));
       final intervalTime = TimeOfDay.fromDateTime(next).format(context);
       final notifyTime =
@@ -312,7 +346,7 @@ void main() {
       );
       await _pump(tester, mem);
 
-      final dueAt = _dueAt(mem, 0)!;
+      final dueAt = _dueAt(mem)!;
       final context = tester.element(find.byType(MemNotificationText));
       final line = _line(tester, mem, dueAt);
       final everyday = buildL10n(context).repeatEverydayNotificationText;
@@ -330,7 +364,7 @@ void main() {
     });
 
     testWidgets(
-        'shows tomorrow’s due time without warning once the weekly count is met',
+        'shows the next window due time without warning once the weekly count is met',
         (tester) async {
       final now = DateTime.now();
       final notify = _passedToday(now);
@@ -341,16 +375,26 @@ void main() {
         notify.hour,
         notify.minute,
       );
+      final ended = DateAndTime.from(now, timeOfDay: now);
+      final acts = [
+        for (var i = 0; i < _weeklyTarget; i++)
+          Act.by(
+            _memId,
+            startWhen: ended.subtract(Duration(minutes: _actMinutes + i)),
+            endWhen: ended,
+          ),
+      ];
       final mem = _mem(
         notifications: [
           _repeatAt(notify),
           _everyNDays(),
         ],
         target: _weeklyCount(),
+        latestAct: acts.last,
       );
-      await _pump(tester, mem, periodCount: _weeklyTarget);
+      await _pump(tester, mem, acts: acts);
 
-      final dueAt = _dueAt(mem, _weeklyTarget)!;
+      final dueAt = _dueAt(mem, acts: acts)!;
       final context = tester.element(find.byType(MemNotificationText));
 
       expect(DateTime.now().isAfter(todayAt), isTrue);
@@ -363,7 +407,7 @@ void main() {
     });
 
     testWidgets(
-        'keeps the unshifted notification time while the period count is loading',
+        'shows the interval due time from the latest act while acts are loading',
         (tester) async {
       final now = DateTime.now();
       final end = _endWhoseIntervalStaysToday(now);
@@ -376,6 +420,16 @@ void main() {
           _everyNDays(),
         ],
         target: _dailyCountWithInterval(),
+        rates: [
+          Rate.ofTarget(_dailyCountWithInterval())!,
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: _intervalHours,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.hour,
+          ),
+        ],
         latestAct: Act.by(
           _memId,
           startWhen: endAt.subtract(const Duration(minutes: _actMinutes)),
@@ -385,19 +439,19 @@ void main() {
       await _pump(
         tester,
         mem,
-        periodCounts: Completer<Map<int, int>>().future,
+        pendingActs: Completer<List<Act>>().future,
         settle: false,
       );
 
-      final dueAt = _dueAt(mem, null)!;
+      final dueAt = _dueAt(mem)!;
       final context = tester.element(find.byType(MemNotificationText));
       final notifyTime = notify.format(context);
       final intervalTime = TimeOfDay.fromDateTime(next).format(context);
 
-      expect(TimeOfDay.fromDateTime(dueAt.at).format(context), notifyTime);
-      expect(notifyTime, isNot(intervalTime));
+      expect(TimeOfDay.fromDateTime(dueAt.at).format(context), intervalTime);
+      expect(intervalTime, isNot(notifyTime));
       _expectLine(tester, _line(tester, mem, dueAt), dueAt.at);
-      expect(find.text(intervalTime), findsNothing);
+      expect(find.text(notifyTime), findsNothing);
     });
 
     testWidgets('shows no notifications in grey when nothing is due',

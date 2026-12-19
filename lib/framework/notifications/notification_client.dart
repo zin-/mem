@@ -1,12 +1,9 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/reminders/reminder.dart';
-import 'package:mem/features/mems/today_act_count.dart';
-import 'package:mem/features/targets/notify_rate.dart';
-import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/features/settings/constants.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/logger/log_service.dart';
@@ -14,6 +11,7 @@ import 'package:mem/features/mem_notifications/mem_notification_repository.dart'
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/repository.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
 import 'mem_notifications.dart';
 import 'notification/type.dart';
@@ -32,7 +30,6 @@ class NotificationClient {
   final MemRepository _memRepository;
   final MemNotificationRepository _memNotificationRepository;
   final ActQueryService _actQueryService;
-  final TargetRepository _targetRepository;
 
   NotificationClient._(
     this.notificationChannels,
@@ -42,7 +39,6 @@ class NotificationClient {
     this._memRepository,
     this._memNotificationRepository,
     this._actQueryService,
-    this._targetRepository,
   );
 
   static NotificationClient? _instance;
@@ -60,7 +56,6 @@ class NotificationClient {
           MemRepository(),
           MemNotificationRepository(),
           ActQueryService(),
-          TargetRepository(),
         ),
         {
           'context': context,
@@ -183,19 +178,7 @@ class NotificationClient {
         (await _preferenceClientRepository.shipByKey(startOfDayKey)).value ??
             defaultStartOfDay;
     final savedMem = await _memRepository.shipById(mem.id!);
-    final rates = savedMem.rates;
-    final notify = NotifyRate.of(rates);
-    final today = await _actQueryService.todayActCount(
-      memId: mem.id!,
-      period: TodayActCount.period(clock, startOfDay),
-      targets: _targetRepository,
-    );
-    final periodCount = notify.dailyCount == null
-        ? today?.value ?? 0
-        : await _actQueryService.countByMemIdAndPeriod(
-            mem.id!,
-            TodayActCount.period(clock, startOfDay),
-          );
+    final acts = await _actsOf(mem.id!);
 
     return [
       ...mem.periodSchedules(startOfDay),
@@ -209,13 +192,17 @@ class NotificationClient {
             .ship(memId: mem.id!)
             .then((v) => v.map((e) => e.toDomain())),
         clock,
-        target: today?.target,
-        rates: rates,
-        periodCount: periodCount,
+        rates: savedMem.progressRates,
+        acts: acts,
         routine: savedMem.routine,
       ),
     ];
   }
+
+  Future<List<Act>> _actsOf(int memId) async => [
+        for (final act in await _actQueryService.fetchByMemIds({memId}, null))
+          act.toDomain(),
+      ];
 
   Future<void> discardShownReminders(int memId) => v(
         () async {
@@ -346,9 +333,7 @@ class NotificationClient {
 
   Future<bool> _shouldNotify(int memId) => shouldNotifyRepeat(
         memId,
-        notifications: _memNotificationRepository,
         acts: _actQueryService,
-        targets: _targetRepository,
         preferences: _preferenceClientRepository,
       );
 
@@ -374,89 +359,49 @@ const notificationTypeKey = "notificationType";
 
 Future<bool> shouldNotifyRepeat(
   int memId, {
-  MemNotificationRepository? notifications,
   ActQueryService? acts,
-  TargetRepository? targets,
   PreferenceRepository? preferences,
   DateTime? now,
 }) =>
     v(
       () async {
-        final notificationRepository =
-            notifications ?? MemNotificationRepository();
         final actQuery = acts ?? ActQueryService();
-        final targetRepository = targets ?? TargetRepository();
         final preferenceRepository = preferences ?? PreferenceRepository();
         final clock = now ?? DateTime.now();
 
-        final savedMemNotifications =
-            await notificationRepository.ship(memId: memId);
         final savedMem = await MemRepository().shipById(memId);
-        final rates = savedMem.rates;
-        final routine = savedMem.routine;
-        if (routine != null) {
-          if (!routine.includes(clock)) return false;
-        } else {
-          final repeatByDayOfWeekMemNotifications = savedMemNotifications.where(
-            (e) =>
-                e.toDomain().isEnabled() && e.toDomain().isRepeatByDayOfWeek(),
-          );
-
-          if (repeatByDayOfWeekMemNotifications.isNotEmpty &&
-              !repeatByDayOfWeekMemNotifications
-                  .map((e) => e.toDomain().time)
-                  .contains(clock.weekday)) {
-            return false;
-          }
-        }
-
         final latestAct = await actQuery
             .fetchLatestByMemIds(memId)
             .then((value) => value?.toDomain());
+        if (latestAct?.isActive == true) return false;
+
         final scheduleAnchor =
             await actQuery.resolveScheduleAnchorForNotifications(
           memId: memId,
           latestAct: latestAct,
         );
-        final lastActTime = scheduleAnchor?.period?.end?.dateTime ??
-            scheduleAnchor?.period?.start?.dateTime;
         final startOfDay =
             (await preferenceRepository.shipByKey(startOfDayKey)).value ??
                 defaultStartOfDay;
-        final domainNotifications =
-            savedMemNotifications.map((e) => e.toDomain());
-        final requiredDays =
-            NotifyDaySpan.of(domainNotifications, rates: rates).days;
-        final notify = NotifyRate.of(rates);
-        final int? goal;
-        final int? todayValue;
-        if (notify.dailyCount != null) {
-          goal = notify.dailyCount;
-          todayValue = await actQuery.countByMemIdAndPeriod(
-            memId,
-            TodayActCount.period(clock, startOfDay),
-          );
-        } else {
-          final today = await actQuery.todayActCount(
-            memId: memId,
-            period: TodayActCount.period(clock, startOfDay),
-            targets: targetRepository,
-          );
-          goal = today?.target.value;
-          todayValue = today?.value;
-        }
-        final unmetDailyCount = goal != null &&
-            todayValue != null &&
-            todayValue < goal &&
-            requiredDays == 1;
-
-        if (lastActTime != null && !unmetDailyCount) {
-          if (Duration(days: requiredDays) > clock.difference(lastActTime)) {
-            return false;
-          }
-        }
-
-        return true;
+        final startOfToday = DateTimeExt.startOfToday(startOfDay, clock);
+        final windowActs = [
+          for (final act in await actQuery.fetchByMemIds({memId}, null))
+            act.toDomain(),
+        ];
+        final due = savedMem
+            .toDomain()
+            .withActs(
+              latestAct: latestAct,
+              scheduleAnchorAct: scheduleAnchor,
+            )
+            .dueAt(
+              startOfToday,
+              rates: savedMem.progressRates,
+              acts: windowActs,
+              routine: savedMem.routine,
+            );
+        if (due == null) return true;
+        return !due.at.isAfter(clock);
       },
       {
         'memId': memId,

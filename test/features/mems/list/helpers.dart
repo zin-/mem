@@ -6,9 +6,11 @@ import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/framework/date_and_time/time_of_day.dart';
 
 class FakeStartOfDayPreference extends Preference<TimeOfDay> {
   FakeStartOfDayPreference([
@@ -78,7 +80,23 @@ MemEntity withSavedNotifications(
       if (notification.value.memId == mem.id) notification.toEntity(),
   ];
   if (own.isEmpty) return mem;
-  return mem.updatedWith(repeatedNotifications: () => own);
+  final next = mem.updatedWith(repeatedNotifications: () => own);
+  if (next.routine != null) return next;
+  TimeOfDay? clock;
+  final weekdays = <int>{};
+  for (final notification in own) {
+    final domain = notification.toDomain();
+    if (!domain.isEnabled()) continue;
+    if (domain.isRepeated() && domain.time != null) {
+      clock = TimeOfDayExt.fromSeconds(domain.time!);
+    }
+    if (domain.isRepeatByDayOfWeek() && domain.time != null) {
+      weekdays.add(domain.time!);
+    }
+  }
+  final routine = Routine.of(timeOfDay: clock, weekdays: weekdays);
+  if (routine == null) return next;
+  return next.updatedWith(routine: () => routine);
 }
 
 SavedMemNotificationEntityV1 savedAfterActStartedNotification({

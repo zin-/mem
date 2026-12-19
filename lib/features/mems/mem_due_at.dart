@@ -167,18 +167,21 @@ class MemDueAt {
     Iterable<Act> acts = const [],
     Act? latestAct,
     Act? scheduleAnchorAct,
-  }) =>
-      MemDueAt._(
-        _derivedAt(
-          startOfToday: startOfToday,
-          now: now ?? startOfToday,
-          routine: routine,
-          rates: rates,
-          acts: acts,
-          latestAct: latestAct,
-          scheduleAnchorAct: scheduleAnchorAct,
-        ),
-      );
+    DateAndTimePeriod? period,
+  }) {
+    final derived = _derivedAt(
+      startOfToday: startOfToday,
+      now: now ?? startOfToday,
+      routine: routine,
+      rates: rates,
+      acts: acts,
+      latestAct: latestAct,
+      scheduleAnchorAct: scheduleAnchorAct,
+    );
+    return MemDueAt._(
+      _laterOf(_periodAtValue(period, startOfToday), derived) ?? derived,
+    );
+  }
 
   // 日。年の窓でも、渡した実績が外れるまで候補を進められる上限
   static const _maxDueAtSteps = 400;
@@ -196,6 +199,7 @@ class MemDueAt {
     var candidate = latestAct?.isSkipped == true
         ? _nextSlotAfterSkip(latestAct!, startOfToday, startOfDay, routine)
         : now;
+    if (candidate.isBefore(now)) candidate = now;
     var exact = false;
     DateTime settled() =>
         exact ? candidate : _nextRoutineSlot(candidate, startOfToday, routine);

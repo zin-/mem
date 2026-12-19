@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
+import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -32,6 +34,39 @@ void main() => group('Mem', () {
 
       group('dueAt', () {
         final startOfToday = DateTime(2024, 10, 12, 9, 0);
+        // 時。一日の開始 9:00 と同じ。時計が無い Routine の代わりに時刻を固定する
+        const startHour = 9;
+        final dailyAtStart = Routine.of(
+          timeOfDay: const TimeOfDay(hour: startHour, minute: 0),
+        );
+        // 秒。01:02 の Routine。skip の翌日はこの時刻になる
+        const oneOhTwoSeconds = 3600 + 120;
+        final dailyAtOneOhTwo = Routine.of(
+          timeOfDay: TimeOfDay(
+            hour: oneOhTwoSeconds ~/ Duration.secondsPerHour,
+            minute: (oneOhTwoSeconds % Duration.secondsPerHour) ~/
+                Duration.secondsPerMinute,
+          ),
+        );
+        final saturdayOnly = Routine.of(
+          timeOfDay: const TimeOfDay(hour: startHour, minute: 0),
+          weekdays: const {DateTime.saturday},
+        );
+        // 回。1日の目標。達成すると翌日へ進む
+        const fourTimes = 4;
+        final fourADay = Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: 1,
+          unit: TargetUnit.count,
+          amount: fourTimes,
+          periodUnit: PeriodUnit.day,
+        );
+
+        Act finishedAt(int hour, {int minute = 0}) => Act.by(
+              1,
+              startWhen: DateAndTime(2024, 10, 12, hour, minute),
+              endWhen: DateAndTime(2024, 10, 12, hour, minute + 20),
+            );
 
         test('uses period end when start is before today', () {
           final mem = Mem(
@@ -45,7 +80,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday)?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
@@ -62,7 +97,7 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday)?.at,
             DateTime(2024, 10, 12, 10),
           );
         });
@@ -76,34 +111,26 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday)?.at,
             DateTime(2024, 10, 15, 8),
           );
         });
 
-        test('prefers later of period and notification', () {
+        test('prefers later of period and routine', () {
           final mem = Mem(
             1,
             'm',
             null,
             DateAndTimePeriod(end: DateAndTime(2024, 10, 20, 10)),
           );
-          final notifications = [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              3600,
-              'repeat at 01:00',
-            ),
-          ];
 
           expect(
-            mem.dueAt(startOfToday, notifications)?.at,
+            mem.dueAt(startOfToday, routine: dailyAtStart)?.at,
             DateTime(2024, 10, 20, 10),
           );
         });
 
-        test('advances repeatByDayOfWeek past skip day', () {
+        test('advances a weekday routine past skip day', () {
           final skipDay = DateAndTime(2024, 10, 12, 12);
           final mem = Mem(
             1,
@@ -117,22 +144,14 @@ void main() => group('Mem', () {
               completionKind: ActKind.skipped,
             ),
           );
-          final notifications = [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByDayOfWeek,
-              6,
-              'repeat on Sat',
-            ),
-          ];
 
           expect(
-            mem.dueAt(startOfToday, notifications)?.at,
+            mem.dueAt(startOfToday, routine: saturdayOnly)?.at,
             DateTime(2024, 10, 19, 9, 0),
           );
         });
 
-        test('advances daily repeat past skip day', () {
+        test('advances a daily routine past skip day', () {
           final skipDay = DateAndTime(2024, 10, 12, 12);
           final mem = Mem(
             1,
@@ -146,20 +165,12 @@ void main() => group('Mem', () {
               completionKind: ActKind.skipped,
             ),
           );
-          final notifications = [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              3600 + 120,
-              'repeat at 01:02',
-            ),
-          ];
 
           expect(
             mem
                 .dueAt(
                   DateTime(2024, 10, 12),
-                  notifications,
+                  routine: dailyAtOneOhTwo,
                 )
                 ?.at,
             DateTime(2024, 10, 13, 1, 2),
@@ -182,24 +193,12 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(
-              startOfToday,
-              [
-                MemNotification.by(
-                  1,
-                  MemNotificationType.repeat,
-                  3600,
-                  'repeat at 01:00',
-                ),
-              ],
-            )?.at,
+            mem.dueAt(startOfToday, routine: dailyAtStart)?.at,
             DateTime(2024, 10, 15, 14, 30),
           );
         });
 
-        test(
-            'keeps a period time on the skip day when there is no notification',
-            () {
+        test('a skip without a routine still moves to the next day', () {
           final skipDay = DateAndTime(2024, 10, 12, 12);
           final mem = Mem(
             1,
@@ -215,12 +214,8 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(startOfToday, [])?.at,
-            DateTime(2024, 10, 12, 15),
-          );
-          expect(
-            mem.dueAt(startOfToday, null)?.at,
-            DateTime(2024, 10, 12, 15),
+            mem.dueAt(startOfToday)?.at,
+            DateTime(2024, 10, 13, startHour),
           );
         });
 
@@ -234,9 +229,38 @@ void main() => group('Mem', () {
           );
 
           expect(
-            mem.dueAt(startOfToday, [])?.at,
+            mem.dueAt(startOfToday)?.at,
             DateTime(2024, 10, 20, 10),
           );
+        });
+
+        test('a reached daily count from acts moves to the next day', () {
+          final acts = [
+            for (var i = 0; i < fourTimes; i++) finishedAt(10, minute: i),
+          ];
+          final mem = Mem(
+            1,
+            'm',
+            null,
+            null,
+            latestAct: acts.last,
+          );
+
+          expect(
+            mem
+                .dueAt(
+                  startOfToday,
+                  rates: [fourADay],
+                  acts: acts,
+                  routine: dailyAtStart,
+                )
+                ?.at,
+            DateTime(2024, 10, 13, startHour),
+          );
+        });
+
+        test('without a routine, rates, or period, there is no due time', () {
+          expect(Mem(1, 'm', null, null).dueAt(startOfToday), isNull);
         });
       });
 

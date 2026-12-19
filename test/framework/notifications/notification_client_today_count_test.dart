@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Act, Routine;
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
@@ -115,6 +116,12 @@ void main() {
           'repeat at 09:00',
         ),
       );
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: 9, minute: 0),
+        ),
+      );
     }
 
     test('registerMemNotifications keeps an unmet count on today\'s interval',
@@ -126,6 +133,12 @@ void main() {
         memId: memId,
         value: 4,
         secondsAfterLastAct: 2 * 60 * 60,
+      );
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: 2,
+        periodUnit: PeriodUnit.hour,
       );
       await insertAct(
         memId: memId,
@@ -156,6 +169,18 @@ void main() {
         value: 4,
         secondsAfterLastAct: 2 * 60 * 60,
       );
+      await insertRate(
+        memId: memId,
+        amount: 4,
+        n: 1,
+        periodUnit: PeriodUnit.day,
+      );
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: 2,
+        periodUnit: PeriodUnit.hour,
+      );
       for (var i = 0; i < 4; i++) {
         final start = noon.add(Duration(hours: i));
         await insertAct(
@@ -181,15 +206,17 @@ void main() {
     test('shouldNotifyRepeat stays true while the daily count is unmet',
         () async {
       final memId = await insertMem();
-      final end = DateTime.now().subtract(const Duration(minutes: 30));
+      final now = DateTime(2026, 6, 15, 15);
+      final end = now.subtract(const Duration(minutes: 30));
       await insertTarget(memId: memId, value: 4);
+      await insertRepeat(memId);
       await insertAct(
         memId: memId,
         start: end.subtract(const Duration(minutes: 10)),
         end: end,
       );
 
-      expect(await shouldNotifyRepeat(memId), isTrue);
+      expect(await shouldNotifyRepeat(memId, now: now), isTrue);
     });
 
     test('shouldNotifyRepeat suppresses a reached count inside one day',
@@ -199,6 +226,7 @@ void main() {
       final now = DateTime(2026, 6, 15, 15);
       final end = now.subtract(const Duration(minutes: 30));
       await insertTarget(memId: memId, value: 2);
+      await insertRepeat(memId);
       for (var i = 0; i < 2; i++) {
         final start = end.subtract(Duration(hours: 2 - i));
         await insertAct(memId: memId, start: start, end: end);
@@ -212,6 +240,7 @@ void main() {
       final memId = await insertMem();
       final end = DateTime.now().subtract(const Duration(minutes: 30));
       await insertTarget(memId: memId, value: 1);
+      await insertRepeat(memId);
       await insertAct(
         memId: memId,
         start: end.subtract(const Duration(minutes: 10)),
@@ -262,20 +291,22 @@ void main() {
 
     test('shouldNotifyRepeat stays true while a rate count is unmet', () async {
       final memId = await insertMem();
-      final end = DateTime.now().subtract(const Duration(minutes: 30));
+      final now = DateTime(2026, 6, 15, 15);
+      final end = now.subtract(const Duration(minutes: 30));
       await insertRate(
         memId: memId,
         amount: 4,
         n: 1,
         periodUnit: PeriodUnit.day,
       );
+      await insertRepeat(memId);
       await insertAct(
         memId: memId,
         start: end.subtract(const Duration(minutes: 10)),
         end: end,
       );
 
-      expect(await shouldNotifyRepeat(memId), isTrue);
+      expect(await shouldNotifyRepeat(memId, now: now), isTrue);
     });
 
     test('shouldNotifyRepeat suppresses inside the day span of a rate',
@@ -292,6 +323,7 @@ void main() {
         n: twoDays,
         periodUnit: PeriodUnit.day,
       );
+      await insertRepeat(memId);
       await insertAct(
         memId: memId,
         start: end.subtract(const Duration(minutes: 10)),
@@ -307,13 +339,9 @@ void main() {
       final now = DateTime(2026, 11, 9, 10);
       final otherWeekday =
           now.weekday == DateTime.monday ? DateTime.tuesday : DateTime.monday;
-      await MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeatByDayOfWeek,
-          otherWeekday,
-          'weekday',
-        ),
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(weekdays: {otherWeekday}),
       );
 
       expect(await shouldNotifyRepeat(memId, now: now), isFalse);

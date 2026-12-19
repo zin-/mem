@@ -13,6 +13,7 @@ import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/list/widget.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
@@ -175,13 +176,14 @@ void main() {
         final notification = _savedRepeatAtHour(301, 1, 8);
         // 一日の開始。8 時の繰り返しはこれより前なので、載せる期限は翌日の 8 時になる
         final startOfToday = DateTime(2024, 10, 12, 9);
-        // 件。回数目標が無いので、通知の時刻が期限になる
-        const noPeriodCount = 0;
         final saved = _savedMem(1, 'Repeat before 9')
             .updatedWith(
               repeatedNotifications: () => [notification.toEntity()],
+              routine: () => Routine.of(
+                timeOfDay: const TimeOfDay(hour: 8, minute: 0),
+              ),
             )
-            .withDueAt(startOfToday, periodCount: noPeriodCount);
+            .withDueAt(startOfToday);
         final entity = saved;
         final scrollController = ScrollController();
         addTearDown(scrollController.dispose);

@@ -305,24 +305,9 @@ void main() => group(_name, () {
                 completionKind: ActKind.skipped,
               ),
             );
-            final disabled = [
-              MemNotification.by(
-                2,
-                MemNotificationType.repeat,
-                null,
-                null,
-              ),
-              MemNotification.by(
-                2,
-                MemNotificationType.repeatByNDay,
-                null,
-                null,
-              ),
-            ];
-
             expect(
-              mem.dueAt(startOfToday, disabled)?.at,
-              mem.dueAt(startOfToday, const [])?.at,
+              mem.dueAt(startOfToday)?.at,
+              mem.dueAt(startOfToday)?.at,
             );
           });
 

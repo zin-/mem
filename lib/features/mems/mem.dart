@@ -8,7 +8,6 @@ import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
-import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/notifications/notification/type.dart';
 import 'package:mem/framework/notifications/schedule.dart';
 
@@ -67,45 +66,49 @@ class Mem {
   DateAndTime? memListSectionDate(
     DateTime startOfToday,
     Iterable<MemNotification>? memNotifications, {
-    Target? target,
     Iterable<Rate> rates = const [],
-    int periodCount = 0,
+    Iterable<Act> acts = const [],
+    Routine? routine,
   }) =>
       dueAt(
         startOfToday,
-        memNotifications,
-        target: target,
         rates: rates,
-        periodCount: periodCount,
+        acts: acts,
+        routine: routine,
       )?.sectionDate(startOfToday, memNotifications);
 
   MemDueAt? dueAt(
-    DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications, {
-    Target? target,
+    DateTime startOfToday, {
     Iterable<Rate> rates = const [],
-    int periodCount = 0,
+    Iterable<Act> acts = const [],
     Routine? routine,
+    DateTime? now,
   }) =>
       v(
-        () => MemDueAt.from(
-          MemDueAtSchedule.of(
-            mem: this,
+        () {
+          if (routine == null &&
+              period == null &&
+              !rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
+            return null;
+          }
+          return MemDueAt.of(
             startOfToday: startOfToday,
-            memNotifications: memNotifications,
-            target: target,
-            rates: rates,
+            now: now,
             routine: routine,
-          ).after(periodCount: periodCount),
-        ),
+            rates: rates,
+            acts: acts,
+            latestAct: latestAct,
+            scheduleAnchorAct: resolvedScheduleAnchor,
+            period: period,
+          );
+        },
         {
           'this': this,
           'startOfToday': startOfToday,
-          'memNotifications': memNotifications,
-          'target': target,
           'rates': rates,
-          'periodCount': periodCount,
+          'acts': acts,
           'routine': routine,
+          'now': now,
         },
       );
 

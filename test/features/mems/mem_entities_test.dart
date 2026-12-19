@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart'
-    hide Mem, MemItem, MemParent, Target, Rate;
+    hide Mem, MemItem, MemParent, Target, Rate, Routine;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
@@ -20,6 +20,7 @@ import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
@@ -419,6 +420,12 @@ void main() {
         MemNotificationType.repeat,
         notifyHour * Duration.secondsPerHour,
         'repeat at 09:00',
+      ),
+    );
+    await MemRepository().replaceRoutine(
+      saved.id,
+      routine: Routine.of(
+        timeOfDay: const TimeOfDay(hour: notifyHour, minute: 0),
       ),
     );
 
