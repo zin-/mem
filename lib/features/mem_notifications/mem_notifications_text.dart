@@ -2,12 +2,8 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
-import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/targets/rate.dart';
-import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/weekday.dart';
 import 'package:mem/l10n/l10n.dart';
@@ -33,44 +29,13 @@ class MemNotificationText extends ConsumerWidget {
           return _MemNotificationText(
             mem,
             startOfDay,
-            _dueActs(ref, mem, startOfDay),
+            mem == null ? const [] : ref.watch(dueActsProvider(mem.id)),
           );
         },
         {
           '_memId': _memId,
         },
       );
-}
-
-List<Act>? _dueActs(WidgetRef ref, MemEntity? mem, TimeOfDay startOfDay) {
-  if (mem == null) return const [];
-  final rates = mem.progressRates;
-  if (!rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
-    return const [];
-  }
-  final now = DateTime.now();
-  final period = ListActsPeriod.of(
-    target: mem.target,
-    rates: rates,
-    latestAct: mem.latestAct,
-    scheduleAnchorAct: mem.scheduleAnchorAct,
-    startOfDay: startOfDay,
-    now: now,
-  )?.period;
-  final start = period?.start;
-  final end = period?.end;
-  if (start != null && end != null) {
-    return ref.watch(actsByMemIdAndPeriodProvider(mem.id, start, end)).value;
-  }
-  final day = DateAndTime.from(now, timeOfDay: now).logicalDay(startOfDay);
-  return ref
-      .watch(
-        actsByMemIdAndDayProvider(
-          mem.id,
-          DateTime(day.year, day.month, day.day),
-        ),
-      )
-      .value;
 }
 
 class _MemNotificationText extends StatelessWidget {

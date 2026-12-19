@@ -75,17 +75,10 @@ class MemListItemView extends ConsumerWidget {
             startOfDay,
           );
 
-          final dueActs = _dueActs(
-            ref,
-            memId,
-            rates,
-            startOfDay,
-            periodActs,
-          );
           final dueAt = _mem.dueAt(
             DateTimeExt.startOfToday(startOfDay),
             rates: rates,
-            acts: dueActs ?? const [],
+            acts: ref.watch(dueActsProvider(memId)) ?? const [],
             routine: entity?.routine,
           );
 
@@ -174,29 +167,6 @@ List<Act>? _periodActs(
     return ref.watch(actsByMemIdAndPeriodProvider(memId, start, end)).value;
   }
   return null;
-}
-
-List<Act>? _dueActs(
-  WidgetRef ref,
-  int memId,
-  Iterable<Rate> rates,
-  TimeOfDay startOfDay,
-  List<Act>? periodActs,
-) {
-  if (!rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
-    return const [];
-  }
-  if (periodActs != null) return periodActs;
-  final day = DateAndTime.from(DateTime.now(), timeOfDay: DateTime.now())
-      .logicalDay(startOfDay);
-  return ref
-      .watch(
-        actsByMemIdAndDayProvider(
-          memId,
-          DateTime(day.year, day.month, day.day),
-        ),
-      )
-      .value;
 }
 
 ActCount? _countAmount(

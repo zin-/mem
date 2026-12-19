@@ -1,9 +1,12 @@
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
+import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
+import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -11,6 +14,8 @@ import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/shared/entities_state.dart';
@@ -452,6 +457,50 @@ class MemEntities extends _$MemEntities
   Future<void> _refreshParentMemIdsWithUndoneChildren() =>
       ref.read(parentMemIdsWithUndoneChildrenProvider.notifier).refresh();
 }
+
+@riverpod
+List<Act>? dueActs(Ref ref, int memId) => v(
+      () {
+        final mem = ref.watch(
+          memEntitiesProvider.select(
+            (mems) => mems.singleWhereOrNull((entity) => entity.id == memId),
+          ),
+        );
+        if (mem == null) return const [];
+        final rates = mem.progressRates;
+        if (!rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
+          return const [];
+        }
+        final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
+        final now = DateTime.now();
+        final period = ListActsPeriod.of(
+          target: mem.target,
+          rates: rates,
+          latestAct: mem.latestAct,
+          scheduleAnchorAct: mem.scheduleAnchorAct,
+          startOfDay: startOfDay,
+          now: now,
+        )?.period;
+        final start = period?.start;
+        final end = period?.end;
+        if (start != null && end != null) {
+          return ref
+              .watch(actsByMemIdAndPeriodProvider(memId, start, end))
+              .value;
+        }
+        final day =
+            DateAndTime.from(now, timeOfDay: now).logicalDay(startOfDay);
+        return ref
+            .watch(
+              actsByMemIdAndDayProvider(
+                memId,
+                DateTime(day.year, day.month, day.day),
+              ),
+            )
+            .value;
+      },
+      {'memId': memId},
+    );
 
 @Riverpod(keepAlive: true)
 class ParentMemIdsWithUndoneChildren extends _$ParentMemIdsWithUndoneChildren {
