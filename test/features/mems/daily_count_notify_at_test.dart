@@ -66,10 +66,11 @@ void main() {
     required int periodCount,
     Act? anchor,
     List<MemNotification>? notifications,
+    DateTime? dayStart,
   }) =>
       memWith(latest, anchor: anchor)
           .dueAt(
-            startOfToday,
+            dayStart ?? startOfToday,
             notifications ?? dailyAtNine,
             target: target,
             rates: rates,
@@ -85,11 +86,12 @@ void main() {
     required int periodCount,
     Act? anchor,
     List<MemNotification>? notifications,
+    TimeOfDay? dayStart,
   }) =>
       MemNotifications.nextRepeatNotifyAt(
         memWith(latest, anchor: anchor),
         notifications ?? dailyAtNine,
-        startOfDay,
+        dayStart ?? startOfDay,
         now,
         target: target,
         rates: rates,
@@ -221,6 +223,73 @@ void main() {
           periodCount: belowTargetCount,
         ),
         todayAtNine,
+      );
+    });
+
+    test(
+        'list and repeat keep the interval when it is still before a later start of day',
+        () {
+      // 時分。一日の開始。0:01 はまだこの開始より前
+      const startAtFive = TimeOfDay(hour: 5, minute: 0);
+      // 秒。終了 0:00 の1分後が 0:01 になる間隔
+      const oneMinuteSeconds = 60;
+      final withInterval = countTarget(secondsAfterLastAct: oneMinuteSeconds);
+      final endedAtMidnight = finished(
+        DateAndTime(2026, 11, 8, 23, 50),
+        DateAndTime(2026, 11, 9, 0, 0),
+      );
+      final todayAtOneMinute = DateTime(2026, 11, 9, 0, 1);
+      final tomorrowAtOneMinute = DateTime(2026, 11, 10, 0, 1);
+      // 時。開始より後。これより前だと定時が前日 9:00 のままになり、0:01 を置き換える判定に入らない
+      final afterStart = DateTime(2026, 11, 9, 6);
+      final startOfLogicalDay = DateTime(2026, 11, 9, 5);
+
+      expect(
+        listAt(
+          endedAtMidnight,
+          target: withInterval,
+          periodCount: belowTargetCount,
+          dayStart: startOfLogicalDay,
+        ),
+        todayAtOneMinute,
+      );
+      expect(
+        fireAt(
+          endedAtMidnight,
+          afterStart,
+          target: withInterval,
+          periodCount: belowTargetCount,
+          dayStart: startAtFive,
+        ),
+        // 0:01 は 6:00 より前なので、間隔が残っていれば翌日になる
+        tomorrowAtOneMinute,
+      );
+    });
+
+    test(
+        'list and repeat keep the interval after an act that finished after start',
+        () {
+      // 秒。7:30 の終了なら 8:30。定時 9:00 より前
+      const oneHourSeconds = 60 * 60;
+      final withInterval = countTarget(secondsAfterLastAct: oneHourSeconds);
+      final todayAtHalfPastEight = DateTime(2026, 11, 9, 8, 30);
+
+      expect(
+        listAt(
+          doneToday,
+          target: withInterval,
+          periodCount: belowTargetCount,
+        ),
+        todayAtHalfPastEight,
+      );
+      expect(
+        fireAt(
+          doneToday,
+          DateTime(2026, 11, 9, 8),
+          target: withInterval,
+          periodCount: belowTargetCount,
+        ),
+        todayAtHalfPastEight,
       );
     });
 
