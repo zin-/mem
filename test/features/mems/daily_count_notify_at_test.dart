@@ -66,17 +66,25 @@ void main() {
     required int periodCount,
     Act? anchor,
     List<MemNotification>? notifications,
-    DateTime? dayStart,
-  }) =>
-      memWith(latest, anchor: anchor)
-          .dueAt(
-            dayStart ?? startOfToday,
-            notifications ?? dailyAtNine,
-            target: target,
-            rates: rates,
-            periodCount: periodCount,
-          )
-          ?.at;
+    TimeOfDay? dayStart,
+  }) {
+    final start = dayStart ?? startOfDay;
+    return memWith(latest, anchor: anchor)
+        .dueAt(
+          DateTime(
+            startOfToday.year,
+            startOfToday.month,
+            startOfToday.day,
+            start.hour,
+            start.minute,
+          ),
+          notifications ?? dailyAtNine,
+          target: target,
+          rates: rates,
+          periodCount: periodCount,
+        )
+        ?.at;
+  }
 
   DateTime? fireAt(
     Act latest,
@@ -122,6 +130,12 @@ void main() {
 
   group('daily count stays on its day', () {
     final belowTarget = countTarget();
+    // 秒。終了の1分後。開始 0:00 なら 0:01
+    const oneMinuteSeconds = 60;
+    final endedAtMidnight = finished(
+      DateAndTime(2026, 11, 8, 23, 50),
+      DateAndTime(2026, 11, 9, 0, 0),
+    );
 
     test('list stays on today while the count is below the target', () {
       expect(
@@ -197,19 +211,13 @@ void main() {
     test(
         'list and repeat use the first fixed time when the interval is right after start',
         () {
-      // 秒。開始 0:00 の直後 0:01 になる間隔
-      const oneMinuteSeconds = 60;
       final withInterval = countTarget(secondsAfterLastAct: oneMinuteSeconds);
-      final endedAtStart = finished(
-        DateAndTime(2026, 11, 8, 23, 50),
-        DateAndTime(2026, 11, 9, 0, 0),
-      );
       // 時分。開始の2分後。0:01 が残ると翌日の 0:01 になる
       final twoMinutesAfterStart = DateTime(2026, 11, 9, 0, 2);
 
       expect(
         listAt(
-          endedAtStart,
+          endedAtMidnight,
           target: withInterval,
           periodCount: belowTargetCount,
         ),
@@ -217,7 +225,7 @@ void main() {
       );
       expect(
         fireAt(
-          endedAtStart,
+          endedAtMidnight,
           twoMinutesAfterStart,
           target: withInterval,
           periodCount: belowTargetCount,
@@ -231,25 +239,18 @@ void main() {
         () {
       // 時分。一日の開始。0:01 はまだこの開始より前
       const startAtFive = TimeOfDay(hour: 5, minute: 0);
-      // 秒。終了 0:00 の1分後が 0:01 になる間隔
-      const oneMinuteSeconds = 60;
       final withInterval = countTarget(secondsAfterLastAct: oneMinuteSeconds);
-      final endedAtMidnight = finished(
-        DateAndTime(2026, 11, 8, 23, 50),
-        DateAndTime(2026, 11, 9, 0, 0),
-      );
       final todayAtOneMinute = DateTime(2026, 11, 9, 0, 1);
       final tomorrowAtOneMinute = DateTime(2026, 11, 10, 0, 1);
       // 時。開始より後。これより前だと定時が前日 9:00 のままになり、0:01 を置き換える判定に入らない
       final afterStart = DateTime(2026, 11, 9, 6);
-      final startOfLogicalDay = DateTime(2026, 11, 9, 5);
 
       expect(
         listAt(
           endedAtMidnight,
           target: withInterval,
           periodCount: belowTargetCount,
-          dayStart: startOfLogicalDay,
+          dayStart: startAtFive,
         ),
         todayAtOneMinute,
       );

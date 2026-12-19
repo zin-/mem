@@ -226,20 +226,20 @@ class MemDueAt {
       seconds: notify.intervalSeconds ?? target?.secondsAfterLastAct,
       latestAct: latestAct,
     )?.at;
-    if (end != null &&
-        intervalAt != null &&
-        _sameLogicalDay(end, intervalAt, startOfDay)) {
-      if (_intervalIsJustAfterStart(
-        end: end,
-        intervalAt: intervalAt,
-        startOfDay: startOfDay,
-        firstFixedAt: withoutBase,
-      )) {
-        return withoutBase;
-      }
-      return intervalAt;
+    if (end == null ||
+        intervalAt == null ||
+        !_sameLogicalDay(end, intervalAt, startOfDay)) {
+      return withoutBase;
     }
-    return withoutBase;
+    if (_shouldReplaceIntervalWithFirstFixedTime(
+      end: end,
+      intervalAt: intervalAt,
+      startOfDay: startOfDay,
+      firstFixedAt: withoutBase,
+    )) {
+      return withoutBase;
+    }
+    return intervalAt;
   }
 
   static DateTime? nextNotifyAt(
@@ -444,28 +444,21 @@ class MemDueAt {
     return _timed(b).isSameLogicalDay(day, startOfDay);
   }
 
-  static bool _intervalIsJustAfterStart({
+  static bool _shouldReplaceIntervalWithFirstFixedTime({
     required DateTime end,
     required DateTime intervalAt,
     required TimeOfDay startOfDay,
     required DateTime? firstFixedAt,
   }) {
     if (firstFixedAt == null) return false;
-    if (TimeOfDay.fromDateTime(intervalAt).isBefore(startOfDay)) {
+    final timedInterval = _timed(intervalAt);
+    if (timedInterval.isBefore(timedInterval.atStartOfDay(startOfDay))) {
       return false;
     }
     if (!intervalAt.isBefore(firstFixedAt)) return false;
-    return !end.isAfter(_startOfLogicalDay(end, startOfDay));
-  }
-
-  static DateTime _startOfLogicalDay(DateTime at, TimeOfDay startOfDay) {
-    final day = _timed(at).logicalDay(startOfDay);
-    return DateTime(
-      day.year,
-      day.month,
-      day.day,
-      startOfDay.hour,
-      startOfDay.minute,
+    final timedEnd = _timed(end);
+    return !timedEnd.isAfter(
+      timedEnd.logicalDay(startOfDay).atStartOfDay(startOfDay),
     );
   }
 }
