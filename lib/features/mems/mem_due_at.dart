@@ -229,6 +229,14 @@ class MemDueAt {
     if (end != null &&
         intervalAt != null &&
         _sameLogicalDay(end, intervalAt, startOfDay)) {
+      if (_intervalIsJustAfterStart(
+        end: end,
+        intervalAt: intervalAt,
+        startOfDay: startOfDay,
+        firstFixedAt: withoutBase,
+      )) {
+        return withoutBase;
+      }
       return intervalAt;
     }
     return withoutBase;
@@ -434,6 +442,31 @@ class MemDueAt {
   static bool _sameLogicalDay(DateTime a, DateTime b, TimeOfDay startOfDay) {
     final day = _timed(a).logicalDay(startOfDay);
     return _timed(b).isSameLogicalDay(day, startOfDay);
+  }
+
+  static bool _intervalIsJustAfterStart({
+    required DateTime end,
+    required DateTime intervalAt,
+    required TimeOfDay startOfDay,
+    required DateTime? firstFixedAt,
+  }) {
+    if (firstFixedAt == null) return false;
+    if (TimeOfDay.fromDateTime(intervalAt).isBefore(startOfDay)) {
+      return false;
+    }
+    if (!intervalAt.isBefore(firstFixedAt)) return false;
+    return !end.isAfter(_startOfLogicalDay(end, startOfDay));
+  }
+
+  static DateTime _startOfLogicalDay(DateTime at, TimeOfDay startOfDay) {
+    final day = _timed(at).logicalDay(startOfDay);
+    return DateTime(
+      day.year,
+      day.month,
+      day.day,
+      startOfDay.hour,
+      startOfDay.minute,
+    );
   }
 }
 

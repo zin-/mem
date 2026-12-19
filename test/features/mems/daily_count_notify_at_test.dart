@@ -192,6 +192,38 @@ void main() {
       );
     });
 
+    test(
+        'list and repeat use the first fixed time when the interval is right after start',
+        () {
+      // 秒。開始 0:00 の直後 0:01 になる間隔
+      const oneMinuteSeconds = 60;
+      final withInterval = countTarget(secondsAfterLastAct: oneMinuteSeconds);
+      final endedAtStart = finished(
+        DateAndTime(2026, 11, 8, 23, 50),
+        DateAndTime(2026, 11, 9, 0, 0),
+      );
+      // 時分。開始の2分後。0:01 が残ると翌日の 0:01 になる
+      final twoMinutesAfterStart = DateTime(2026, 11, 9, 0, 2);
+
+      expect(
+        listAt(
+          endedAtStart,
+          target: withInterval,
+          periodCount: belowTargetCount,
+        ),
+        todayAtNine,
+      );
+      expect(
+        fireAt(
+          endedAtStart,
+          twoMinutesAfterStart,
+          target: withInterval,
+          periodCount: belowTargetCount,
+        ),
+        todayAtNine,
+      );
+    });
+
     test('an interval on the next logical day keeps today\'s fixed time', () {
       final withInterval = countTarget(secondsAfterLastAct: intervalSeconds);
 
