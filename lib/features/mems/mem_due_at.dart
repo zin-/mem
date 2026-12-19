@@ -226,12 +226,20 @@ class MemDueAt {
       seconds: notify.intervalSeconds ?? target?.secondsAfterLastAct,
       latestAct: latestAct,
     )?.at;
-    if (end != null &&
-        intervalAt != null &&
-        _sameLogicalDay(end, intervalAt, startOfDay)) {
-      return intervalAt;
+    if (end == null ||
+        intervalAt == null ||
+        !_sameLogicalDay(end, intervalAt, startOfDay)) {
+      return withoutBase;
     }
-    return withoutBase;
+    if (_shouldReplaceIntervalWithFirstFixedTime(
+      end: end,
+      intervalAt: intervalAt,
+      startOfDay: startOfDay,
+      firstFixedAt: withoutBase,
+    )) {
+      return withoutBase;
+    }
+    return intervalAt;
   }
 
   static DateTime? nextNotifyAt(
@@ -434,6 +442,24 @@ class MemDueAt {
   static bool _sameLogicalDay(DateTime a, DateTime b, TimeOfDay startOfDay) {
     final day = _timed(a).logicalDay(startOfDay);
     return _timed(b).isSameLogicalDay(day, startOfDay);
+  }
+
+  static bool _shouldReplaceIntervalWithFirstFixedTime({
+    required DateTime end,
+    required DateTime intervalAt,
+    required TimeOfDay startOfDay,
+    required DateTime? firstFixedAt,
+  }) {
+    if (firstFixedAt == null) return false;
+    final timedInterval = _timed(intervalAt);
+    if (timedInterval.isBefore(timedInterval.atStartOfDay(startOfDay))) {
+      return false;
+    }
+    if (!intervalAt.isBefore(firstFixedAt)) return false;
+    final timedEnd = _timed(end);
+    return !timedEnd.isAfter(
+      timedEnd.logicalDay(startOfDay).atStartOfDay(startOfDay),
+    );
   }
 }
 
