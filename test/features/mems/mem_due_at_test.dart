@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
@@ -19,16 +18,9 @@ void main() {
 
   final startOfToday = DateTime(2026, 11, 9);
   final todayAtNine = DateTime(2026, 11, 9, 9);
-  final tomorrowAtNine = DateTime(2026, 11, 10, 9);
-
-  final dailyAtNine = [
-    MemNotification.by(
-      1,
-      MemNotificationType.repeat,
-      nineAmSeconds,
-      'repeat at 09:00',
-    ),
-  ];
+  // 時。開始 0:00 より後なので、時計があるとその日のこの時刻になる
+  const dailyClock = TimeOfDay(hour: _routineHour, minute: 0);
+  final dailyRoutine = Routine.of(timeOfDay: dailyClock);
 
   final threePerWeek = Rate(
     type: TargetType.equalTo,
@@ -38,40 +30,61 @@ void main() {
     periodUnit: PeriodUnit.week,
   );
 
-  test('of stays on today and after moves off today when weekly count is met',
-      () {
-    final schedule = MemDueAtSchedule.of(
-      mem: Mem(1, 'm', null, null),
-      startOfToday: startOfToday,
-      memNotifications: dailyAtNine,
-      rates: [threePerWeek],
-    );
+  List<Act> finishedWeeklyActs() => [
+        for (var i = 0; i < weeklyTargetCount; i++)
+          Act.by(
+            1,
+            startWhen: DateAndTime(2026, 11, 9, 7, i),
+            endWhen: DateAndTime(2026, 11, 9, 7, i + 30),
+          ),
+      ];
 
-    expect(schedule.at, todayAtNine);
+  test('an unmet weekly count stays on today', () {
     expect(
-      schedule.after(periodCount: weeklyTargetCount),
-      tomorrowAtNine,
+      MemDueAt.of(
+        startOfToday: startOfToday,
+        routine: dailyRoutine,
+        rates: [threePerWeek],
+      )?.at,
+      todayAtNine,
     );
   });
 
-  test('after moves a met count to the next day when nothing is scheduled', () {
-    final schedule = MemDueAtSchedule.of(
-      mem: Mem(
-        1,
-        'm',
-        null,
-        DateAndTimePeriod(
-          start: DateAndTime.from(todayAtNine, timeOfDay: todayAtNine),
-        ),
-      ),
-      startOfToday: startOfToday,
-      memNotifications: const [],
-      rates: [threePerWeek],
-    );
+  test('a met weekly count moves to the next week', () {
+    final acts = finishedWeeklyActs();
+    // 日。11/9 の週窓から実績が外れるのは 11/16
+    final nextWeekAtNine = DateTime(2026, 11, 16, _routineHour);
 
     expect(
-      schedule.after(periodCount: weeklyTargetCount),
-      tomorrowAtNine,
+      MemDueAt.of(
+        startOfToday: startOfToday,
+        now: todayAtNine,
+        routine: dailyRoutine,
+        rates: [threePerWeek],
+        acts: acts,
+        latestAct: acts.last,
+      )?.at,
+      nextWeekAtNine,
+    );
+  });
+
+  test('a met weekly count with a period still follows the rate window', () {
+    final acts = finishedWeeklyActs();
+    // 日。期間の開始より、週窓から実績が外れる日の方が後
+    final nextWeekStart = DateTime(2026, 11, 16);
+
+    expect(
+      MemDueAt.of(
+        startOfToday: startOfToday,
+        now: todayAtNine,
+        rates: [threePerWeek],
+        acts: acts,
+        latestAct: acts.last,
+        period: DateAndTimePeriod(
+          start: DateAndTime.from(todayAtNine, timeOfDay: todayAtNine),
+        ),
+      )?.at,
+      nextWeekStart,
     );
   });
 
@@ -302,19 +315,13 @@ void main() {
     // 時。月曜 0:00 より後なので、時計があるとその日のこの時刻になる
     const routineClock = TimeOfDay(hour: _routineHour, minute: 0);
 
-    Mem skippedOnMonday() => Mem(
+    Act skippedOnMonday() => Act.by(
           1,
-          'm',
-          null,
-          null,
-          latestAct: Act.by(
-            1,
-            startWhen: DateAndTime.from(
-              monday.subtract(const Duration(days: 1)),
-            ),
-            endWhen: DateAndTime.from(monday),
-            completionKind: ActKind.skipped,
+          startWhen: DateAndTime.from(
+            monday.subtract(const Duration(days: 1)),
           ),
+          endWhen: DateAndTime.from(monday),
+          completionKind: ActKind.skipped,
         );
 
     test('next time uses the routine clock', () {
@@ -345,43 +352,62 @@ void main() {
     });
 
     test('after a skip, a clock on every day moves to the next day', () {
-      final schedule = MemDueAtSchedule.of(
-        mem: skippedOnMonday(),
-        startOfToday: monday,
-        memNotifications: const [],
-        routine: Routine.of(timeOfDay: routineClock),
-      );
+      final skipped = skippedOnMonday();
 
-      expect(schedule.after(periodCount: 0), tuesdayAtNine);
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(timeOfDay: routineClock),
+          acts: [skipped],
+          latestAct: skipped,
+        )?.at,
+        tuesdayAtNine,
+      );
     });
 
     test('after a skip, the next day is one the routine includes', () {
-      final schedule = MemDueAtSchedule.of(
-        mem: skippedOnMonday(),
-        startOfToday: monday,
-        memNotifications: const [],
-        routine: Routine.of(
-          timeOfDay: routineClock,
-          weekdays: const {DateTime.monday, DateTime.friday},
-        ),
-      );
+      final skipped = skippedOnMonday();
 
-      expect(schedule.after(periodCount: 0), fridayAtNine);
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(
+            timeOfDay: routineClock,
+            weekdays: const {DateTime.monday, DateTime.friday},
+          ),
+          acts: [skipped],
+          latestAct: skipped,
+        )?.at,
+        fridayAtNine,
+      );
     });
 
-    test('a met weekly count moves to the next day the routine includes', () {
-      final schedule = MemDueAtSchedule.of(
-        mem: Mem(1, 'm', null, null),
-        startOfToday: monday,
-        memNotifications: const [],
-        rates: [threePerWeek],
-        routine: Routine.of(
-          timeOfDay: routineClock,
-          weekdays: const {DateTime.monday, DateTime.friday},
-        ),
-      );
+    test('a met weekly count moves to the next week the routine includes', () {
+      final acts = [
+        for (var i = 0; i < weeklyTargetCount; i++)
+          Act.by(
+            1,
+            startWhen: DateAndTime(2026, 12, 14, 7, i),
+            endWhen: DateAndTime(2026, 12, 14, 7, i + 30),
+          ),
+      ];
+      // 日。12/14 の週窓から実績が外れる翌週の月曜
+      final nextMondayAtNine = DateTime(2026, 12, 21, _routineHour);
 
-      expect(schedule.after(periodCount: weeklyTargetCount), fridayAtNine);
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          now: DateTime(2026, 12, 14, _routineHour),
+          routine: Routine.of(
+            timeOfDay: routineClock,
+            weekdays: const {DateTime.monday, DateTime.friday},
+          ),
+          rates: [threePerWeek],
+          acts: acts,
+          latestAct: acts.last,
+        )?.at,
+        nextMondayAtNine,
+      );
     });
   });
 
