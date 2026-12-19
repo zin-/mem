@@ -420,7 +420,6 @@ class MemEntities extends _$MemEntities
 
   Future<Map<int, List<Act>>> _actsByMemId(Iterable<MemEntity> entities) async {
     final ids = {for (final mem in entities) mem.id};
-    if (ids.isEmpty) return {};
     final rows = await ActQueryService().fetchByMemIds(ids, null);
     final acts = {for (final id in ids) id: <Act>[]};
     for (final row in rows) {

@@ -50,7 +50,8 @@ class RateWindow {
           startOfDay,
           now,
         ),
-      PeriodUnit.day => _trailingDays(current, startOfDay, minimumNaturalAmount),
+      PeriodUnit.day =>
+        _trailingDays(current, startOfDay, minimumNaturalAmount),
       PeriodUnit.week => _trailingDays(
           current,
           startOfDay,
@@ -72,10 +73,11 @@ class RateWindow {
 
   static WithStartAndEnd? _afterLastAct(Rate rate, Act? latestAct) {
     if (latestAct == null || !latestAct.isFinished) return null;
-    final end = latestAct.period?.end;
-    final minutes = rate.lengthInMinutes;
-    if (end == null || minutes == null) return null;
-    return WithStartAndEnd(end, end.add(Duration(minutes: minutes)));
+    final end = latestAct.period!.end!;
+    return WithStartAndEnd(
+      end,
+      end.add(Duration(minutes: rate.lengthInMinutes!)),
+    );
   }
 
   static WithStartAndEnd _multiDayPeriod(
@@ -106,7 +108,8 @@ class RateWindow {
     int days,
   ) {
     final day = now.logicalDay(startOfDay);
-    final base = DateTime(day.year, day.month, day.day).atStartOfDay(startOfDay);
+    final base =
+        DateTime(day.year, day.month, day.day).atStartOfDay(startOfDay);
     final end = base.shiftCalendarDays(minimumNaturalAmount);
     return WithStartAndEnd(end.shiftCalendarDays(-days), end);
   }

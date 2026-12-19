@@ -375,6 +375,14 @@ void main() {
       expect(await shouldNotifyRepeat(memId, now: now), isFalse);
     });
 
+    test('shouldNotifyRepeat is true when there is no routine or rate',
+        () async {
+      final memId = await insertMem();
+      final now = DateTime(2026, 6, 15, 15);
+
+      expect(await shouldNotifyRepeat(memId, now: now), isTrue);
+    });
+
     test('shouldNotifyRepeat is false when today is not a selected weekday',
         () async {
       final memId = await insertMem();

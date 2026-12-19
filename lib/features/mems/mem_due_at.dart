@@ -327,8 +327,7 @@ class MemDueAt {
     )) {
       return null;
     }
-    final end = latestAct?.period?.end;
-    if (end == null) return null;
+    final end = latestAct!.period!.end!;
     if (_sameLogicalDay(end, window.nextStart, startOfDay)) {
       return (at: window.nextStart, exact: true);
     }

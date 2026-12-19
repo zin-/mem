@@ -840,6 +840,39 @@ void main() {
       );
     });
 
+    test('an hour rate without a finished act stays on the routine time', () {
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          now: mondayBeforeClock,
+        ),
+        mondayAtNine,
+      );
+    });
+
+    test('a daily count reached every day stops at the step cap', () {
+      // 日。due の探索上限と同じ。毎日達成し続けるとこの回数で打ち切る
+      const dueAtStepCapDays = 400;
+      final acts = [
+        for (var i = 0; i < dueAtStepCapDays; i++) finishedAt(7, day: 14 + i),
+      ];
+      final afterCap = DateTime(2026, 12, 14 + dueAtStepCapDays, _routineHour);
+
+      expect(
+        dueAt(
+          rates: [countRate(amount: oneTime, periodUnit: PeriodUnit.day)],
+          acts: acts,
+        ),
+        afterCap,
+      );
+    });
+
     group('multiple rates', () {
       Rate fourADay() =>
           countRate(amount: fourTimes, periodUnit: PeriodUnit.day);
@@ -993,6 +1026,30 @@ void main() {
             now: mondayBeforeClock,
           ),
           mondayAtNine,
+        );
+      });
+
+      test('duration ending at the hour window start counts toward the goal',
+          () {
+        final endedAtTen = lastedMinutes(thirtyMinutes, hour: 9, minute: 30);
+        final todayAtSixteen = DateTime(2026, 12, 14, 16);
+        // 時分。終了 10:00 のあと、間隔の 16:00 より前
+        final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+        expect(
+          dueAt(
+            rates: [
+              timeRate(
+                amount: thirtyMinutesSeconds,
+                periodUnit: PeriodUnit.hour,
+                periodUnitCount: sixHours,
+              ),
+            ],
+            acts: [endedAtTen],
+            latestAct: endedAtTen,
+            now: afterEnd,
+          ),
+          todayAtSixteen,
         );
       });
 

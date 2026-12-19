@@ -40,6 +40,8 @@ const _everyTwoDays = 2;
 const _everyDay = 1;
 // 回。週の目標。達成すると due は翌日になる
 const _weeklyTarget = 3;
+// 回。1日の目標。一覧の期間取得ではなく、その日の Act で数える
+const _dailyTarget = 2;
 // 回。日の目標未満。間隔の時刻を出す
 const _belowDailyTarget = 1;
 // 時。繰り返し通知。間隔の時刻と被らない
@@ -361,6 +363,57 @@ void main() {
         ),
       );
       _expectLine(tester, line, dueAt.at);
+    });
+
+    testWidgets(
+        'shows the next day due time from day acts once the daily count is met',
+        (tester) async {
+      final now = DateTime.now();
+      final notify = _passedToday(now);
+      final todayAt = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        notify.hour,
+        notify.minute,
+      );
+      final ended = DateAndTime.from(now, timeOfDay: now);
+      final acts = [
+        for (var i = 0; i < _dailyTarget; i++)
+          Act.by(
+            _memId,
+            startWhen: ended.subtract(Duration(minutes: _actMinutes + i)),
+            endWhen: ended,
+          ),
+      ];
+      final mem = _mem(
+        notifications: [
+          _repeatAt(notify),
+          _everyNDays(),
+        ],
+        rates: [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: minimumNaturalAmount,
+            unit: TargetUnit.count,
+            amount: _dailyTarget,
+            periodUnit: PeriodUnit.day,
+          ),
+        ],
+        latestAct: acts.last,
+      );
+      await _pump(tester, mem, acts: acts);
+
+      final dueAt = _dueAt(mem, acts: acts)!;
+      final context = tester.element(find.byType(MemNotificationText));
+
+      expect(DateTime.now().isAfter(todayAt), isTrue);
+      expect(DateTime.now().isAfter(dueAt.at), isFalse);
+      expect(
+        TimeOfDay.fromDateTime(dueAt.at).format(context),
+        notify.format(context),
+      );
+      _expectLine(tester, _line(tester, mem, dueAt), dueAt.at);
     });
 
     testWidgets(
