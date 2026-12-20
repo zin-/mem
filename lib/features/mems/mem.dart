@@ -4,9 +4,9 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_status.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/notifications/notification/type.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -64,8 +64,7 @@ class Mem {
       );
 
   DateAndTime? memListSectionDate(
-    DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications, {
+    DateTime startOfToday, {
     Iterable<Rate> rates = const [],
     Iterable<Act> acts = const [],
     Routine? routine,
@@ -75,7 +74,11 @@ class Mem {
         rates: rates,
         acts: acts,
         routine: routine,
-      )?.sectionDate(startOfToday, memNotifications);
+      )?.sectionDate(
+        startOfToday,
+        routine: routine,
+        rates: rates,
+      );
 
   MemDueAt? dueAt(
     DateTime startOfToday, {
@@ -86,9 +89,8 @@ class Mem {
   }) =>
       v(
         () {
-          if (routine == null &&
-              period == null &&
-              !rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
+          if (MemRepeat.of(routine: routine, rates: rates) == null &&
+              period == null) {
             return null;
           }
           return MemDueAt.of(
@@ -155,18 +157,18 @@ class Mem {
       );
 
   MemStatus status({
-    required bool hasEnabledNotifications,
+    required bool hasRepeat,
     required bool hasUndoneChildren,
   }) =>
       v(
         () => MemStatus.of(
           isDone: isDone,
-          hasEnabledNotifications: hasEnabledNotifications,
+          hasRepeat: hasRepeat,
           hasUndoneChildren: hasUndoneChildren,
         ),
         {
           'this': this,
-          'hasEnabledNotifications': hasEnabledNotifications,
+          'hasRepeat': hasRepeat,
           'hasUndoneChildren': hasUndoneChildren,
         },
       );

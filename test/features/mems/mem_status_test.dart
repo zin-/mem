@@ -3,11 +3,11 @@ import 'package:mem/features/mems/mem_status.dart';
 
 void main() {
   group('MemStatus', () {
-    test('is notified when notifications are enabled', () {
+    test('is notified when the mem repeats', () {
       expect(
         MemStatus.of(
           isDone: false,
-          hasEnabledNotifications: true,
+          hasRepeat: true,
           hasUndoneChildren: true,
         ),
         MemStatus.notified,
@@ -18,7 +18,7 @@ void main() {
       expect(
         MemStatus.of(
           isDone: true,
-          hasEnabledNotifications: true,
+          hasRepeat: true,
           hasUndoneChildren: false,
         ),
         MemStatus.notified,
@@ -29,7 +29,7 @@ void main() {
       expect(
         MemStatus.of(
           isDone: false,
-          hasEnabledNotifications: false,
+          hasRepeat: false,
           hasUndoneChildren: true,
         ),
         MemStatus.undoneParent,
@@ -40,18 +40,19 @@ void main() {
       expect(
         MemStatus.of(
           isDone: true,
-          hasEnabledNotifications: false,
+          hasRepeat: false,
           hasUndoneChildren: true,
         ),
         MemStatus.doneable,
       );
     });
 
-    test('is doneable when there are no notifications or undone children', () {
+    test('is doneable when the mem does not repeat and has no undone children',
+        () {
       expect(
         MemStatus.of(
           isDone: false,
-          hasEnabledNotifications: false,
+          hasRepeat: false,
           hasUndoneChildren: false,
         ),
         MemStatus.doneable,

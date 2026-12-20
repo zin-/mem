@@ -104,7 +104,6 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
       reminders: [
         Reminder.of(
@@ -114,7 +113,7 @@ void main() {
         )!,
       ],
     );
-    return saved.$5.id;
+    return saved.$4.id;
   }
 
   Future<void> pumpPage(WidgetTester tester, int memId) async {

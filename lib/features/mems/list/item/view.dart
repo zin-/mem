@@ -48,18 +48,14 @@ class MemListItemView extends ConsumerWidget {
           );
           final target = entity?.target;
           final rates = entity?.progressRates ?? const <Rate>[];
-          final notifications = entity?.repeatedNotifications
-              ?.map((notification) => notification.toDomain());
-          final hasEnabledNotifications =
-              notifications?.any((notification) => notification.isEnabled()) ??
-                  false;
+          final hasRepeat = entity?.hasRepeat ?? false;
           final hasUndoneChildren = ref.watch(
             parentMemIdsWithUndoneChildrenProvider.select(
               (ids) => ids.contains(_mem.id),
             ),
           );
           final status = _mem.status(
-            hasEnabledNotifications: hasEnabledNotifications,
+            hasRepeat: hasRepeat,
             hasUndoneChildren: hasUndoneChildren,
           );
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));

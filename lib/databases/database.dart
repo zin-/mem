@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:mem/databases/migrations/version_6.dart';
 import 'package:mem/databases/migrations/version_7.dart';
 import 'package:mem/databases/migrations/version_8.dart';
+import 'package:mem/databases/migrations/version_9.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
@@ -40,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => schemaVersionWithReminders;
+  int get schemaVersion => schemaVersionWithoutRepeatedNotifications;
 
   @override
   MigrationStrategy get migration {
@@ -49,6 +50,8 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
         // Targets は移行・ダウングレード用に @DriftDatabase に残しているため、新規作成時は消して 5→6 移行後と揃える
         await m.drop(targets);
+        // mem_repeated_notifications も移行用に残している。新規作成時は消して 8→9 移行後と揃える
+        await m.drop(memRepeatedNotifications);
       },
       onUpgrade: (Migrator m, int from, int to) async {
         if (from < 2) {
@@ -95,7 +98,9 @@ WHERE type = 'prePost'
         await migrate5To6(this, m, from, to);
         await migrate6To7(this, m, from, to);
         await migrate7To8(this, m, from, to);
+        await migrate8To9(this, m, from, to);
 
+        await migrate9To8(this, m, from, to);
         await migrate8To7(this, m, from, to);
         await migrate7To6(this, m, from, to);
         await migrate6To5(this, m, from, to);

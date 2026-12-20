@@ -9,8 +9,6 @@ import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_parents/mem_parent.dart';
 import 'package:mem/features/mem_preposts/mem_prepost.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
@@ -28,7 +26,6 @@ import 'package:mem/features/logger/log_service.dart';
 
 part 'mem_repository_acts.dart';
 part 'mem_repository_items.dart';
-part 'mem_repository_notifications.dart';
 part 'mem_repository_parents.dart';
 part 'mem_repository_preposts.dart';
 part 'mem_repository_rates.dart';
@@ -41,7 +38,6 @@ class MemRepository extends DriftRepository
     with
         MemRepositoryActs,
         MemRepositoryItems,
-        MemRepositoryNotifications,
         MemRepositoryParents,
         MemRepositoryPrePosts,
         MemRepositoryRates,
@@ -110,7 +106,6 @@ class MemRepository extends DriftRepository
   Future<MemEntity> receive(
     Mem domain, {
     List<MemItem> items = const <MemItem>[],
-    List<MemNotification> repeatedNotifications = const <MemNotification>[],
     Routine? Function()? routine,
     Iterable<Reminder>? reminders,
   }) =>
@@ -120,11 +115,8 @@ class MemRepository extends DriftRepository
                 convertIntoMemsInsertable(domain, DateTime.now()),
               );
           final savedItems = await _insertItems(inserted.id, items);
-          var saved = await applyRepeatedNotifications(
-            MemEntity.fromTuple(inserted).updatedWith(
-              items: () => savedItems,
-            ),
-            receiving: repeatedNotifications,
+          var saved = MemEntity.fromTuple(inserted).updatedWith(
+            items: () => savedItems,
           );
           // 新しい Mem に残す行は無い
           if (routine != null) {
@@ -136,7 +128,6 @@ class MemRepository extends DriftRepository
         {
           'domain': domain,
           'items': items,
-          'repeatedNotifications': repeatedNotifications,
           'routine': routine,
           'reminders': reminders,
         },
@@ -145,7 +136,6 @@ class MemRepository extends DriftRepository
   Future<MemEntity> replace(
     MemEntity entity, {
     List<MemItem> receivingItems = const <MemItem>[],
-    List<MemNotification> receivingNotifications = const <MemNotification>[],
     Routine? Function()? routine,
     Iterable<Reminder>? reminders,
   }) =>
@@ -163,31 +153,24 @@ class MemRepository extends DriftRepository
             ];
             saved = saved.updatedWith(items: () => savedItems);
           }
-          var notified = await applyRepeatedNotifications(
-            saved,
-            replacing: entity.repeatedNotifications,
-            receiving: receivingNotifications,
-          );
           // 渡さない更新は今の行を残し、戻り値にその Routine を載せる
           if (routine == null) {
-            final stored = (await _routinesByMemId([notified.id]))[notified.id];
-            notified = notified.updatedWith(routine: () => stored);
+            final stored = (await _routinesByMemId([saved.id]))[saved.id];
+            saved = saved.updatedWith(routine: () => stored);
           } else {
-            notified = await _storeRoutine(notified, routine);
+            saved = await _storeRoutine(saved, routine);
           }
           // 渡さない更新は今の行を残し、戻り値にその Reminder を載せる
           if (reminders == null) {
-            final stored =
-                (await _remindersByMemId([notified.id]))[notified.id] ??
-                    const <Reminder>[];
-            return notified.updatedWith(reminders: () => stored);
+            final stored = (await _remindersByMemId([saved.id]))[saved.id] ??
+                const <Reminder>[];
+            return saved.updatedWith(reminders: () => stored);
           }
-          return _storeReminders(notified, reminders);
+          return _storeReminders(saved, reminders);
         },
         {
           'entity': entity,
           'receivingItems': receivingItems,
-          'receivingNotifications': receivingNotifications,
           'routine': routine,
           'reminders': reminders,
         },
@@ -216,7 +199,6 @@ class MemRepository extends DriftRepository
     if (rows.isEmpty) return [];
     final memIds = rows.map((row) => row.id);
     final itemsByMemId = await _itemsByMemId(memIds);
-    final notificationsByMemId = await repeatedNotificationsByMemId(memIds);
     final prePostsBySourceMemId = await _prePostsBySourceMemId(memIds);
     final targetsByMemId = await _targetsByMemId(memIds);
     final ratesByMemId = await _amountsByMemId(memIds);
@@ -228,8 +210,6 @@ class MemRepository extends DriftRepository
           row,
           children: {
             'mem_items': itemsByMemId[row.id] ?? const <MemItemEntity>[],
-            'mem_repeated_notifications':
-                notificationsByMemId[row.id] ?? const <MemNotificationEntity>[],
             'mem_preposts':
                 prePostsBySourceMemId[row.id] ?? const <MemPrePostEntity>[],
             'target': targetsByMemId[row.id],

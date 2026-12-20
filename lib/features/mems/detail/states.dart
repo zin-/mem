@@ -7,9 +7,6 @@ import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/states.dart';
 
 void listenMemInitialLoad(
@@ -90,90 +87,5 @@ final memItemsByMemIdProvider = StateNotifierProvider.autoDispose.family<
       return notifier;
     },
     {'memId': memId},
-  ),
-);
-
-final memRepeatByNDayNotificationByMemIdProvider =
-    StateNotifierProvider.autoDispose.family<
-        ValueStateNotifier<MemNotificationEntityV1>,
-        MemNotificationEntityV1,
-        int?>(
-  (ref, memId) => v(
-    () => ValueStateNotifier(
-      ref.watch(
-        memNotificationsByMemIdProvider(memId).select(
-          (value) => value
-              .where(
-                (element) => element.value.isRepeatByNDay(),
-              )
-              .single,
-        ),
-      ),
-    ),
-    {'memId': memId},
-  ),
-);
-
-final memNotificationsByMemIdProvider = StateNotifierProvider.autoDispose
-    .family<ListValueStateNotifier<MemNotificationEntityV1>,
-        List<MemNotificationEntityV1>, int?>(
-  (ref, memId) => v(
-    () {
-      final memNotificationsByMemId = ref.watch(
-        memNotificationsProvider.select(
-          (memNotifications) => memNotifications.where(
-            (e) => e.value.memId == memId,
-          ),
-        ),
-      );
-
-      return ListValueStateNotifier(
-        [
-          ...memNotificationsByMemId,
-          if (memNotificationsByMemId
-              .every((element) => !element.value.isRepeated()))
-            MemNotificationEntityV1(MemNotification.by(
-              memId,
-              MemNotificationType.repeat,
-              null,
-              null,
-            )),
-          if (memNotificationsByMemId
-              .every((element) => !element.value.isRepeatByNDay()))
-            MemNotificationEntityV1(MemNotification.by(
-              memId,
-              MemNotificationType.repeatByNDay,
-              null,
-              null,
-            )),
-        ],
-        initializer: (current, notifier) => v(
-          () async {
-            if (memId != null &&
-                current.whereType<SavedMemNotificationEntityV1>().isEmpty) {
-              final notifications =
-                  await MemNotificationRepository().ship(memId: memId);
-              if (notifier.mounted) {
-                ref.read(memNotificationsProvider.notifier).upsertAll(
-                      notifications
-                          .map((e) =>
-                              SavedMemNotificationEntityV1.fromEntityV2(e))
-                          .toList(),
-                      (current, updating) =>
-                          updating.value.isRepeatByDayOfWeek()
-                              ? current.value.memId == updating.value.memId &&
-                                  current.value.type == updating.value.type &&
-                                  current.value.time == updating.value.time
-                              : current.value.memId == updating.value.memId &&
-                                  current.value.type == updating.value.type,
-                    );
-              }
-            }
-          },
-          {'current': current},
-        ),
-      );
-    },
-    {"memId": memId},
   ),
 );

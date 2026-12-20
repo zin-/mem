@@ -9,7 +9,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -22,6 +21,7 @@ import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/singleton.dart';
 
@@ -169,25 +169,11 @@ void main() {
       // 時。再計算すると当日 10 時になり、載っている翌日より前に出る
       const afterStartOfDay = 10;
       final earlier = finishedMem(id: 2).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: 2,
-            hour: beforeStartOfDay,
-          ),
-        ],
         dueAt: () => Lazy.of(
           MemDueAt.from(DateTime(2024, 10, 12, beforeStartOfDay)),
         ),
       );
       final later = finishedMem(id: 1).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 2,
-            memId: 1,
-            hour: afterStartOfDay,
-          ),
-        ],
         dueAt: () => Lazy.of(
           MemDueAt.from(DateTime(2024, 10, 13, afterStartOfDay)),
         ),
@@ -524,20 +510,10 @@ void main() {
         endWhen: DateAndTime(2024, 10, 5, 12, 0),
         completionKind: ActKind.finished,
       );
-      final notifications = [
-        MemNotification.by(
-          0,
-          MemNotificationType.repeatByNDay,
-          7,
-          'repeat by 7 day',
-        ),
-      ];
-
       final sectionDate = memWithSkipped(id: 1, scheduleAnchorAct: anchor)
           .toDomain()
           .memListSectionDate(
             startOfToday,
-            notifications,
             rates: [
               Rate(
                 type: TargetType.equalTo,
@@ -558,20 +534,66 @@ void main() {
     });
 
     test('section date uses the held due time', () {
-      // 時。通知は 15 時。載っている 8 時は一日の開始より前なので、見出しは前日
+      // 時。載っている 8 時は一日の開始より前なので、見出しは前日
       const heldHour = 8;
-      const notificationHour = 15;
       final mem = savedMem(
         id: 1,
         name: 'Held morning',
         createdAt: DateTime(2024, 10, 1),
         updatedAt: DateTime(2024, 10, 1),
       ).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: 1,
-            hour: notificationHour,
+        routine: () => Routine.of(
+          timeOfDay: const TimeOfDay(hour: heldHour, minute: 0),
+        ),
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 11),
+      );
+    });
+
+    test(
+        'groups a morning routine on the previous section without notification rows',
+        () {
+      // 時。一日の開始 9 時より前
+      const morningHour = 8;
+      final mem = Mem(1, 'Morning routine', null, null);
+
+      expect(
+        mem.memListSectionDate(
+          startOfToday,
+          routine: Routine.of(
+            timeOfDay: const TimeOfDay(hour: morningHour, minute: 0),
+          ),
+        ),
+        DateAndTime(2024, 10, 12),
+      );
+    });
+
+    test(
+        'groups a held morning due on the previous section when a non-all rate is present',
+        () {
+      // 時。載っている 8 時は一日の開始より前なので、見出しは前日
+      const heldHour = 8;
+      // 回。一日の目標
+      const dailyAmount = 1;
+      final mem = savedMem(
+        id: 1,
+        name: 'Held morning rate',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: 1,
+            unit: TargetUnit.count,
+            amount: dailyAmount,
+            periodUnit: PeriodUnit.day,
           ),
         ],
         dueAt: () => Lazy.of(
@@ -585,19 +607,59 @@ void main() {
       );
     });
 
-    test('skip alone on today is not grouped under skip day section', () {
-      final notifications = [
-        MemNotification.by(
-          0,
-          MemNotificationType.repeatByNDay,
-          2,
-          'repeat by 2 day',
-        ),
-      ];
+    test('keeps a period-only mem on its due calendar day', () {
+      // 時。一日の開始より前。期間だけなら見出しを前日にしない
+      const beforeStartOfDay = 8;
+      final due = DateTime(2024, 10, 12, beforeStartOfDay);
+      final mem = Mem(
+        1,
+        'Period only',
+        null,
+        DateAndTimePeriod(start: DateAndTime.from(due, timeOfDay: due)),
+      );
 
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 12),
+      );
+    });
+
+    test(
+        'keeps a held morning due on its calendar day when only an all-period rate is present',
+        () {
+      // 時。載っている 8 時は一日の開始より前。全期間の Rate だけではずらさない
+      const heldHour = 8;
+      // 回。一生の目標
+      const lifetimeAmount = 1;
+      final mem = savedMem(
+        id: 1,
+        name: 'Held morning lifetime',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: lifetimeAmount,
+            unit: TargetUnit.count,
+            amount: null,
+            periodUnit: PeriodUnit.all,
+          ),
+        ],
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 12),
+      );
+    });
+
+    test('skip alone on today is not grouped under skip day section', () {
       final sectionDate = memWithSkipped(id: 1).toDomain().memListSectionDate(
             startOfToday,
-            notifications,
             rates: [
               Rate(
                 type: TargetType.equalTo,
@@ -641,12 +703,10 @@ void main() {
     test('repeat at 8:00 section date uses same startOfToday as sort', () {
       final sortStartOfToday = DateTimeExt.startOfToday(startOfDay, now);
       final mem = Mem(1, 'Daily repeat', null, null);
-      final notifications = [repeatAtHourMemNotification(1, 8)];
 
       expect(
         mem.memListSectionDate(
           sortStartOfToday,
-          notifications,
           routine: Routine.of(
             timeOfDay: const TimeOfDay(hour: 8, minute: 0),
           ),
@@ -676,12 +736,10 @@ void main() {
 
       final sorted = container.read(memListProvider).single;
       final sortedMem = sorted.toDomain();
-      final notificationsForMem = [notification.value];
 
       expect(
         sortedMem.memListSectionDate(
           sortStartOfToday,
-          notificationsForMem,
           routine: sorted.routine,
         ),
         DateAndTime(2024, 10, 11),
@@ -709,7 +767,6 @@ void main() {
     const laterNotifyHour = 15;
     const middayHour = 12;
     const intervalHours = 4;
-    const hourSeconds = Duration.secondsPerHour;
 
     Target countTarget({
       required int memId,
@@ -754,25 +811,6 @@ void main() {
           for (var i = 0; i < count; i++) finishedAt(memId, end),
         ];
 
-    List<MemNotification> repeatAt(int memId, int hour) => [
-          MemNotification.by(
-            memId,
-            MemNotificationType.repeat,
-            hour * hourSeconds,
-            'repeat at $hour:00',
-          ),
-        ];
-
-    List<MemNotification> repeatOnWednesday(int memId, int hour) => [
-          ...repeatAt(memId, hour),
-          MemNotification.by(
-            memId,
-            MemNotificationType.repeatByDayOfWeek,
-            DateTime.wednesday,
-            'wednesday',
-          ),
-        ];
-
     MemEntity entity({
       required int id,
       required DateTime end,
@@ -796,7 +834,6 @@ void main() {
       );
       final section = memEnded(1, end).memListSectionDate(
         startOfToday,
-        repeatAt(1, notifyHour),
         rates: [
           rateOf(target),
           Rate(
@@ -825,7 +862,6 @@ void main() {
       );
       final section = memEnded(1, end).memListSectionDate(
         startOfToday,
-        repeatAt(1, notifyHour),
         rates: [
           rateOf(target),
           Rate(
@@ -852,7 +888,6 @@ void main() {
       );
       final section = memEnded(1, end).memListSectionDate(
         startOfToday,
-        repeatAt(1, notifyHour),
         rates: [rateOf(target)],
         acts: actsEnding(1, end, dailyTargetValue),
         routine: routineAt(notifyHour),
@@ -912,14 +947,12 @@ void main() {
       final todayEnd = DateTime(2024, 10, 12, laterNotifyHour);
       final onToday = memEnded(1, yesterdayEnd).memListSectionDate(
         startOfToday,
-        repeatAt(1, notifyHour),
         rates: [rateOf(weekly)],
         acts: actsEnding(1, yesterdayEnd, belowWeeklyTarget),
         routine: routineAt(notifyHour),
       );
       final onALaterNotification = memEnded(1, todayEnd).memListSectionDate(
         startOfToday,
-        repeatOnWednesday(1, notifyHour),
         rates: [rateOf(weekly)],
         acts: actsEnding(1, todayEnd, belowWeeklyTarget),
         routine: routineAt(notifyHour, weekdays: {DateTime.wednesday}),
@@ -943,7 +976,6 @@ void main() {
       expect(
         memEnded(1, endedBeforeStartOfDay).memListSectionDate(
           start,
-          repeatAt(1, earlyNotifyHour),
           rates: [rateOf(target)],
           acts: actsEnding(1, endedBeforeStartOfDay, weeklyTargetValue),
           routine: routineAt(earlyNotifyHour),
@@ -953,7 +985,6 @@ void main() {
       expect(
         memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
-          repeatAt(1, notifyHour),
           rates: [rateOf(target)],
           acts: actsEnding(
             1,
@@ -1027,7 +1058,6 @@ void main() {
           memEnded(1, DateTime(2024, 10, 12, laterNotifyHour))
               .memListSectionDate(
             startOfToday,
-            repeatAt(1, notifyHour),
             rates: [rate],
             acts: actsEnding(
               1,
@@ -1044,7 +1074,6 @@ void main() {
           memEnded(1, DateTime(2024, 10, 12, laterNotifyHour))
               .memListSectionDate(
             startOfToday,
-            repeatAt(1, notifyHour),
             rates: [rate],
             acts: actsEnding(
               1,
@@ -1077,7 +1106,6 @@ void main() {
       expect(
         memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
-          repeatAt(1, notifyHour),
           rates: [threePerTwoDays],
           acts: actsEnding(
             1,
@@ -1091,7 +1119,6 @@ void main() {
       expect(
         memEnded(1, DateTime(2024, 10, 12, laterNotifyHour)).memListSectionDate(
           startOfToday,
-          repeatAt(1, notifyHour),
           rates: [threePerTwoDays],
           acts: actsEnding(
             1,
@@ -1142,7 +1169,6 @@ void main() {
       final end = DateTime(2024, 10, 4, laterNotifyHour);
       final section = memEnded(1, end).memListSectionDate(
         startOfToday,
-        repeatOnWednesday(1, notifyHour),
         rates: [
           rateOf(
             countTarget(

@@ -11,12 +11,20 @@ Future<void> wasteChildRowsReferencingMemIds(
 ) async {
   if (memIds.isEmpty) return;
 
+  Future<bool> tableExists(TableInfo table) async {
+    final rows = await db.customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable.withString(table.actualTableName)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
   // schema 6 で targets を削除し、その役割は rates に委譲された
   // もし残っている場合にはdeleteの対象とするため、確認する
-  final targets = await db.customSelect(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-    variables: [Variable.withString(db.targets.actualTableName)],
-  ).get();
+  final targetsRemain = await tableExists(db.targets);
+  // schema 9 で mem_repeated_notifications を削除した。残っているときだけ消す
+  final repeatedNotificationsRemain =
+      await tableExists(db.memRepeatedNotifications);
 
   for (var i = 0; i < memIds.length; i += cascadeChunkSize) {
     final chunk = memIds.sublist(
@@ -25,13 +33,15 @@ Future<void> wasteChildRowsReferencingMemIds(
     );
     await (db.delete(db.memItems)..where((t) => t.memId.isIn(chunk))).go();
     await (db.delete(db.acts)..where((t) => t.memId.isIn(chunk))).go();
-    await (db.delete(db.memRepeatedNotifications)
-          ..where((t) => t.memId.isIn(chunk)))
-        .go();
+    if (repeatedNotificationsRemain) {
+      await (db.delete(db.memRepeatedNotifications)
+            ..where((t) => t.memId.isIn(chunk)))
+          .go();
+    }
     await (db.delete(db.rates)..where((t) => t.memId.isIn(chunk))).go();
     await (db.delete(db.routines)..where((t) => t.memId.isIn(chunk))).go();
     await (db.delete(db.reminders)..where((t) => t.memId.isIn(chunk))).go();
-    if (targets.isNotEmpty) {
+    if (targetsRemain) {
       await (db.delete(db.targets)..where((t) => t.memId.isIn(chunk))).go();
     }
     await (db.delete(db.memPrePosts)

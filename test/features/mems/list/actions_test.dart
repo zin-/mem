@@ -5,18 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/list/widget.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
@@ -74,18 +69,6 @@ MemEntity _savedMem(int id, String name, {Act? latestAct}) => savedMem(
       latestAct: latestAct,
     );
 
-SavedMemNotificationEntityV1 _savedNotification(int id, int memId) {
-  final now = DateTime(2024, 6, 1, 12, 0);
-  return savedMemNotification(
-      id: id,
-      memId: memId,
-      type: MemNotificationType.repeat,
-      timeOfDaySeconds: 9 * 60 * 60,
-      message: 'Repeat',
-      createdAt: now,
-      updatedAt: now);
-}
-
 void main() {
   group('MemListWidget', () {
     group('Actions', () {
@@ -96,8 +79,6 @@ void main() {
         final saved2 = _savedMem(2, 'Second');
         final entity1 = saved1;
         final entity2 = saved2;
-        final notification1 = _savedNotification(101, 1);
-        final notification2 = _savedNotification(102, 2);
         final fakeAct = _FakeActEntities();
         final scrollController = ScrollController();
 
@@ -114,22 +95,6 @@ void main() {
               ),
               memListProvider.overrideWith(
                 () => _FakeMemList([entity1, entity2]),
-              ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification1,
-                  notification2,
-                ]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                  [notification1],
-                ),
-              ),
-              memNotificationsByMemIdProvider(2).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                  [notification2],
-                ),
               ),
               actEntitiesProvider.overrideWith(() => fakeAct),
             ],
@@ -165,8 +130,6 @@ void main() {
         final saved2 = _savedMem(2, 'Second');
         final entity1 = saved1;
         final entity2 = saved2;
-        final notification1 = _savedNotification(101, 1);
-        final notification2 = _savedNotification(102, 2);
         final fakeAct = _FakeActEntities();
         final scrollController = ScrollController();
 
@@ -183,22 +146,6 @@ void main() {
               ),
               memListProvider.overrideWith(
                 () => _FakeMemList([entity1, entity2]),
-              ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification1,
-                  notification2,
-                ]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                  [notification1],
-                ),
-              ),
-              memNotificationsByMemIdProvider(2).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                  [notification2],
-                ),
               ),
               actEntitiesProvider.overrideWith(() => fakeAct),
             ],

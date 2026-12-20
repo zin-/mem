@@ -4,15 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Act, Routine;
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/notifications/notification/type.dart';
+import 'package:mem/framework/notifications/notification_channels.dart';
 import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/framework/notifications/schedule_client.dart';
 import 'package:mem/framework/singleton.dart';
+import 'package:mem/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -33,7 +35,6 @@ void main() {
       NotificationClient.resetSingleton();
       ScheduleClient.resetSingleton();
       Singleton.reset<MemRepository>();
-      Singleton.reset<MemNotificationRepository>();
       client = NotificationClient();
     });
 
@@ -43,7 +44,6 @@ void main() {
       NotificationClient.resetSingleton();
       ScheduleClient.resetSingleton();
       Singleton.reset<MemRepository>();
-      Singleton.reset<MemNotificationRepository>();
       setOnTest(false);
     });
 
@@ -108,14 +108,6 @@ void main() {
     }
 
     Future<void> insertRepeat(int memId) async {
-      await MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeat,
-          9 * 60 * 60,
-          'repeat at 09:00',
-        ),
-      );
       await MemRepository().replaceRoutine(
         memId,
         routine: Routine.of(
@@ -409,6 +401,122 @@ void main() {
       );
 
       expect(await shouldNotifyRepeat(memId, now: now), isFalse);
+    });
+
+    test(
+        'registerMemNotifications returns the routine time when the repeated notifications table is absent',
+        () async {
+      final memId = await insertMem();
+      // 時。Routine の 9:00。一日の開始より後なので、当日のこの時刻が次になる
+      const routineHour = 9;
+      final now = DateTime(2026, 6, 15, 8);
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
+        ),
+      );
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      expect(registered, DateTime(now.year, now.month, now.day, routineHour));
+    });
+
+    test('repeat body is Repeat even when a leftover row has a custom message',
+        () async {
+      final memId = await insertMem();
+      const leftoverMessage = 'from leftover row';
+      await db.into(db.memRepeatedNotifications).insert(
+            MemRepeatedNotificationsCompanion.insert(
+              memId: memId,
+              type: MemNotificationType.repeat.name,
+              timeOfDaySeconds: 9 * Duration.secondsPerHour,
+              message: leftoverMessage,
+              createdAt: DateTime(2026, 6, 15),
+            ),
+          );
+
+      final notification = await NotificationChannels(buildL10n())
+          .buildNotification(NotificationType.repeat, memId);
+
+      expect(notification.body, 'Repeat');
+    });
+
+    test(
+        'registerMemNotifications uses the routine time when a leftover row has another clock',
+        () async {
+      final memId = await insertMem();
+      // 時。Routine の 9:00。残った通知行の 7:00 とは違うので、どちらを見たか分かる
+      const routineHour = 9;
+      const leftoverHour = 7;
+      final now = DateTime(2026, 6, 15, 8);
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
+        ),
+      );
+      await db.into(db.memRepeatedNotifications).insert(
+            MemRepeatedNotificationsCompanion.insert(
+              memId: memId,
+              type: MemNotificationType.repeat.name,
+              timeOfDaySeconds: leftoverHour * Duration.secondsPerHour,
+              message: 'from leftover row',
+              createdAt: DateTime(2026, 6, 15),
+            ),
+          );
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      expect(registered, DateTime(now.year, now.month, now.day, routineHour));
+    });
+
+    test(
+        'registerMemNotifications returns the next start of day for a rate when the table is absent',
+        () async {
+      final memId = await insertMem();
+      // 日。2 日に 1 回。Routine が無くても Rate だけで次の時刻が決まる
+      const everyTwoDays = 2;
+      // 時。一日の開始 0:00。8:00 ではその日の開始は過ぎている
+      const startOfDayHour = 0;
+      final now = DateTime(2026, 6, 15, 8);
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: everyTwoDays,
+        periodUnit: PeriodUnit.day,
+      );
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      final nextDay = now.add(const Duration(days: 1));
+      expect(
+        registered,
+        DateTime(nextDay.year, nextDay.month, nextDay.day, startOfDayHour),
+      );
+    });
+
+    test(
+        'repeat body is Repeat when the repeated notifications table is absent',
+        () async {
+      final memId = await insertMem();
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+
+      final notification = await NotificationChannels(buildL10n())
+          .buildNotification(NotificationType.repeat, memId);
+
+      expect(notification.body, 'Repeat');
     });
   });
 }

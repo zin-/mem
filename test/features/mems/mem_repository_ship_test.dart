@@ -1,9 +1,15 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Mem, Target;
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/databases/database.dart'
+    hide Mem, Rate, Reminder, Routine, Target;
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/reminders/reminder.dart';
+import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -100,5 +106,111 @@ void main() {
     expect(withoutEither.name, 'kept');
     expect(withoutEither.target, isNull);
     expect(withoutEither.rates, isEmpty);
+  });
+
+  test('ship does not attach leftover repeated notification rows', () async {
+    // 時と分。Routine の 9:30。通知行の時刻とは別なので、載せた側が分かる
+    const morningHour = 9;
+    const morningMinute = 30;
+    const morning = TimeOfDay(hour: morningHour, minute: morningMinute);
+    // 回。1 日 2 回
+    const twiceADay = 2;
+    const oneDay = 1;
+    // 分。開始から 15 分
+    const elapsedMinutes = 15;
+    const leftoverMessage = 'from leftover row';
+
+    final mem = await repository.receive(
+      Mem(null, 'habit', null, null),
+      routine: () => Routine.of(timeOfDay: morning),
+      reminders: [
+        Reminder.of(
+          kind: ReminderKind.afterActStarted,
+          elapsed: const Duration(minutes: elapsedMinutes),
+        )!,
+      ],
+    );
+    await repository.replaceRates(
+      mem.id,
+      rates: [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: oneDay,
+          unit: TargetUnit.count,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+    );
+    // 9 の onCreate は通知表を落とす。残行を置いて、ship がそれを載せないことを見る
+    await Migrator(repository.driftDb)
+        .createTable(repository.driftDb.memRepeatedNotifications);
+    await repository.driftDb
+        .into(repository.driftDb.memRepeatedNotifications)
+        .insert(
+          MemRepeatedNotificationsCompanion.insert(
+            memId: mem.id,
+            type: MemNotificationType.repeat.name,
+            timeOfDaySeconds: morningHour * Duration.secondsPerHour,
+            message: leftoverMessage,
+            createdAt: DateTime(2024, 6, 1),
+          ),
+        );
+
+    final loaded = await repository.shipById(mem.id);
+    expect(loaded.routine?.timeOfDay, morning);
+    expect(loaded.rates.single.amount, twiceADay);
+    expect(
+      loaded.reminders.single.elapsed,
+      const Duration(minutes: elapsedMinutes),
+    );
+  });
+
+  test(
+      'ship loads rates, routine, and reminders when repeated notifications table is absent',
+      () async {
+    // 時と分。Routine の 9:30
+    const morningHour = 9;
+    const morningMinute = 30;
+    const morning = TimeOfDay(hour: morningHour, minute: morningMinute);
+    // 回。1 日 2 回
+    const twiceADay = 2;
+    const oneDay = 1;
+    // 分。開始から 15 分
+    const elapsedMinutes = 15;
+
+    final mem = await repository.receive(
+      Mem(null, 'habit', null, null),
+      routine: () => Routine.of(timeOfDay: morning),
+      reminders: [
+        Reminder.of(
+          kind: ReminderKind.afterActStarted,
+          elapsed: const Duration(minutes: elapsedMinutes),
+        )!,
+      ],
+    );
+    await repository.replaceRates(
+      mem.id,
+      rates: [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: oneDay,
+          unit: TargetUnit.count,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+    );
+    await repository.driftDb
+        .customStatement('DROP TABLE IF EXISTS mem_repeated_notifications');
+
+    final loaded = await repository.shipById(mem.id);
+    expect(loaded.name, 'habit');
+    expect(loaded.routine?.timeOfDay, morning);
+    expect(loaded.rates.single.amount, twiceADay);
+    expect(
+      loaded.reminders.single.elapsed,
+      const Duration(minutes: elapsedMinutes),
+    );
   });
 }

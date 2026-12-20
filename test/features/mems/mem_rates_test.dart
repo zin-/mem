@@ -89,11 +89,10 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
       rates: [twice, everySixHours, lifetime],
     ))
-        .$5;
+        .$4;
 
     expect(saved.rates, hasLength(3));
     final savedDay = rateOf(saved.rates, PeriodUnit.day);
@@ -135,7 +134,6 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
       rates: [
         countRate(
@@ -152,12 +150,11 @@ void main() {
         ),
       ],
     ))
-        .$5;
+        .$4;
     final second = (await MemService().save(
       (
         MemViewData(Mem(null, 'second', null, null)),
         <MemItemEntityV1>[],
-        null,
         null,
         null,
       ),
@@ -169,13 +166,12 @@ void main() {
         ),
       ],
     ))
-        .$5;
+        .$4;
 
     final replaced = (await MemService().save(
       (
         MemViewData.fromEntity(first),
         <MemItemEntityV1>[],
-        null,
         null,
         null,
       ),
@@ -187,7 +183,7 @@ void main() {
         ),
       ],
     ))
-        .$5;
+        .$4;
 
     expect(replaced.rates, hasLength(1));
     expect(replaced.rates.single.amount, threeTimesAWeek);
@@ -204,10 +200,9 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
     ))
-        .$5;
+        .$4;
     expect(kept.rates.single.amount, threeTimesAWeek);
     expect(
       (await repository.shipById(first.id)).rates.single.amount,
@@ -230,7 +225,6 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
       rates: [
         countRate(
@@ -240,7 +234,7 @@ void main() {
         ),
       ],
     ))
-        .$5;
+        .$4;
     final now = DateTime(2024, 9, 1, 8);
     await db.into(db.rates).insert(
           RatesCompanion.insert(
@@ -282,10 +276,9 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
     ))
-        .$5;
+        .$4;
     await Migrator(db).createTable(db.targets);
     await db.customStatement('DROP TABLE rates');
     await db.into(db.targets).insert(

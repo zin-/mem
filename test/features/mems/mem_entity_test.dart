@@ -5,8 +5,6 @@ import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
@@ -124,6 +122,29 @@ void main() {
       expect(entity.progressRates, isEmpty);
     });
 
+    test('hasRepeat uses a legacy daily target as a rate', () {
+      final entity = MemEntity(
+        10,
+        'm',
+        null,
+        null,
+        null,
+        DateTime(2024, 2, 1),
+        null,
+        null,
+        target: Target(
+          memId: 10,
+          targetType: TargetType.equalTo,
+          targetUnit: TargetUnit.count,
+          // 回。1 日の回数。旧 Target から Rate になる
+          value: 3,
+          period: Period.aDay,
+        ),
+      );
+
+      expect(entity.hasRepeat, isTrue);
+    });
+
     test('parent links default to unloaded and updatedWith keeps them', () {
       final unloaded = MemEntity(
         10,
@@ -213,9 +234,7 @@ void main() {
       expect(noDue.dueAt, Lazy<MemDueAt?>.of(null));
     });
 
-    test(
-        'computes dueAt when notifications, start of today, and period count are present',
-        () {
+    test('computes dueAt without waiting for notification rows', () {
       // 一日の開始。期間の始まりより後なので、期限は終わりになる
       final startOfToday = DateTime(2024, 10, 12, 9);
       final period = DateAndTimePeriod(
@@ -225,20 +244,19 @@ void main() {
       final createdAt = DateTime(2024, 10, 1);
 
       MemEntity entity({
-        List<MemNotificationEntity>? repeatedNotifications,
+        DateAndTimePeriod? memPeriod,
         Lazy<MemDueAt?> dueAt = const Lazy<MemDueAt?>.uncomputed(),
       }) =>
           MemEntity(
             1,
             'm',
             null,
-            period,
+            memPeriod,
             null,
             createdAt,
             null,
             null,
             target: null,
-            repeatedNotifications: repeatedNotifications,
             dueAt: dueAt,
           );
 
@@ -248,24 +266,19 @@ void main() {
         return dueAt.value?.at;
       }
 
-      final loaded = entity(repeatedNotifications: const []);
-      expect(loaded.dueAt, Lazy<MemDueAt?>.uncomputed());
+      final unloaded = entity(memPeriod: period);
+      expect(unloaded.dueAt, Lazy<MemDueAt?>.uncomputed());
 
-      expect(
-        entity().withDueAt(startOfToday).dueAt,
-        Lazy<MemDueAt?>.uncomputed(),
-      );
-
-      final computed = loaded.withDueAt(startOfToday);
+      final computed = unloaded.withDueAt(startOfToday);
       expect(atOf(computed), DateTime(2024, 10, 15, 14, 30));
+
+      final noSchedule = entity().withDueAt(startOfToday);
+      expect(noSchedule.dueAt, Lazy<MemDueAt?>.of(null));
 
       // 時刻。あとから計算しても、渡した計算済みの期限を残す
       final held = Lazy<MemDueAt?>.of(MemDueAt.from(DateTime(2024, 10, 12, 9)));
       expect(
-        entity(
-          repeatedNotifications: const [],
-          dueAt: held,
-        ).withDueAt(startOfToday).dueAt,
+        entity(memPeriod: period, dueAt: held).withDueAt(startOfToday).dueAt,
         held,
       );
     });
@@ -294,6 +307,17 @@ void main() {
       expect(updated.value.period?.end, newEnd);
     });
 
+    test('MemViewData toEntity uses now when createdAt is omitted', () {
+      final before = DateTime.now();
+      final entity = MemViewData(
+        Mem(1, 'm', null, null),
+      ).toEntity();
+      final after = DateTime.now();
+
+      expect(entity.createdAt.isBefore(before), isFalse);
+      expect(entity.createdAt.isAfter(after), isFalse);
+    });
+
     test('fromTuple with children and updatedWith fields', () {
       final mem = MemEntity.fromTuple(
         _FakeMemRow(
@@ -312,18 +336,6 @@ void main() {
           'mem_items': [
             MemItemEntity(2, MemItemType.memo, 'item', 1, DateTime(2024, 3, 1),
                 null, null),
-          ],
-          'mem_repeated_notifications': [
-            MemNotificationEntity(
-              2,
-              MemNotificationType.repeat,
-              600,
-              'n',
-              2,
-              DateTime(2024, 3, 1),
-              null,
-              null,
-            ),
           ],
           'mem_preposts': [
             MemPrePostEntity(
@@ -351,7 +363,6 @@ void main() {
 
       expect(mem.name, 'tuple');
       expect(mem.items, hasLength(1));
-      expect(mem.repeatedNotifications, hasLength(1));
       expect(mem.memPrePosts, hasLength(1));
       expect(mem.latestAct, isNotNull);
       expect(mem.period, isNotNull);
@@ -360,7 +371,6 @@ void main() {
       final changed = mem.updatedWith(
         update: (m) => Mem(m.id, 'changed', m.doneAt, m.period),
         items: () => [],
-        repeatedNotifications: () => [],
         memPrePosts: () => [],
         latestAct: () => null,
         updatedAt: () => DateTime(2024, 3, 10),
@@ -368,7 +378,6 @@ void main() {
       );
       expect(changed.name, 'changed');
       expect(changed.items, isEmpty);
-      expect(changed.repeatedNotifications, isEmpty);
       expect(changed.memPrePosts, isEmpty);
       expect(changed.latestAct, isNull);
       expect(changed.updatedAt, DateTime(2024, 3, 10));

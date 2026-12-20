@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/rate_window.dart';
 import 'package:mem/features/targets/target.dart';
@@ -22,13 +23,13 @@ class MemDueAt {
   static MemDueAt? from(DateTime? at) => at == null ? null : MemDueAt._(at);
 
   DateAndTime sectionDate(
-    DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications,
-  ) {
+    DateTime startOfToday, {
+    Routine? routine,
+    Iterable<Rate> rates = const [],
+  }) {
     final day = DateAndTime(at.year, at.month, at.day);
-    final scheduled = memNotifications?.where((e) => !e.isAfterActStarted());
-    if (scheduled != null &&
-        scheduled.isNotEmpty &&
+    final repeats = MemRepeat.of(routine: routine, rates: rates) != null;
+    if (repeats &&
         TimeOfDay.fromDateTime(at)
             .isBefore(TimeOfDay.fromDateTime(startOfToday))) {
       return day.subtract(const Duration(days: 1));
@@ -40,35 +41,38 @@ class MemDueAt {
       formatTime(TimeOfDay.fromDateTime(at));
 
   String text(
-    Iterable<MemNotification> notifications,
     String Function(TimeOfDay time) formatTime,
     String Function(int nDay) formatEveryNDay,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText, {
+    Iterable<Rate> rates = const [],
+    Routine? routine,
     Iterable<Reminder> reminders = const [],
   }) =>
       _text(
-        notifications,
         formatTime,
         formatEveryNDay,
         formatWeekday,
         weekdayOrder,
         buildAfterActStartedNotificationText,
+        rates,
+        routine,
         reminders,
       );
 
   String _text(
-    Iterable<MemNotification> notifications,
     String Function(TimeOfDay time) formatTime,
     String Function(int nDay) formatEveryNDay,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
+    Iterable<Rate> rates,
+    Routine? routine,
     Iterable<Reminder> reminders,
   ) {
     final oneLine = _oneLine(
-      notifications,
+      routine,
       formatWeekday,
       weekdayOrder,
       buildAfterActStartedNotificationText,
@@ -76,10 +80,9 @@ class MemDueAt {
       reminders,
     );
     final parts = <String>[shortText(formatTime)];
-    for (final notification in notifications) {
-      if (notification.isEnabled() && notification.isRepeatByNDay()) {
-        parts.add(formatEveryNDay(notification.time!));
-      }
+    final everyNDays = NotifyRate.of(rates).everyNDays;
+    if (everyNDays != null) {
+      parts.add(formatEveryNDay(everyNDays));
     }
     if (oneLine != null) {
       parts.add(oneLine);
@@ -88,7 +91,7 @@ class MemDueAt {
   }
 
   static String? _oneLine(
-    Iterable<MemNotification> memNotifications,
+    Routine? routine,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
@@ -97,18 +100,15 @@ class MemDueAt {
   ) =>
       v(
         () {
-          final enables =
-              memNotifications.where((element) => element.isEnabled());
-          final repeatByDayOfWeeks =
-              enables.where((element) => element.isRepeatByDayOfWeek());
+          final weekdays = routine?.weekdays ?? const <int>{};
           final afterActStarted = reminders.singleWhereOrNull(
             (reminder) => reminder.kind == ReminderKind.afterActStarted,
           );
 
           final text = [
-            if (repeatByDayOfWeeks.isNotEmpty)
+            if (weekdays.isNotEmpty)
               _oneLineRepeatByDaysOfWeek(
-                repeatByDayOfWeeks,
+                weekdays,
                 formatWeekday,
                 weekdayOrder,
               ),
@@ -123,26 +123,21 @@ class MemDueAt {
           return text.isEmpty ? null : text;
         },
         {
-          'memNotifications': memNotifications,
+          'routine': routine,
           'reminders': reminders,
         },
       );
 
   static String _oneLineRepeatByDaysOfWeek(
-    Iterable<MemNotification> repeatByDayOfWeeks,
+    Set<int> weekdays,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
   ) =>
       v(
-        () {
-          final selected = repeatByDayOfWeeks.map((e) => e.time!).toSet();
-          return weekdayOrder
-              .where(selected.contains)
-              .map(formatWeekday)
-              .join(", ");
-        },
+        () =>
+            weekdayOrder.where(weekdays.contains).map(formatWeekday).join(", "),
         {
-          'repeatByDayOfWeeks': repeatByDayOfWeeks,
+          'weekdays': weekdays,
         },
       );
 
@@ -175,7 +170,7 @@ class MemDueAt {
       scheduleAnchorAct: scheduleAnchorAct,
     );
     return MemDueAt._(
-      _laterOf(_periodAtValue(period, startOfToday), derived) ?? derived,
+      _laterOf(_periodAtValue(period, startOfToday), derived),
     );
   }
 
@@ -389,103 +384,12 @@ class MemDueAt {
     return window.period.includesStart(start);
   }
 
-  static DateTime? nextNotifyAt(
-    Iterable<MemNotification> memNotifications,
-    DateTime startOfToday,
-    Act? scheduleAnchor, {
-    Iterable<Rate> rates = const [],
-    Routine? routine,
-  }) =>
-      v(
-        () {
-          final enabled = memNotifications
-              .where((notification) => notification.isEnabled());
-          // 移した Rate の N を、今の repeatByNDay.time として使う
-          final span = NotifyDaySpan.of(enabled, rates: rates);
-          if (routine == null && enabled.isEmpty && !span.stepsPastSkip) {
-            return null;
-          } else {
-            var notifyAt = startOfToday;
-
-            final time = routine?.timeOfDay;
-            if (time != null) {
-              notifyAt = _onProcessingDay(startOfToday, time);
-            } else if (routine == null) {
-              final repeat = enabled.singleWhereOrNull(
-                (e) => e.isRepeated(),
-              );
-              if (repeat != null) {
-                notifyAt = _onProcessingDay(
-                  startOfToday,
-                  TimeOfDayExt.fromSeconds(repeat.time!),
-                );
-              }
-            }
-
-            if (scheduleAnchor != null && scheduleAnchor.isScheduleAnchor) {
-              final scheduleAnchorStartIsLessThanToday = scheduleAnchor
-                  .period!.start!.dateTime
-                  .add(Duration(days: span.days))
-                  .compareTo(startOfToday);
-              if (scheduleAnchorStartIsLessThanToday > -1) {
-                notifyAt = DateTime(
-                  scheduleAnchor.period!.start!.dateTime.year,
-                  scheduleAnchor.period!.start!.dateTime.month,
-                  scheduleAnchor.period!.start!.dateTime.day + span.days,
-                  notifyAt.hour,
-                  notifyAt.minute,
-                );
-              }
-            }
-
-            if (routine != null) return _onIncludedDay(notifyAt, routine);
-            return _onSelectedWeekday(notifyAt, enabled);
-          }
-        },
-        {
-          'memNotifications': memNotifications,
-          'startOfToday': startOfToday,
-          'scheduleAnchor': scheduleAnchor,
-          'routine': routine,
-        },
-      );
-
   static DateTime _onIncludedDay(DateTime at, Routine routine) {
     var notifyAt = at;
     while (!routine.includes(notifyAt)) {
       notifyAt = notifyAt.add(const Duration(days: 1));
     }
     return notifyAt;
-  }
-
-  static DateTime _onSelectedWeekday(
-    DateTime at,
-    Iterable<MemNotification> notifications,
-  ) {
-    final weekdays = notifications
-        .where((e) => e.isEnabled() && e.isRepeatByDayOfWeek())
-        .map((e) => e.time)
-        .sorted((a, b) => a!.compareTo(b!));
-    if (weekdays.isEmpty) return at;
-    var notifyAt = at;
-    while (!weekdays.contains(notifyAt.weekday)) {
-      notifyAt = notifyAt.add(const Duration(days: 1));
-    }
-    return notifyAt;
-  }
-
-  static DateTime _onProcessingDay(DateTime startOfToday, TimeOfDay time) {
-    final onStartDate = DateAndTime(
-      startOfToday.year,
-      startOfToday.month,
-      startOfToday.day,
-      time.hour,
-      time.minute,
-    );
-    if (!onStartDate.isBefore(startOfToday)) {
-      return onStartDate;
-    }
-    return onStartDate.shiftCalendarDays(1);
   }
 
   static DateTime? _periodAtValue(
@@ -500,10 +404,9 @@ class MemDueAt {
               : period?.start ?? period?.end
           : null;
 
-  static DateTime? _laterOf(DateTime? a, DateTime? b) => v(
+  static DateTime _laterOf(DateTime? a, DateTime b) => v(
         () {
           if (a == null) return b;
-          if (b == null) return a;
           return a.compareTo(b) > 0 ? a : b;
         },
         {

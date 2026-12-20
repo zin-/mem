@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
@@ -11,8 +10,6 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 
 void main() {
-  // 秒。09:00 の繰り返し通知
-  const nineAmSeconds = 9 * 60 * 60;
   // 回。週の目標回数
   const weeklyTargetCount = 3;
 
@@ -128,10 +125,17 @@ void main() {
       expect(dueAt.shortText(formatTime), '9:00 AM');
     });
 
-    test('text is the time of at plus enabled n-day, weekdays, and after act',
+    Rate onceEveryDays(int days) => Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: days,
+          unit: TargetUnit.count,
+          amount: minimumNaturalAmount,
+          periodUnit: PeriodUnit.day,
+        );
+
+    test(
+        'text is the time of at plus n-day from rate, weekdays from routine, and after act',
         () {
-      // 秒。繰り返し通知の 8:00。表示する時刻は at の 9:00
-      const eightAmSeconds = 8 * 60 * 60;
       // 日。n 日ごとの間隔
       const everyTwoDays = 2;
       // 秒。act 開始の 1 時間後
@@ -141,49 +145,15 @@ void main() {
 
       expect(
         dueAt.text(
-          [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              eightAmSeconds,
-              '',
-            ),
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByNDay,
-              everyTwoDays,
-              '',
-            ),
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByDayOfWeek,
-              DateTime.monday,
-              '',
-            ),
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByDayOfWeek,
-              DateTime.sunday,
-              '',
-            ),
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByNDay,
-              null,
-              '',
-            ),
-            MemNotification.by(
-              1,
-              MemNotificationType.repeatByDayOfWeek,
-              null,
-              '',
-            ),
-          ],
           formatTime,
           formatEveryNDay,
           formatWeekday,
           sundayFirstWeekdays,
           buildAfterActStartedNotificationText,
+          rates: [onceEveryDays(everyTwoDays)],
+          routine: Routine.of(
+            weekdays: const {DateTime.monday, DateTime.sunday},
+          ),
           reminders: [
             Reminder.of(
               kind: ReminderKind.afterActStarted,
@@ -195,19 +165,12 @@ void main() {
       );
     });
 
-    test('text is only the time when notifications are disabled', () {
+    test('text is only the time when there is no n-day, weekday, or after act',
+        () {
       final dueAt = MemDueAt.from(todayAtNine)!;
 
       expect(
         dueAt.text(
-          [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              null,
-              '',
-            ),
-          ],
           formatTime,
           (nDay) => fail('no call'),
           (weekday) => fail('no call'),
@@ -218,78 +181,60 @@ void main() {
       );
     });
 
-    test('text is only the time when no breakdown is enabled', () {
+    test('text is only the time when the routine has a clock but no weekdays',
+        () {
       final dueAt = MemDueAt.from(todayAtNine)!;
 
       expect(
         dueAt.text(
-          [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              nineAmSeconds,
-              '',
-            ),
-          ],
           formatTime,
           (nDay) => fail('no call'),
           (weekday) => fail('no call'),
           sundayFirstWeekdays,
           (at) => fail('no call'),
+          routine: dailyRoutine,
         ),
         '9:00 AM',
       );
     });
 
-    test('text lists weekdays in weekdayOrder', () {
+    test('text lists routine weekdays in weekdayOrder', () {
       final dueAt = MemDueAt.from(todayAtNine)!;
-      final notifications = [
-        MemNotification.by(
-          1,
-          MemNotificationType.repeatByDayOfWeek,
-          DateTime.monday,
-          '',
-        ),
-        MemNotification.by(
-          1,
-          MemNotificationType.repeatByDayOfWeek,
-          DateTime.sunday,
-          '',
-        ),
-      ];
+      final routine = Routine.of(
+        weekdays: const {DateTime.monday, DateTime.sunday},
+      );
 
       expect(
         dueAt.text(
-          notifications,
           formatTime,
           (nDay) => fail('no call'),
           formatWeekday,
           sundayFirstWeekdays,
           (at) => fail('no call'),
+          routine: routine,
         ),
         '9:00 AM, Sun, Mon',
       );
       expect(
         dueAt.text(
-          notifications,
           formatTime,
           (nDay) => fail('no call'),
           formatWeekday,
           mondayFirstWeekdays,
           (at) => fail('no call'),
+          routine: routine,
         ),
         '9:00 AM, Mon, Sun',
       );
     });
 
-    test('text appends after act when that is the only enabled breakdown', () {
+    test('text appends after act when that is the only breakdown', () {
       // 秒。3600 未満なので、開始後の表示は 12:00 AM になる
       const twoSeconds = 2;
       final dueAt = MemDueAt.from(todayAtNine)!;
 
       expect(
         dueAt.text(
-          const [],
           formatTime,
           (nDay) => fail('no call'),
           (weekday) => fail('no call'),
@@ -323,33 +268,6 @@ void main() {
           endWhen: DateAndTime.from(monday),
           completionKind: ActKind.skipped,
         );
-
-    test('next time uses the routine clock', () {
-      expect(
-        MemDueAt.nextNotifyAt(
-          const [],
-          monday,
-          null,
-          routine: Routine.of(timeOfDay: routineClock),
-        ),
-        DateTime(2026, 12, 14, _routineHour),
-      );
-    });
-
-    test('next time moves to a weekday the routine includes', () {
-      expect(
-        MemDueAt.nextNotifyAt(
-          const [],
-          monday,
-          null,
-          routine: Routine.of(
-            timeOfDay: routineClock,
-            weekdays: const {DateTime.friday},
-          ),
-        ),
-        fridayAtNine,
-      );
-    });
 
     test('after a skip, a clock on every day moves to the next day', () {
       final skipped = skippedOnMonday();
@@ -727,6 +645,37 @@ void main() {
       );
     });
 
+    test(
+        'a crossed hour interval whose next day slot is already past stays settled',
+        () {
+      final endedAtElevenPm = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 22),
+        endWhen: DateAndTime(2026, 12, 14, 23),
+      );
+      // 時。終了の翌日で、間隔の終わり 5:00 より前。開始 0:00 の枠はもう過ぎている
+      const afterMidnightHour = 3;
+      final afterMidnight = DateTime(2026, 12, 15, afterMidnightHour);
+      final nextDayStart = DateTime(2026, 12, 16);
+
+      expect(
+        MemDueAt.of(
+          startOfToday: DateTime(2026, 12, 15),
+          now: afterMidnight,
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtElevenPm],
+          latestAct: endedAtElevenPm,
+        )?.at,
+        nextDayStart,
+      );
+    });
+
     test('an hour interval that crosses the logical day uses the next routine',
         () {
       final endedAtElevenPm = Act.by(
@@ -853,6 +802,33 @@ void main() {
           now: mondayBeforeClock,
         ),
         mondayAtNine,
+      );
+    });
+
+    test('an unmet hour count stays on the routine time', () {
+      final endedAtTen = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 9),
+        endWhen: DateAndTime(2026, 12, 14, 10),
+      );
+      // 回。1回では未達。間隔の窓には入っている
+      const twoTimes = 2;
+      final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: twoTimes,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtTen],
+          latestAct: endedAtTen,
+          now: afterEnd,
+        ),
+        tuesdayAtNine,
       );
     });
 

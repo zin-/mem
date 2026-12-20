@@ -1,12 +1,11 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -26,7 +25,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   final Iterable<Rate> rates;
   final Routine? routine;
   final Iterable<Reminder> reminders;
-  final List<MemNotificationEntity>? repeatedNotifications;
   final List<MemPrePostEntity>? memPrePosts;
   final Act? latestAct;
   final Act? scheduleAnchorAct;
@@ -68,7 +66,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     this.rates = const <Rate>[],
     this.routine,
     this.reminders = const <Reminder>[],
-    this.repeatedNotifications,
     this.memPrePosts,
     this.latestAct,
     this.scheduleAnchorAct,
@@ -106,8 +103,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     DateTime? now,
   }) {
     if (dueAt.isComputed) return this;
-    // 未取得の null を空として計算すると、通知なしになる
-    if (repeatedNotifications == null) return this;
     return updatedWith(
       dueAt: () => Lazy.of(
         dueAtFor(startOfToday, acts: acts, now: now),
@@ -116,10 +111,14 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   }
 
   DateAndTime? memListSectionDate(DateTime startOfToday) =>
-      computedDueAt?.sectionDate(startOfToday, _repeatedNotifications());
+      computedDueAt?.sectionDate(
+        startOfToday,
+        routine: routine,
+        rates: progressRates,
+      );
 
-  Iterable<MemNotification>? _repeatedNotifications() =>
-      repeatedNotifications?.map((notification) => notification.toDomain());
+  bool get hasRepeat =>
+      MemRepeat.of(routine: routine, rates: progressRates) != null;
 
   // rates が空のときは旧 target を 1 件の Rate として出す
   Iterable<Rate> get progressRates {
@@ -143,7 +142,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     Iterable<Rate> Function()? rates,
     Routine? Function()? routine,
     Iterable<Reminder> Function()? reminders,
-    List<MemNotificationEntity>? Function()? repeatedNotifications,
     List<MemPrePostEntity>? Function()? memPrePosts,
     Act? Function()? latestAct,
     Act? Function()? scheduleAnchorAct,
@@ -168,9 +166,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       rates: rates == null ? this.rates : rates(),
       routine: routine == null ? this.routine : routine(),
       reminders: reminders == null ? this.reminders : reminders(),
-      repeatedNotifications: repeatedNotifications == null
-          ? this.repeatedNotifications
-          : repeatedNotifications(),
       memPrePosts: memPrePosts == null ? this.memPrePosts : memPrePosts(),
       latestAct: latestAct == null ? this.latestAct : latestAct(),
       scheduleAnchorAct: scheduleAnchorAct == null
@@ -192,10 +187,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     final memItems = memItemsRaw == null
         ? null
         : List<MemItemEntity>.from(memItemsRaw as List);
-    final notifRaw = children['mem_repeated_notifications'];
-    final repeatedNotifications = notifRaw == null
-        ? null
-        : List<MemNotificationEntity>.from(notifRaw as List);
     final relRaw = children['mem_preposts'];
     final memPrePosts =
         relRaw == null ? null : List<MemPrePostEntity>.from(relRaw as List);
@@ -235,7 +226,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
       rates: rates,
       routine: routine,
       reminders: reminders,
-      repeatedNotifications: repeatedNotifications,
       memPrePosts: memPrePosts,
       latestAct: latestAct,
     );

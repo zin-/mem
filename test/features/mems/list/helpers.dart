@@ -50,27 +50,6 @@ SavedMemNotificationEntityV1 savedRepeatAtHourNotification({
   );
 }
 
-MemNotificationEntity repeatAtHourNotificationEntity({
-  required int id,
-  required int memId,
-  required int hour,
-  DateTime? fixedDate,
-}) =>
-    savedRepeatAtHourNotification(
-      id: id,
-      memId: memId,
-      hour: hour,
-      fixedDate: fixedDate,
-    ).toEntity();
-
-MemNotification repeatAtHourMemNotification(int memId, int hour) =>
-    MemNotification.by(
-      memId,
-      MemNotificationType.repeat,
-      hour * 60 * 60,
-      'repeat at $hour:00',
-    );
-
 MemEntity withSavedNotifications(
   MemEntity mem,
   Iterable<SavedMemNotificationEntityV1> notifications,
@@ -80,8 +59,7 @@ MemEntity withSavedNotifications(
       if (notification.value.memId == mem.id) notification.toEntity(),
   ];
   if (own.isEmpty) return mem;
-  final next = mem.updatedWith(repeatedNotifications: () => own);
-  if (next.routine != null) return next;
+  if (mem.routine != null) return mem;
   TimeOfDay? clock;
   final weekdays = <int>{};
   for (final notification in own) {
@@ -95,24 +73,8 @@ MemEntity withSavedNotifications(
     }
   }
   final routine = Routine.of(timeOfDay: clock, weekdays: weekdays);
-  if (routine == null) return next;
-  return next.updatedWith(routine: () => routine);
-}
-
-SavedMemNotificationEntityV1 savedAfterActStartedNotification({
-  required int id,
-  required int memId,
-  DateTime? fixedDate,
-}) {
-  final date = fixedDate ?? DateTime(2024, 10, 1);
-  return savedMemNotification(
-    id: id,
-    memId: memId,
-    type: MemNotificationType.afterActStarted,
-    message: 'after act started',
-    createdAt: date,
-    updatedAt: date,
-  );
+  if (routine == null) return mem;
+  return mem.updatedWith(routine: () => routine);
 }
 
 ProviderContainer loadMemListTestContainer({

@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -18,7 +16,6 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/framework/date_and_time/weekday.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/home_screen.dart';
 import 'package:mem/l10n/l10n.dart';
@@ -89,10 +86,6 @@ Future<void> _pumpHome(WidgetTester tester, List<MemEntity> mems) async {
           () => _FakePreference(),
         ),
         memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-        for (final mem in mems)
-          memNotificationsByMemIdProvider(mem.id).overrideWith(
-            (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-          ),
         habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
       ],
       child: MaterialApp(
@@ -145,14 +138,7 @@ void main() {
   final createdAt = DateTime(2024, 6, 1);
   // 一日の開始。開始だけがある期間の期限は、この日付に依存しない
   final dueAtStartOfToday = DateTime(2024, 6, 1, 9);
-  MemEntity withHeldDueAt(MemEntity mem) {
-    final ready = mem.repeatedNotifications == null
-        ? mem.updatedWith(
-            repeatedNotifications: () => const <MemNotificationEntity>[],
-          )
-        : mem;
-    return ready.withDueAt(dueAtStartOfToday);
-  }
+  MemEntity withHeldDueAt(MemEntity mem) => mem.withDueAt(dueAtStartOfToday);
 
   MemEntity at(int id, DateTime when) => withHeldDueAt(
         savedMem(
@@ -222,10 +208,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => memEntities),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
           ],
           child: MaterialApp(
@@ -292,10 +274,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => memEntities),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
           ],
           child: MaterialApp(
@@ -592,10 +570,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith(
               (ref) async => [
                 habitualMem(overdueEarly),
@@ -750,10 +724,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith(
               (ref) async => [
                 habitualMem(overdue),
@@ -830,10 +800,6 @@ void main() {
             ),
             preferenceProvider(habitualMemsCountKey).overrideWithValue(2),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith(
               (ref) async => [
                 habitualMem(overdue),
@@ -909,10 +875,6 @@ void main() {
               () => _FakePreference(),
             ),
             memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             habitualMemsProvider.overrideWith(
               (ref) async => [
                 habitualMem(
@@ -1052,10 +1014,6 @@ void main() {
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities(mems, renameOnReload: true),
             ),
-            for (final mem in mems)
-              memNotificationsByMemIdProvider(mem.id).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
             listPeriodCountByMemIdProvider.overrideWith((ref) async {
               periodCountBuilds += 1;
               final count = periodCountBuilds == 1

@@ -5,7 +5,6 @@ import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -53,21 +52,13 @@ class MemEntities extends _$MemEntities
             for (final mem in mems) _keepingRefreshedAct(mem, epochsAtStart),
           ]);
 
-          await loadRepeatedNotifications(mems.map((e) => e.id));
+          await _writeUncomputedDueAt(mems.map((e) => e.id));
           await _refreshParentMemIdsWithUndoneChildren();
         },
         {
           'archived': archived,
           'done': done,
         },
-      );
-
-  Future<void> loadRepeatedNotifications(Iterable<int> memIds) => v(
-        () async {
-          await _upsertRepeatedNotifications(await _entitiesFor(memIds));
-          await _writeUncomputedDueAt(memIds);
-        },
-        {'memIds': memIds},
       );
 
   Future<MemEntity?> loadByMemId(int memId) => v(
@@ -148,7 +139,6 @@ class MemEntities extends _$MemEntities
             final (
               (
                 _,
-                undoneRemovedMemNotifications,
                 undoneRemovedTarget,
                 undoneRemovedMemPrePosts,
                 undoneRemovedMemEntity,
@@ -157,9 +147,8 @@ class MemEntities extends _$MemEntities
             ) = await MemClient().save(
               removedMemDetail.$1,
               removedMemDetail.$2,
-              removedMemDetail.$3!,
+              removedMemDetail.$3,
               removedMemDetail.$4,
-              removedMemDetail.$5,
               // undo: true,
             );
 
@@ -219,49 +208,6 @@ class MemEntities extends _$MemEntities
           await _refreshParentMemIdsWithUndoneChildren();
         },
       );
-
-  Future<List<MemEntity>> _entitiesFor(Iterable<int> memIds) async {
-    final entities = <MemEntity>[];
-    for (final memId in memIds) {
-      final existing = _entity(memId);
-      if (existing != null) {
-        entities.add(existing);
-        continue;
-      }
-      final shipped = await _shipOne(
-        MemRepository(),
-        memId,
-        loadLatestAct: true,
-      );
-      if (shipped == null) continue;
-      entities.add(shipped);
-    }
-    return entities;
-  }
-
-  Future<void> _upsertRepeatedNotifications(
-    Iterable<MemEntity> entities,
-  ) async {
-    if (entities.isEmpty) return;
-    final missingIds = [
-      for (final entity in entities)
-        // ship が既に載せている。loadMemList は直後に同じ id を渡すので取り直さない
-        if (entity.repeatedNotifications == null) entity.id,
-    ];
-    final loaded = missingIds.isEmpty
-        ? const <int, List<MemNotificationEntity>>{}
-        : await MemRepository().repeatedNotificationsByMemId(missingIds);
-    upsert([
-      for (final entity in entities)
-        entity.repeatedNotifications == null
-            ? entity.updatedWith(
-                // 行が無い id は未取得の null と分ける
-                repeatedNotifications: () =>
-                    loaded[entity.id] ?? const <MemNotificationEntity>[],
-              )
-            : entity,
-    ]);
-  }
 
   Future<MemEntity?> _shipOne(
     MemRepository repository,
@@ -367,13 +313,12 @@ class MemEntities extends _$MemEntities
     );
   }
 
-  // 通知が未取得のあいだは書かない。計算済みは withDueAt が残す
+  // 計算済みは withDueAt が残す
   Future<void> _writeUncomputedDueAt(Iterable<int> memIds) async {
     final pending = [
       for (final id in memIds)
         if (_entity(id) case final entity?)
-          if (!entity.dueAt.isComputed && entity.repeatedNotifications != null)
-            entity,
+          if (!entity.dueAt.isComputed) entity,
     ];
     if (pending.isEmpty) return;
 
@@ -381,7 +326,7 @@ class MemEntities extends _$MemEntities
     final written = [
       for (final entity in pending)
         if (_entity(entity.id) case final latest?)
-          if (!latest.dueAt.isComputed && latest.repeatedNotifications != null)
+          if (!latest.dueAt.isComputed)
             latest.withDueAt(
               due.startOfToday,
               acts: due.acts[latest.id] ?? const [],
@@ -394,12 +339,12 @@ class MemEntities extends _$MemEntities
   // withDueAt は計算済みを残す。act のあとは取り直した回数で書き直す
   Future<void> _rewriteDueAt(int memId, int epoch) async {
     final entity = _entity(memId);
-    if (entity == null || entity.repeatedNotifications == null) return;
+    if (entity == null) return;
 
     final due = await _loadDueAt([entity]);
     if (_latestActEpoch(memId) != epoch) return;
     final latest = _entity(memId);
-    if (latest == null || latest.repeatedNotifications == null) return;
+    if (latest == null) return;
     upsert([
       latest.updatedWith(
         dueAt: () => Lazy.of(

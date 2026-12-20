@@ -63,10 +63,6 @@ class _MemNotificationText extends StatelessWidget {
             );
           }
 
-          final memNotifications = _mem.repeatedNotifications
-                  ?.map((notification) => notification.toDomain()) ??
-              const [];
-
           final dueAt = _mem.dueAtFor(
             DateTimeExt.startOfToday(_startOfDay),
             acts: _acts ?? const [],
@@ -93,12 +89,13 @@ class _MemNotificationText extends StatelessWidget {
           return Text(
             // TODO ここまでをまとめて1関数にした方がいい気がする
             dueAt.text(
-              memNotifications,
               (time) => time.format(context),
               everyNDay,
               (weekday) => weekdayLabel(localizations, locale, weekday),
               weekdaysInLocalizedOrder(localizations),
               l10n.afterActStartedNotificationText,
+              rates: _mem.progressRates,
+              routine: _mem.routine,
               reminders: _mem.reminders,
             ),
             style: TextStyle(

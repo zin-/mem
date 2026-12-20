@@ -4,6 +4,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/home/overdue_mems.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -11,21 +12,15 @@ import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
 import '../../../entity_factories.dart';
-import '../list/helpers.dart';
 
 void main() {
   final startOfToday = DateTime(2024, 10, 12, 9);
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
+  // 分。開始後 Reminder の経過。繰り返しではないので期限は付かない
+  const reminderMinutes = 15;
 
-  MemEntity held(MemEntity mem) {
-    final ready = mem.repeatedNotifications == null
-        ? mem.updatedWith(
-            repeatedNotifications: () => const [],
-          )
-        : mem;
-    return ready.withDueAt(startOfToday);
-  }
+  MemEntity held(MemEntity mem) => mem.withDueAt(startOfToday);
 
   MemEntity at(
     int id,
@@ -95,8 +90,11 @@ void main() {
         ids([
           plain(1),
           plain(2).updatedWith(
-            repeatedNotifications: () => [
-              savedAfterActStartedNotification(id: 1, memId: 2).toEntity(),
+            reminders: () => [
+              Reminder.of(
+                kind: ReminderKind.afterActStarted,
+                elapsed: const Duration(minutes: reminderMinutes),
+              )!,
             ],
           ),
           at(3, DateTime(2024, 10, 12, 11)),
@@ -179,9 +177,6 @@ void main() {
           routine: () => Routine.of(
             timeOfDay: const TimeOfDay(hour: 9, minute: 0),
           ),
-          repeatedNotifications: () => [
-            savedRepeatAtHourNotification(id: 1, memId: 1, hour: 9).toEntity(),
-          ],
         );
 
         expect(

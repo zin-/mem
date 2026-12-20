@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart';
 import 'package:mem/databases/migrations/version_8.dart';
+import 'package:mem/databases/migrations/version_9.dart'
+    show schemaVersionWithoutRepeatedNotifications;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/reminders/reminder.dart' show ReminderKind;
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
@@ -148,7 +150,8 @@ void main() {
 
       await _upgrade(db);
 
-      expect(db.schemaVersion, schemaVersionWithReminders);
+      // アプリの schema は 9 まで進んでいる。この onUpgrade は 7→8 だけを呼ぶ
+      expect(db.schemaVersion, schemaVersionWithoutRepeatedNotifications);
       final rows = await db.select(db.reminders).get();
       expect(rows, hasLength(2));
       _expectReminder(
@@ -184,6 +187,8 @@ void main() {
     'onDowngrade from 8 to 7 restores afterActStarted',
     () async {
       final db = AppDatabase.memory();
+      // 9 の onCreate は通知表を落とす。8 から戻す前の形に戻す
+      await Migrator(db).createAll();
       final createdAt = DateTime(2024, 12, 1, 8);
       final updatedAt = DateTime(2024, 12, 2, 9);
       final archivedAt = DateTime(2024, 12, 3, 10);

@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
@@ -6,13 +5,11 @@ import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/targets/target_repository.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 
@@ -24,7 +21,6 @@ class MemService {
   Future<
       (
         List<MemItemEntityV1>,
-        List<MemNotificationEntity>?,
         TargetEntityV1?,
         List<MemPrePostEntityV1>?,
         MemEntity,
@@ -32,7 +28,6 @@ class MemService {
     (
       MemViewData,
       List<MemItemEntityV1>,
-      List<MemNotificationEntityV1>?,
       TargetEntityV1?,
       List<MemPrePostEntityV1>?,
     ) memDetail, {
@@ -51,53 +46,6 @@ class MemService {
               mem.id,
               loadLatestAct: true,
             );
-          }
-
-          final memNotifications = memDetail.$3;
-          final replacingNotifications = <MemNotificationEntity>[];
-          final receivingNotifications = <MemNotification>[];
-          if (memNotifications != null) {
-            for (final notification in memNotifications
-                .where((e) => !e.value.isRepeatByDayOfWeek())) {
-              if (!notification.value.isEnabled()) continue;
-              if (notification is SavedMemNotificationEntityV1 && !undo) {
-                replacingNotifications.add(
-                  notification
-                      .updatedWith(
-                        (v) => MemNotification.by(
-                          mem.isSaved ? mem.id : v.memId,
-                          v.type,
-                          v.time,
-                          v.message,
-                        ),
-                      )
-                      .toEntity(),
-                );
-              } else {
-                receivingNotifications.add(
-                  MemNotification.by(
-                    mem.isSaved ? mem.id : notification.value.memId,
-                    notification.value.type,
-                    notification.value.time,
-                    notification.value.message,
-                  ),
-                );
-              }
-            }
-            for (final entry in memNotifications
-                .where((e) => e.value.isRepeatByDayOfWeek())
-                .groupListsBy((e) => e.value.time)
-                .entries) {
-              final dayOfWeek = entry.value.single.value;
-              receivingNotifications.add(
-                MemNotification.by(
-                  mem.isSaved ? mem.id : dayOfWeek.memId,
-                  dayOfWeek.type,
-                  dayOfWeek.time,
-                  dayOfWeek.message,
-                ),
-              );
-            }
           }
 
           final MemEntity savedMemEntity;
@@ -124,12 +72,8 @@ class MemService {
             savedMemEntity = await _memRepository.replace(
               entity.updatedWith(
                 items: replacing.isEmpty ? null : () => replacing,
-                repeatedNotifications: memNotifications == null
-                    ? null
-                    : () => replacingNotifications,
               ),
               receivingItems: receiving,
-              receivingNotifications: receivingNotifications,
               routine: routine,
               reminders: reminders,
             );
@@ -139,17 +83,13 @@ class MemService {
               items: [
                 for (final item in memDetail.$2) item.toDomain(),
               ],
-              repeatedNotifications: [
-                ...replacingNotifications.map((e) => e.toDomain()),
-                ...receivingNotifications,
-              ],
               routine: routine,
               reminders: reminders,
             );
           }
 
           SavedTargetEntityV1? savedTarget;
-          final target = memDetail.$4;
+          final target = memDetail.$3;
           if (target == null || target.value.value == 0) {
             await _targetRepository.waste(memId: savedMemEntity.id);
           } else if (target is SavedTargetEntityV1) {
@@ -183,7 +123,7 @@ class MemService {
             );
           }
 
-          final memPrePosts = memDetail.$5;
+          final memPrePosts = memDetail.$4;
           final returnMemPrePosts =
               List<SavedMemPrePostEntityV1?>.empty(growable: true);
           if (memPrePosts != null) {
@@ -221,7 +161,6 @@ class MemService {
             (savedMemEntity.items ?? const <MemItemEntity>[])
                 .map((e) => SavedMemItemEntityV1.fromEntityV2(e))
                 .toList(),
-            resultMem.repeatedNotifications,
             savedTarget,
             returnMemPrePosts.nonNulls.toList(growable: false),
             resultMem,
@@ -255,7 +194,6 @@ class MemService {
               [],
               null,
               null,
-              null,
             ),
           );
           await _actRepository.wastePausedAct(memId);
@@ -285,7 +223,6 @@ class MemService {
             (
               MemViewData.fromEntity(undoneMem),
               [],
-              null,
               null,
               null,
             ),

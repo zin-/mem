@@ -174,9 +174,8 @@ void main() {
     test('new mem returns inserted relation', () async {
       final target = await repository.receive(Mem(null, 't', null, null));
 
-      final (_, _, _, savedRelations, savedMem) = await MemService().save((
+      final (_, _, savedRelations, savedMem) = await MemService().save((
         MemViewData(Mem(null, 'new', null, null)),
-        [],
         [],
         null,
         [
@@ -213,9 +212,8 @@ void main() {
         )!,
       );
 
-      final (_, _, _, savedRelations, savedMem) = await MemService().save((
+      final (_, _, savedRelations, savedMem) = await MemService().save((
         MemViewData.fromEntity(source),
-        [],
         [],
         null,
         [edited],
@@ -243,9 +241,8 @@ void main() {
         prePost(other.id, target.id, 2),
       );
 
-      final (_, _, _, savedRelations, _) = await MemService().save((
+      final (_, _, savedRelations, _) = await MemService().save((
         MemViewData.fromEntity(source),
-        [],
         [],
         null,
         <MemPrePostEntityV1>[],
@@ -263,9 +260,8 @@ void main() {
         prePost(source.id, target.id, 5),
       );
 
-      final (_, _, _, savedRelations, _) = await MemService().save((
+      final (_, _, savedRelations, _) = await MemService().save((
         MemViewData.fromEntity(source),
-        [],
         [],
         null,
         null,

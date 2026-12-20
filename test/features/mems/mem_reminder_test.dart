@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Mem, Rate, Reminder, Routine;
+import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -64,13 +66,12 @@ void main() {
           <MemItemEntityV1>[],
           null,
           null,
-          null,
         ),
         reminders: reminders,
         rates: rates,
         routine: routine,
       ))
-          .$5;
+          .$4;
 
   MemViewData named(String name) => MemViewData(Mem(null, name, null, null));
 
@@ -218,5 +219,57 @@ void main() {
 
     expect(loaded.name, 'kept');
     expect(loaded.reminders, isEmpty);
+  });
+
+  test('saves rates, routine, and reminders without writing notification rows',
+      () async {
+    // 時と分。Routine の 9:30
+    const morningHour = 9;
+    const morningMinute = 30;
+    const morning = TimeOfDay(hour: morningHour, minute: morningMinute);
+    // 回。1 日 2 回
+    const twiceADay = 2;
+    const oneDay = 1;
+    const leftoverMessage = 'from leftover row';
+
+    final saved = await save(
+      named('habit'),
+      reminders: [afterStarted(elapsed, message: customMessage)],
+      rates: [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: oneDay,
+          unit: TargetUnit.count,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+      routine: () => Routine.of(timeOfDay: morning),
+    );
+    // 9 の onCreate は通知表を落とす。残行を置いて、保存がそれを見ないことを見る
+    await Migrator(db).createTable(db.memRepeatedNotifications);
+    await db.into(db.memRepeatedNotifications).insert(
+          MemRepeatedNotificationsCompanion.insert(
+            memId: saved.id,
+            type: MemNotificationType.repeat.name,
+            timeOfDaySeconds: morningHour * Duration.secondsPerHour,
+            message: leftoverMessage,
+            createdAt: DateTime(2024, 6, 1),
+          ),
+        );
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates.single.amount, twiceADay);
+    expect(reloaded.routine?.timeOfDay, morning);
+    expect(reloaded.reminders.single.message, customMessage);
+
+    final kept = await save(MemViewData.fromEntity(reloaded));
+    expect(kept.rates.single.amount, twiceADay);
+    expect(kept.routine?.timeOfDay, morning);
+    expect(kept.reminders.single.message, customMessage);
+
+    final leftover = await db.select(db.memRepeatedNotifications).get();
+    expect(leftover, hasLength(1));
+    expect(leftover.single.message, leftoverMessage);
   });
 }

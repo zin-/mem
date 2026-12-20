@@ -3,8 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/notifications/notification/type.dart';
@@ -30,7 +28,6 @@ void main() {
       NotificationClient.resetSingleton();
       ScheduleClient.resetSingleton();
       Singleton.reset<MemRepository>();
-      Singleton.reset<MemNotificationRepository>();
       client = NotificationClient();
     });
 
@@ -40,15 +37,14 @@ void main() {
       NotificationClient.resetSingleton();
       ScheduleClient.resetSingleton();
       Singleton.reset<MemRepository>();
-      Singleton.reset<MemNotificationRepository>();
       setOnTest(false);
     });
 
     Future<int> insertSkippedMemWithRepeatNotification() async {
       final now = DateTime(2024, 10, 12, 12);
       final memId = (await db.into(db.mems).insertReturning(
-            MemsCompanion.insert(name: 'm', createdAt: now),
-          ))
+                MemsCompanion.insert(name: 'm', createdAt: now),
+              ))
           .id;
       final finishStart = now.subtract(const Duration(days: 2));
       await db.into(db.acts).insert(
@@ -69,14 +65,6 @@ void main() {
               actKind: const Value('skipped'),
             ),
           );
-      await MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeatByNDay,
-          1,
-          'repeat',
-        ),
-      );
       return memId;
     }
 
@@ -95,8 +83,8 @@ void main() {
     test('show repeat consults schedule anchor via shouldNotify', () async {
       final now = DateTime.now();
       final memId = (await db.into(db.mems).insertReturning(
-            MemsCompanion.insert(name: 'm', createdAt: now),
-          ))
+                MemsCompanion.insert(name: 'm', createdAt: now),
+              ))
           .id;
       final activeStart = now.subtract(const Duration(days: 2));
       await db.into(db.acts).insert(
@@ -106,15 +94,6 @@ void main() {
               start: Value(activeStart),
             ),
           );
-      await MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeatByNDay,
-          7,
-          'repeat',
-        ),
-      );
-
       await client.show(NotificationType.repeat, memId);
     });
   });

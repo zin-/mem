@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem, Reminder;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/reminders/reminder.dart';
@@ -49,7 +48,6 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     scheduler = _RecordingAlarmScheduler();
     notifications = _RecordingNotifications();
     ScheduleClient(scheduler: scheduler);
@@ -65,11 +63,10 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     setOnTest(false);
   });
 
-  Future<int> saveMemWithReminderAndLeftoverRow() async {
+  Future<int> saveMemWithReminder() async {
     final saved = await MemRepository().receive(
       Mem(null, 'm', null, null),
       reminders: [
@@ -80,15 +77,21 @@ void main() {
         )!,
       ],
     );
-    await MemRepository().receiveRepeatedNotification(
-      MemNotification.by(
-        saved.id,
-        MemNotificationType.afterActStarted,
-        _leftoverSeconds,
-        _leftoverMessage,
-      ),
-    );
     return saved.id;
+  }
+
+  Future<int> saveMemWithReminderAndLeftoverRow() async {
+    final memId = await saveMemWithReminder();
+    await db.into(db.memRepeatedNotifications).insert(
+          MemRepeatedNotificationsCompanion.insert(
+            memId: memId,
+            type: MemNotificationType.afterActStarted.name,
+            timeOfDaySeconds: _leftoverSeconds,
+            message: _leftoverMessage,
+            createdAt: DateTime.now(),
+          ),
+        );
+    return memId;
   }
 
   test('startActNotifications schedules afterActStarted from the reminder',
@@ -109,6 +112,39 @@ void main() {
 
   test('shows the reminder message for afterActStarted', () async {
     final memId = await saveMemWithReminderAndLeftoverRow();
+
+    await client.show(NotificationType.afterActStarted, memId);
+
+    final shown = notifications.received.singleWhere(
+      (notification) =>
+          notification.key == afterActStartedNotificationId(memId),
+    );
+    expect(shown.body, _reminderMessage);
+  });
+
+  test(
+      'startActNotifications schedules afterActStarted from the reminder when the table is absent',
+      () async {
+    final memId = await saveMemWithReminder();
+    await db.customStatement('DROP TABLE mem_repeated_notifications');
+    final before = DateTime.now();
+
+    await client.startActNotifications(memId);
+
+    final after = DateTime.now();
+    final startAt = scheduler.alarms[afterActStartedNotificationId(memId)];
+    final earliest = before.add(const Duration(minutes: _elapsedMinutes));
+    final latest = after.add(const Duration(minutes: _elapsedMinutes));
+    expect(startAt, isNotNull);
+    expect(startAt!.isBefore(earliest), isFalse);
+    expect(startAt.isAfter(latest), isFalse);
+  });
+
+  test(
+      'shows the reminder message for afterActStarted when the table is absent',
+      () async {
+    final memId = await saveMemWithReminder();
+    await db.customStatement('DROP TABLE mem_repeated_notifications');
 
     await client.show(NotificationType.afterActStarted, memId);
 

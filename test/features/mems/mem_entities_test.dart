@@ -7,8 +7,6 @@ import 'package:mem/databases/database.dart'
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mem_parents/mem_parent.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/states.dart';
@@ -57,7 +55,6 @@ void main() {
       notificationClient: notifications,
     );
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     Singleton.reset<TargetRepository>();
     Singleton.override<DriftDatabaseAccessor>(
       DriftDatabaseAccessor.withDatabase(AppDatabase.memory()),
@@ -71,7 +68,6 @@ void main() {
     MemService.resetSingleton();
     await DriftRepository.close();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     Singleton.reset<TargetRepository>();
   });
 
@@ -413,14 +409,6 @@ void main() {
           periodUnit: PeriodUnit.day,
         ),
       ],
-    );
-    await MemRepository().receiveRepeatedNotification(
-      MemNotification.by(
-        saved.id,
-        MemNotificationType.repeat,
-        notifyHour * Duration.secondsPerHour,
-        'repeat at 09:00',
-      ),
     );
     await MemRepository().replaceRoutine(
       saved.id,
