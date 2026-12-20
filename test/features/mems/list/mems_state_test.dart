@@ -720,6 +720,38 @@ void main() {
       expect(container.read(memEntitiesProvider), isEmpty);
     });
 
+    test('refreshLatestActForMem does not rewrite dueAt after the mem is gone',
+        () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      final shipped = savedMem(
+        id: memId,
+        name: 'm',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      );
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+      when(query.fetchByMemIds(any, any))
+          .thenAnswer((_) async => <ActEntity>[]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      container.listen(memEntitiesProvider, (_, next) {
+        if (next.any((mem) => mem.id == memId)) {
+          notifier.remove([memId]);
+        }
+      });
+
+      await notifier.refreshLatestActForMem(memId);
+
+      expect(container.read(memEntitiesProvider), isEmpty);
+      verifyNever(query.fetchByMemIds(any, any));
+    });
+
     test('refreshLatestActForMem writes dueAt without notification rows',
         () async {
       const memId = 1;

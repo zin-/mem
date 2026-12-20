@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../entity_factories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
@@ -160,6 +163,51 @@ void main() {
     await container.read(saveMem(memId));
 
     expect(container.read(parentMemIdsWithUndoneChildrenProvider), {memId});
+  });
+
+  test('returns nextNotifyAt without writing state when disposed during save',
+      () async {
+    const memId = 1;
+    final mem = savedMem(id: memId, name: 'Test mem');
+    final nextNotifyAt = DateTime(2024, 6, 1, 10, 0);
+    final saveStarted = Completer<void>();
+    final saveResult = Completer<
+        (
+          (
+            List<MemItemEntityV1>,
+            TargetEntityV1?,
+            List<MemPrePostEntityV1>?,
+            MemEntity
+          ),
+          DateTime?
+        )>();
+
+    when(mockMemClient.save(
+      any,
+      any,
+      any,
+      any,
+      rates: anyNamed('rates'),
+    )).thenAnswer((_) {
+      saveStarted.complete();
+      return saveResult.future;
+    });
+
+    final container = containerForMem(memId, mem);
+    final pending = container.read(saveMem(memId));
+    await saveStarted.future;
+    container.dispose();
+    saveResult.complete((
+      (
+        <MemItemEntityV1>[],
+        null,
+        null,
+        mem,
+      ),
+      nextNotifyAt,
+    ));
+
+    expect(await pending, nextNotifyAt);
   });
 
   group('saveMem period', () {
