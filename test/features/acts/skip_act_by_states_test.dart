@@ -14,6 +14,7 @@ import 'package:mem/framework/notifications/notification_client.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 @GenerateMocks([NotificationClient])
 import 'skip_act_by_states_test.mocks.dart';
@@ -26,6 +27,7 @@ void main() {
 
     setUp(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
       setOnTest(true);
       db = AppDatabase.memory();
       await Migrator(db).createAll();
