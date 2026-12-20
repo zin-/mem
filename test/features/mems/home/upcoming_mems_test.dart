@@ -22,14 +22,7 @@ void main() {
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
 
-  MemEntity held(MemEntity mem) {
-    final ready = mem.repeatedNotifications == null
-        ? mem.updatedWith(
-            repeatedNotifications: () => const [],
-          )
-        : mem;
-    return ready.withDueAt(startOfToday);
-  }
+  MemEntity held(MemEntity mem) => mem.withDueAt(startOfToday);
 
   MemEntity at(
     int id,

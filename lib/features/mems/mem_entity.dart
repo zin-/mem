@@ -106,8 +106,6 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     DateTime? now,
   }) {
     if (dueAt.isComputed) return this;
-    // 未取得の null を空として計算すると、通知なしになる
-    if (repeatedNotifications == null) return this;
     return updatedWith(
       dueAt: () => Lazy.of(
         dueAtFor(startOfToday, acts: acts, now: now),

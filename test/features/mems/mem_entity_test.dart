@@ -213,9 +213,7 @@ void main() {
       expect(noDue.dueAt, Lazy<MemDueAt?>.of(null));
     });
 
-    test(
-        'computes dueAt when notifications, start of today, and period count are present',
-        () {
+    test('computes dueAt without waiting for notification rows', () {
       // 一日の開始。期間の始まりより後なので、期限は終わりになる
       final startOfToday = DateTime(2024, 10, 12, 9);
       final period = DateAndTimePeriod(
@@ -225,6 +223,7 @@ void main() {
       final createdAt = DateTime(2024, 10, 1);
 
       MemEntity entity({
+        DateAndTimePeriod? memPeriod,
         List<MemNotificationEntity>? repeatedNotifications,
         Lazy<MemDueAt?> dueAt = const Lazy<MemDueAt?>.uncomputed(),
       }) =>
@@ -232,7 +231,7 @@ void main() {
             1,
             'm',
             null,
-            period,
+            memPeriod,
             null,
             createdAt,
             null,
@@ -248,24 +247,21 @@ void main() {
         return dueAt.value?.at;
       }
 
-      final loaded = entity(repeatedNotifications: const []);
-      expect(loaded.dueAt, Lazy<MemDueAt?>.uncomputed());
+      final unloaded = entity(memPeriod: period);
+      expect(unloaded.dueAt, Lazy<MemDueAt?>.uncomputed());
+      expect(unloaded.repeatedNotifications, isNull);
 
-      expect(
-        entity().withDueAt(startOfToday).dueAt,
-        Lazy<MemDueAt?>.uncomputed(),
-      );
-
-      final computed = loaded.withDueAt(startOfToday);
+      final computed = unloaded.withDueAt(startOfToday);
       expect(atOf(computed), DateTime(2024, 10, 15, 14, 30));
+      expect(computed.repeatedNotifications, isNull);
+
+      final noSchedule = entity().withDueAt(startOfToday);
+      expect(noSchedule.dueAt, Lazy<MemDueAt?>.of(null));
 
       // 時刻。あとから計算しても、渡した計算済みの期限を残す
       final held = Lazy<MemDueAt?>.of(MemDueAt.from(DateTime(2024, 10, 12, 9)));
       expect(
-        entity(
-          repeatedNotifications: const [],
-          dueAt: held,
-        ).withDueAt(startOfToday).dueAt,
+        entity(memPeriod: period, dueAt: held).withDueAt(startOfToday).dueAt,
         held,
       );
     });

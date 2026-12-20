@@ -898,6 +898,65 @@ void main() {
 
     tearDown(Singleton.reset<ActQueryService>);
 
+    test('loadMemList writes dueAt before notification rows are loaded',
+        () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      final now = DateTime.now();
+      // 時。一日の開始より後なので、期間の終わりが期限になる
+      const dueHour = 18;
+      final dueAt = DateTime(now.year, now.month, now.day, dueHour);
+      final mem = savedMem(
+        id: memId,
+        name: 'period',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+        notifyOn: DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 1)),
+        endOn: dueAt,
+        endAt: dueAt,
+      );
+      final notifications =
+          Completer<Map<int, List<MemNotificationEntity>>>();
+      // 秒。通知の取得が終わらないあいだに期限が載ることを待つ上限
+      const waitSeconds = 1;
+      // ミリ秒。期限の計算待ちを短く区切る
+      const pollMs = 10;
+
+      when(mockMemRepository.ship(
+        id: anyNamed('id'),
+        archived: anyNamed('archived'),
+        done: anyNamed('done'),
+        loadLatestAct: anyNamed('loadLatestAct'),
+      )).thenAnswer((_) async => [mem]);
+      when(mockMemRepository.repeatedNotificationsByMemId(any))
+          .thenAnswer((_) => notifications.future);
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async => <ActEntity>[]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      addTearDown(() {
+        if (!notifications.isCompleted) notifications.complete({});
+      });
+      final notifier = container.read(memEntitiesProvider.notifier);
+      final loadCall = notifier.loadMemList();
+
+      final deadline = DateTime.now().add(const Duration(seconds: waitSeconds));
+      while (true) {
+        final cached = container.read(memEntitiesProvider);
+        if (cached.isNotEmpty && cached.single.dueAt.isComputed) break;
+        if (DateTime.now().isAfter(deadline)) break;
+        await Future<void>.delayed(const Duration(milliseconds: pollMs));
+      }
+
+      final cached = container.read(memEntitiesProvider).single;
+      expect(cached.repeatedNotifications, isNull);
+      expect(cached.computedDueAt?.at, dueAt);
+
+      notifications.complete({});
+      await loadCall;
+    });
+
     test('loadRepeatedNotifications does not bring back a removed mem',
         () async {
       const memId = 1;
@@ -963,49 +1022,39 @@ void main() {
       expect(container.read(memEntitiesProvider), isEmpty);
     });
 
-    test(
-        'refreshLatestActForMem does not rewrite dueAt after notifications were cleared',
+    test('refreshLatestActForMem writes dueAt without notification rows',
         () async {
       const memId = 1;
-      // 時。通知があれば期限を書き直す対象になる。このテストは時刻そのものを見ない
-      const notifyHour = 9;
       final fixedDate = DateTime(2024, 10, 1);
+      final now = DateTime.now();
+      // 時。一日の開始より後なので、期間の終わりが期限になる
+      const dueHour = 18;
+      final dueAt = DateTime(now.year, now.month, now.day, dueHour);
       final shipped = savedMem(
         id: memId,
-        name: 'm',
+        name: 'period',
         createdAt: fixedDate,
         updatedAt: fixedDate,
-      ).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: memId,
-            hour: notifyHour,
-            fixedDate: fixedDate,
-          ),
-        ],
+        notifyOn: DateTime(now.year, now.month, now.day)
+            .subtract(const Duration(days: 1)),
+        endOn: dueAt,
+        endAt: dueAt,
       );
       when(mockMemRepository.ship(
         id: memId,
         loadLatestAct: true,
       )).thenAnswer((_) async => [shipped]);
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async => <ActEntity>[]);
 
       final container = loadMemListTestContainer();
       addTearDown(container.dispose);
       final notifier = container.read(memEntitiesProvider.notifier);
-      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
-        final current = container.read(memEntitiesProvider).single;
-        notifier.upsert([
-          current.updatedWith(repeatedNotifications: () => null),
-        ]);
-        return <ActEntity>[];
-      });
 
       await notifier.refreshLatestActForMem(memId);
 
       final cached = container.read(memEntitiesProvider).single;
       expect(cached.repeatedNotifications, isNull);
-      expect(cached.dueAt.isComputed, isFalse);
+      expect(cached.computedDueAt?.at, dueAt);
     });
 
     test(

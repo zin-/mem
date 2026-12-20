@@ -53,6 +53,7 @@ class MemEntities extends _$MemEntities
             for (final mem in mems) _keepingRefreshedAct(mem, epochsAtStart),
           ]);
 
+          await _writeUncomputedDueAt(mems.map((e) => e.id));
           await loadRepeatedNotifications(mems.map((e) => e.id));
           await _refreshParentMemIdsWithUndoneChildren();
         },
@@ -367,13 +368,12 @@ class MemEntities extends _$MemEntities
     );
   }
 
-  // 通知が未取得のあいだは書かない。計算済みは withDueAt が残す
+  // 計算済みは withDueAt が残す
   Future<void> _writeUncomputedDueAt(Iterable<int> memIds) async {
     final pending = [
       for (final id in memIds)
         if (_entity(id) case final entity?)
-          if (!entity.dueAt.isComputed && entity.repeatedNotifications != null)
-            entity,
+          if (!entity.dueAt.isComputed) entity,
     ];
     if (pending.isEmpty) return;
 
@@ -381,7 +381,7 @@ class MemEntities extends _$MemEntities
     final written = [
       for (final entity in pending)
         if (_entity(entity.id) case final latest?)
-          if (!latest.dueAt.isComputed && latest.repeatedNotifications != null)
+          if (!latest.dueAt.isComputed)
             latest.withDueAt(
               due.startOfToday,
               acts: due.acts[latest.id] ?? const [],
@@ -394,12 +394,12 @@ class MemEntities extends _$MemEntities
   // withDueAt は計算済みを残す。act のあとは取り直した回数で書き直す
   Future<void> _rewriteDueAt(int memId, int epoch) async {
     final entity = _entity(memId);
-    if (entity == null || entity.repeatedNotifications == null) return;
+    if (entity == null) return;
 
     final due = await _loadDueAt([entity]);
     if (_latestActEpoch(memId) != epoch) return;
     final latest = _entity(memId);
-    if (latest == null || latest.repeatedNotifications == null) return;
+    if (latest == null) return;
     upsert([
       latest.updatedWith(
         dueAt: () => Lazy.of(
