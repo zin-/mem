@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/acts/counter/act_counter_client.dart';
+import 'features/acts/ui_act_sync.dart';
 import 'application.dart';
 import 'framework/date_and_time/date_and_time.dart';
 import 'features/logger/log_service.dart';
@@ -32,8 +33,11 @@ Future<void> _runApplication({
 
         if (initialPath != null ||
             await NotificationRepository().ship() == false) {
+          final container = uiProviderContainer ?? ProviderContainer();
+          holdUiProviderContainer(container);
           return runApp(
-            ProviderScope(
+            UncontrolledProviderScope(
+              container: container,
               // observers: [DebugObserver()],
               child: MemApplication(
                 initialPath: initialPath,
@@ -71,6 +75,7 @@ Future<void> onNotificationResponseReceived(dynamic details) async {
                     (e) => e.id == actionId,
                   )
                   .onTapped(memId);
+              await reloadActsFromDatabase(memId: memId);
             }
           },
           {
