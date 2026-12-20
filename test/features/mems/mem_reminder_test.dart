@@ -262,13 +262,11 @@ void main() {
     expect(reloaded.rates.single.amount, twiceADay);
     expect(reloaded.routine?.timeOfDay, morning);
     expect(reloaded.reminders.single.message, customMessage);
-    expect(reloaded.repeatedNotifications, isNull);
 
     final kept = await save(MemViewData.fromEntity(reloaded));
     expect(kept.rates.single.amount, twiceADay);
     expect(kept.routine?.timeOfDay, morning);
     expect(kept.reminders.single.message, customMessage);
-    expect(kept.repeatedNotifications, isNull);
 
     final leftover = await db.select(db.memRepeatedNotifications).get();
     expect(leftover, hasLength(1));

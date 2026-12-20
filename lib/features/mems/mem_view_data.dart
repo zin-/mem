@@ -61,7 +61,6 @@ class MemViewData with EntityV1<Mem> implements Identifiable<int> {
         target: null,
         latestAct: value.latestAct,
         scheduleAnchorAct: value.scheduleAnchorAct,
-        repeatedNotifications: null,
         memPrePosts: null,
       );
 

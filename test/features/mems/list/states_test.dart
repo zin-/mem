@@ -170,25 +170,11 @@ void main() {
       // 時。再計算すると当日 10 時になり、載っている翌日より前に出る
       const afterStartOfDay = 10;
       final earlier = finishedMem(id: 2).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: 2,
-            hour: beforeStartOfDay,
-          ),
-        ],
         dueAt: () => Lazy.of(
           MemDueAt.from(DateTime(2024, 10, 12, beforeStartOfDay)),
         ),
       );
       final later = finishedMem(id: 1).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 2,
-            memId: 1,
-            hour: afterStartOfDay,
-          ),
-        ],
         dueAt: () => Lazy.of(
           MemDueAt.from(DateTime(2024, 10, 13, afterStartOfDay)),
         ),

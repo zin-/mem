@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_view.dart';
 import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -56,21 +54,6 @@ MemEntity _mem({
       rates: () => rates,
       routine: () => routine,
     );
-
-List<MemNotificationEntity> _enabledRepeatRow() {
-  final now = DateTime.now();
-  return [
-    savedMemNotification(
-      id: 1,
-      memId: _memId,
-      type: MemNotificationType.repeat,
-      timeOfDaySeconds: _routineHour * Duration.secondsPerHour,
-      message: 'Repeat',
-      createdAt: now,
-      updatedAt: now,
-    ).toEntity(),
-  ];
-}
 
 Future<void> _pump(WidgetTester tester, MemEntity mem) async {
   final now = DateTime.now();
@@ -217,18 +200,6 @@ void main() {
         tester,
         _mem(
           period: DateAndTimePeriod(start: DateAndTime.now()),
-        ),
-      );
-
-      _expectAdd(tester);
-    });
-
-    testWidgets('shows add when only a notification row is present',
-        (tester) async {
-      await _pump(
-        tester,
-        _mem().updatedWith(
-          repeatedNotifications: _enabledRepeatRow,
         ),
       );
 

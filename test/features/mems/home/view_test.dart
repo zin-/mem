@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -139,14 +138,7 @@ void main() {
   final createdAt = DateTime(2024, 6, 1);
   // 一日の開始。開始だけがある期間の期限は、この日付に依存しない
   final dueAtStartOfToday = DateTime(2024, 6, 1, 9);
-  MemEntity withHeldDueAt(MemEntity mem) {
-    final ready = mem.repeatedNotifications == null
-        ? mem.updatedWith(
-            repeatedNotifications: () => const <MemNotificationEntity>[],
-          )
-        : mem;
-    return ready.withDueAt(dueAtStartOfToday);
-  }
+  MemEntity withHeldDueAt(MemEntity mem) => mem.withDueAt(dueAtStartOfToday);
 
   MemEntity at(int id, DateTime when) => withHeldDueAt(
         savedMem(

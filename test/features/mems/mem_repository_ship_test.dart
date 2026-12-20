@@ -158,7 +158,6 @@ void main() {
         );
 
     final loaded = await repository.shipById(mem.id);
-    expect(loaded.repeatedNotifications, isNull);
     expect(loaded.routine?.timeOfDay, morning);
     expect(loaded.rates.single.amount, twiceADay);
     expect(
@@ -207,7 +206,6 @@ void main() {
 
     final loaded = await repository.shipById(mem.id);
     expect(loaded.name, 'habit');
-    expect(loaded.repeatedNotifications, isNull);
     expect(loaded.routine?.timeOfDay, morning);
     expect(loaded.rates.single.amount, twiceADay);
     expect(

@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mems/list/item/view.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/list/widget.dart';
@@ -82,18 +80,6 @@ MemEntity _savedMem(int id, String name) => savedMem(
       updatedAt: DateTime(2024, 1, id),
     );
 
-SavedMemNotificationEntityV1 _savedRepeatAtHour(int id, int memId, int hour) {
-  final now = DateTime(2024, 6, 1, 12, 0);
-  return savedMemNotification(
-      id: id,
-      memId: memId,
-      type: MemNotificationType.repeat,
-      timeOfDaySeconds: hour * 60 * 60,
-      message: 'Repeat',
-      createdAt: now,
-      updatedAt: now);
-}
-
 MemEntity _savedMemWithActiveAct(int id, String name) => savedMem(
       id: id,
       name: name,
@@ -154,12 +140,10 @@ void main() {
       testWidgets(
           'sticky header uses previous day when repeat time is before start-of-day',
           (tester) async {
-        final notification = _savedRepeatAtHour(301, 1, 8);
         // 一日の開始。8 時の繰り返しはこれより前なので、載せる期限は翌日の 8 時になる
         final startOfToday = DateTime(2024, 10, 12, 9);
         final saved = _savedMem(1, 'Repeat before 9')
             .updatedWith(
-              repeatedNotifications: () => [notification.toEntity()],
               routine: () => Routine.of(
                 timeOfDay: const TimeOfDay(hour: 8, minute: 0),
               ),

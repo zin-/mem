@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/act_query_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/singleton.dart';
@@ -691,7 +690,6 @@ void main() {
       await notifier.loadMemList();
 
       final cached = container.read(memEntitiesProvider).single;
-      expect(cached.repeatedNotifications, isNull);
       expect(cached.computedDueAt?.at, dueAt);
     });
 
@@ -703,8 +701,6 @@ void main() {
         name: 'm',
         createdAt: fixedDate,
         updatedAt: fixedDate,
-      ).updatedWith(
-        repeatedNotifications: () => const <MemNotificationEntity>[],
       );
       when(mockMemRepository.ship(
         id: memId,
@@ -756,7 +752,6 @@ void main() {
       await notifier.refreshLatestActForMem(memId);
 
       final cached = container.read(memEntitiesProvider).single;
-      expect(cached.repeatedNotifications, isNull);
       expect(cached.computedDueAt?.at, dueAt);
     });
 
@@ -764,10 +759,8 @@ void main() {
         'refreshLatestActForMem keeps the newer dueAt when an older rewrite finishes later',
         () async {
       const memId = 1;
-      // 時。一日の開始。9:00 の通知は同じ日の見出しになる
+      // 時。一日の開始
       const startHour = 0;
-      // 時。一日の開始より後。未達はこの時刻、達成すると翌日の同じ時刻
-      const notifyHour = 9;
       // 回。0 では未達のまま今日、この回数で達成になり翌日になる
       const dailyTargetCount = 2;
       // 時。今日の開始より後。基準の act があると、達成した期限は翌日になる
@@ -796,14 +789,6 @@ void main() {
             unit: TargetUnit.count,
             amount: dailyTargetCount,
             periodUnit: PeriodUnit.day,
-          ),
-        ],
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: memId,
-            hour: notifyHour,
-            fixedDate: fixedDate,
           ),
         ],
       );

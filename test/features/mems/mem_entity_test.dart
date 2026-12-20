@@ -5,8 +5,6 @@ import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
@@ -224,7 +222,6 @@ void main() {
 
       MemEntity entity({
         DateAndTimePeriod? memPeriod,
-        List<MemNotificationEntity>? repeatedNotifications,
         Lazy<MemDueAt?> dueAt = const Lazy<MemDueAt?>.uncomputed(),
       }) =>
           MemEntity(
@@ -237,7 +234,6 @@ void main() {
             null,
             null,
             target: null,
-            repeatedNotifications: repeatedNotifications,
             dueAt: dueAt,
           );
 
@@ -249,11 +245,9 @@ void main() {
 
       final unloaded = entity(memPeriod: period);
       expect(unloaded.dueAt, Lazy<MemDueAt?>.uncomputed());
-      expect(unloaded.repeatedNotifications, isNull);
 
       final computed = unloaded.withDueAt(startOfToday);
       expect(atOf(computed), DateTime(2024, 10, 15, 14, 30));
-      expect(computed.repeatedNotifications, isNull);
 
       final noSchedule = entity().withDueAt(startOfToday);
       expect(noSchedule.dueAt, Lazy<MemDueAt?>.of(null));
@@ -309,18 +303,6 @@ void main() {
             MemItemEntity(2, MemItemType.memo, 'item', 1, DateTime(2024, 3, 1),
                 null, null),
           ],
-          'mem_repeated_notifications': [
-            MemNotificationEntity(
-              2,
-              MemNotificationType.repeat,
-              600,
-              'n',
-              2,
-              DateTime(2024, 3, 1),
-              null,
-              null,
-            ),
-          ],
           'mem_preposts': [
             MemPrePostEntity(
               2,
@@ -347,7 +329,6 @@ void main() {
 
       expect(mem.name, 'tuple');
       expect(mem.items, hasLength(1));
-      expect(mem.repeatedNotifications, hasLength(1));
       expect(mem.memPrePosts, hasLength(1));
       expect(mem.latestAct, isNotNull);
       expect(mem.period, isNotNull);
@@ -356,7 +337,6 @@ void main() {
       final changed = mem.updatedWith(
         update: (m) => Mem(m.id, 'changed', m.doneAt, m.period),
         items: () => [],
-        repeatedNotifications: () => [],
         memPrePosts: () => [],
         latestAct: () => null,
         updatedAt: () => DateTime(2024, 3, 10),
@@ -364,7 +344,6 @@ void main() {
       );
       expect(changed.name, 'changed');
       expect(changed.items, isEmpty);
-      expect(changed.repeatedNotifications, isEmpty);
       expect(changed.memPrePosts, isEmpty);
       expect(changed.latestAct, isNull);
       expect(changed.updatedAt, DateTime(2024, 3, 10));

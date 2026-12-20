@@ -138,7 +138,6 @@ MemEntity _memWithNotification(
     );
   }
   return savedMemFromDomain(mem).updatedWith(
-    repeatedNotifications: () => [notification.toEntity()],
     target: target == null ? null : () => target,
     rates: rates.isEmpty ? null : () => rates,
     routine: () => Routine.of(timeOfDay: clock),
@@ -550,29 +549,6 @@ void main() {
 
         expectDoneableIcons();
       });
-
-      testWidgets('keeps the checkbox when only a notification row is present',
-          (tester) async {
-        final now = DateTime.now();
-        final notification = savedMemNotification(
-          id: 1,
-          memId: memId,
-          type: MemNotificationType.repeat,
-          timeOfDaySeconds: routineHour * Duration.secondsPerHour,
-          message: 'Repeat',
-          createdAt: now,
-          updatedAt: now,
-        );
-
-        await pumpEntity(
-          tester,
-          savedMemFromDomain(baseMem).updatedWith(
-            repeatedNotifications: () => [notification.toEntity()],
-          ),
-        );
-
-        expectDoneableIcons();
-      });
     });
 
     testWidgets('displays notification icon when notifications exist',
@@ -614,16 +590,6 @@ void main() {
         (tester) async {
       // 時。entity に載せる繰り返し時刻
       const entityNotifyHour = 9;
-      final now = DateTime.now();
-      final notification = savedMemNotification(
-        id: 1,
-        memId: memId,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: entityNotifyHour * Duration.secondsPerHour,
-        message: 'Repeat',
-        createdAt: now,
-        updatedAt: now,
-      );
 
       await tester.pumpWidget(
         ProviderScope(
@@ -631,7 +597,6 @@ void main() {
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
-                  repeatedNotifications: () => [notification.toEntity()],
                   routine: () => Routine.of(
                     timeOfDay: const TimeOfDay(
                       hour: entityNotifyHour,
@@ -670,22 +635,6 @@ void main() {
       const notifyHour = 9;
       // 日。2日ごと
       const everyNDays = 2;
-      final now = DateTime.now();
-
-      SavedMemNotificationEntityV1 notification({
-        required int id,
-        required MemNotificationType type,
-        required int time,
-      }) =>
-          savedMemNotification(
-            id: id,
-            memId: memId,
-            type: type,
-            timeOfDaySeconds: time,
-            message: type.name,
-            createdAt: now,
-            updatedAt: now,
-          );
 
       await tester.pumpWidget(
         ProviderScope(
@@ -693,28 +642,6 @@ void main() {
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
-                  repeatedNotifications: () => [
-                    notification(
-                      id: 1,
-                      type: MemNotificationType.repeatByDayOfWeek,
-                      time: DateTime.monday,
-                    ).toEntity(),
-                    notification(
-                      id: 2,
-                      type: MemNotificationType.repeatByDayOfWeek,
-                      time: DateTime.sunday,
-                    ).toEntity(),
-                    notification(
-                      id: 3,
-                      type: MemNotificationType.repeatByNDay,
-                      time: everyNDays,
-                    ).toEntity(),
-                    notification(
-                      id: 4,
-                      type: MemNotificationType.repeat,
-                      time: notifyHour * Duration.secondsPerHour,
-                    ).toEntity(),
-                  ],
                   routine: () => Routine.of(
                     timeOfDay: const TimeOfDay(hour: notifyHour, minute: 0),
                     weekdays: const {DateTime.monday, DateTime.sunday},
