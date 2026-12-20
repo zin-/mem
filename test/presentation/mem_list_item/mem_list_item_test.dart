@@ -26,6 +26,7 @@ import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_done_checkbox.dart';
 import 'package:mem/features/mems/mem_name.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -418,6 +419,172 @@ void main() {
       expect(find.byType(LiveElapsedTimeText), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget);
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    });
+
+    group('repeat status', () {
+      // 時。Routine の繰り返し時刻
+      const routineHour = 9;
+      // 回。1 日の回数。all 以外の Rate
+      const dailyAmount = 1;
+      // 回。一生の目標。全期間の Rate
+      const lifetimeAmount = 1;
+      // 分。開始後 Reminder の経過。繰り返しではない
+      const reminderMinutes = 15;
+
+      Future<void> pumpEntity(
+        WidgetTester tester,
+        MemEntity entity, {
+        Mem? mem,
+      }) async {
+        final shown = mem ?? entity.toDomain();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              memEntitiesProvider.overrideWith(
+                () => _FakeMemEntities([entity]),
+              ),
+              preferenceProvider(startOfDayKey)
+                  .overrideWith(() => _FakeStartOfDay()),
+              listPeriodCountByMemIdProvider.overrideWith(
+                (ref) async => <int, int>{},
+              ),
+              actsByMemIdAndPeriodProvider.overrideWith(
+                (ref, args) async => const [],
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MemListItemView(shown),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      void expectNotifiedIcons() {
+        expect(find.byIcon(Icons.stop), findsOneWidget);
+        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+        expect(find.byType(MemDoneCheckbox), findsNothing);
+      }
+
+      void expectDoneableIcons() {
+        expect(find.byType(MemDoneCheckbox), findsOneWidget);
+        expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+        expect(find.byIcon(Icons.stop), findsNothing);
+      }
+
+      testWidgets('shows skip and start when a routine is present',
+          (tester) async {
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(baseMem).updatedWith(
+            routine: () => Routine.of(
+              timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
+            ),
+          ),
+        );
+
+        expectNotifiedIcons();
+      });
+
+      testWidgets('shows skip and start when a rate other than all is present',
+          (tester) async {
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(baseMem).updatedWith(
+            rates: () => [
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: dailyAmount,
+                unit: TargetUnit.count,
+                amount: dailyAmount,
+                periodUnit: PeriodUnit.day,
+              ),
+            ],
+          ),
+        );
+
+        expectNotifiedIcons();
+      });
+
+      testWidgets('keeps the checkbox when only a reminder is present',
+          (tester) async {
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(baseMem).updatedWith(
+            reminders: () => [
+              Reminder.of(
+                kind: ReminderKind.afterActStarted,
+                elapsed: const Duration(minutes: reminderMinutes),
+              )!,
+            ],
+          ),
+        );
+
+        expectDoneableIcons();
+      });
+
+      testWidgets('keeps the checkbox when only an all-period rate is present',
+          (tester) async {
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(baseMem).updatedWith(
+            rates: () => [
+              Rate(
+                type: TargetType.equalTo,
+                periodUnitCount: lifetimeAmount,
+                unit: TargetUnit.count,
+                amount: null,
+                periodUnit: PeriodUnit.all,
+              ),
+            ],
+          ),
+        );
+
+        expectDoneableIcons();
+      });
+
+      testWidgets('keeps the checkbox when only a period is present',
+          (tester) async {
+        final memWithPeriod = Mem(
+          memId,
+          'Mem with Period',
+          null,
+          DateAndTimePeriod(start: DateAndTime.now()),
+        );
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(memWithPeriod),
+          mem: memWithPeriod,
+        );
+
+        expectDoneableIcons();
+      });
+
+      testWidgets(
+          'keeps the checkbox when only a notification row is present',
+          (tester) async {
+        final now = DateTime.now();
+        final notification = savedMemNotification(
+          id: 1,
+          memId: memId,
+          type: MemNotificationType.repeat,
+          timeOfDaySeconds: routineHour * Duration.secondsPerHour,
+          message: 'Repeat',
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        await pumpEntity(
+          tester,
+          savedMemFromDomain(baseMem).updatedWith(
+            repeatedNotifications: () => [notification.toEntity()],
+          ),
+        );
+
+        expectDoneableIcons();
+      });
     });
 
     testWidgets('displays notification icon when notifications exist',

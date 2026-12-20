@@ -5,10 +5,10 @@ enum MemStatus {
 
   static MemStatus of({
     required bool isDone,
-    required bool hasEnabledNotifications,
+    required bool hasRepeat,
     required bool hasUndoneChildren,
   }) {
-    if (hasEnabledNotifications) {
+    if (hasRepeat) {
       return MemStatus.notified;
     }
     if (hasUndoneChildren && !isDone) {

@@ -159,18 +159,18 @@ class Mem {
       );
 
   MemStatus status({
-    required bool hasEnabledNotifications,
+    required bool hasRepeat,
     required bool hasUndoneChildren,
   }) =>
       v(
         () => MemStatus.of(
           isDone: isDone,
-          hasEnabledNotifications: hasEnabledNotifications,
+          hasRepeat: hasRepeat,
           hasUndoneChildren: hasUndoneChildren,
         ),
         {
           'this': this,
-          'hasEnabledNotifications': hasEnabledNotifications,
+          'hasRepeat': hasRepeat,
           'hasUndoneChildren': hasUndoneChildren,
         },
       );
