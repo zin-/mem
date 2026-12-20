@@ -142,6 +142,9 @@ void main() {
         ),
       ],
     );
+    // 9 の onCreate は通知表を落とす。残行を置いて、ship がそれを載せないことを見る
+    await Migrator(repository.driftDb)
+        .createTable(repository.driftDb.memRepeatedNotifications);
     await repository.driftDb
         .into(repository.driftDb.memRepeatedNotifications)
         .insert(
@@ -200,7 +203,7 @@ void main() {
       ],
     );
     await repository.driftDb
-        .customStatement('DROP TABLE mem_repeated_notifications');
+        .customStatement('DROP TABLE IF EXISTS mem_repeated_notifications');
 
     final loaded = await repository.shipById(mem.id);
     expect(loaded.name, 'habit');

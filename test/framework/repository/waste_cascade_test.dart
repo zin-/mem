@@ -4,6 +4,7 @@ import 'package:mem/databases/database.dart' hide Mem;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/framework/date_and_time/period.dart';
+import 'package:mem/features/reminders/reminder.dart' show ReminderKind;
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -85,6 +86,50 @@ void main() {
       expect(await db.select(db.memRepeatedNotifications).get(), isEmpty);
       expect(await db.select(db.targets).get(), isEmpty);
       expect(await db.select(db.memPrePosts).get(), isEmpty);
+    });
+
+    test(
+        'deletes rates, routines, and reminders after repeated notifications have been dropped',
+        () async {
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+      final now = DateTime.now();
+      final mem = await db.into(db.mems).insertReturning(
+            MemsCompanion.insert(name: 'm', createdAt: now),
+          );
+      await db.into(db.rates).insert(
+            RatesCompanion.insert(
+              memId: mem.id,
+              type: TargetType.equalTo.name,
+              unit: TargetUnit.count.name,
+              amount: 1,
+              periodUnitCount: const Value(1),
+              periodUnit: Value(PeriodUnit.day.name),
+              createdAt: now,
+            ),
+          );
+      await db.into(db.routines).insert(
+            RoutinesCompanion.insert(
+              memId: mem.id,
+              createdAt: now,
+            ),
+          );
+      await db.into(db.reminders).insert(
+            RemindersCompanion.insert(
+              memId: mem.id,
+              kind: ReminderKind.afterActStarted.name,
+              // 秒。開始から 15 分。表が無くても子行は消える
+              seconds: Duration(minutes: 15).inSeconds,
+              message: 'Still going?',
+              createdAt: now,
+            ),
+          );
+
+      await MemRepository().waste(id: mem.id);
+
+      expect(await db.select(db.mems).get(), isEmpty);
+      expect(await db.select(db.rates).get(), isEmpty);
+      expect(await db.select(db.routines).get(), isEmpty);
+      expect(await db.select(db.reminders).get(), isEmpty);
     });
 
     test('deletes rates after targets have been dropped', () async {

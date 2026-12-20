@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Mem, Rate, Reminder, Routine;
@@ -245,6 +246,8 @@ void main() {
       ],
       routine: () => Routine.of(timeOfDay: morning),
     );
+    // 9 の onCreate は通知表を落とす。残行を置いて、保存がそれを見ないことを見る
+    await Migrator(db).createTable(db.memRepeatedNotifications);
     await db.into(db.memRepeatedNotifications).insert(
           MemRepeatedNotificationsCompanion.insert(
             memId: saved.id,
