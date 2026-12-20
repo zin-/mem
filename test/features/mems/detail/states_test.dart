@@ -298,6 +298,46 @@ void main() {
         container.read(memItemsByMemIdProvider(memId)).single.value.value,
         'typing',
       );
+    });
+
+    test('does not copy saved items onto a draft that already has two rows',
+        () async {
+      const memId = 1;
+      final shipped = MemItemEntity(
+        memId,
+        MemItemType.memo,
+        'shipped',
+        10,
+        DateTime(2024, 6, 1),
+        DateTime(2024, 6, 1),
+        null,
+      );
+      whenShip(
+        id: memId,
+        mems: [
+          savedMem(id: memId, name: 'loaded').updatedWith(
+            items: () => [shipped],
+          ),
+        ],
+      );
+
+      final container = containerFor();
+      addTearDown(container.dispose);
+
+      final sub = container.listen(memItemsByMemIdProvider(memId), (_, __) {});
+      addTearDown(sub.close);
+
+      container.read(memItemsByMemIdProvider(memId).notifier).updatedBy([
+        MemItemEntityV1(MemItem(memId, MemItemType.memo, '')),
+        MemItemEntityV1(MemItem(memId, MemItemType.memo, 'second')),
+      ]);
+
+      await container.pump();
+
+      expect(
+        container.read(memItemsByMemIdProvider(memId)).map((item) => item.value.value),
+        ['', 'second'],
+      );
       expect(
         container.read(memEntitiesProvider).single.items!.single.value,
         'shipped',

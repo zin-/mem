@@ -881,6 +881,128 @@ void main() {
       expect(reached?.at, isNot(missed?.at));
       expect(cached.computedDueAt?.at, reached?.at);
     });
+
+    test('refreshLatestActForMem drops a ship that finished after a newer refresh',
+        () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      // 時。終了より前なので、先の refresh が返す act は進行中のまま
+      const startedHour = 8;
+      // 時。開始の1時間後なので、後の refresh が返す act は終了済み
+      const endedHour = 9;
+      final stale = savedMem(
+        id: memId,
+        name: 'stale',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+        latestAct: ActiveAct(
+          memId,
+          DateAndTime(2024, 10, 1, startedHour),
+        ),
+      );
+      final newer = savedMem(
+        id: memId,
+        name: 'newer',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+        latestAct: FinishedAct(
+          memId,
+          DateAndTime(2024, 10, 1, startedHour),
+          DateAndTime(2024, 10, 1, endedHour),
+          actKind: ActKind.finished,
+        ),
+      );
+      final firstShip = Completer<List<MemEntity>>();
+      var shipCalls = 0;
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) {
+        shipCalls += 1;
+        if (shipCalls == 1) return firstShip.future;
+        return Future.value([newer]);
+      });
+      when(query.fetchByMemIds(any, any))
+          .thenAnswer((_) async => <ActEntity>[]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+
+      final first = notifier.refreshLatestActForMem(memId);
+      await notifier.refreshLatestActForMem(memId);
+      firstShip.complete([stale]);
+      await first;
+
+      final cached = container.read(memEntitiesProvider).single;
+      expect(cached.name, 'newer');
+      expect(cached.latestAct, isA<FinishedAct>());
+    });
+
+    test('loadByMemId keeps the shipped act when refresh left no cached mem',
+        () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      final shipped = savedMem(
+        id: memId,
+        name: 'shipped',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      );
+      final byIdResponse = Completer<List<MemEntity>>();
+      var shipCalls = 0;
+      when(mockMemRepository.ship(
+        id: memId,
+        loadLatestAct: true,
+      )).thenAnswer((_) {
+        shipCalls += 1;
+        if (shipCalls == 1) return byIdResponse.future;
+        return Future.value([shipped]);
+      });
+      when(query.fetchByMemIds(any, any))
+          .thenAnswer((_) async => <ActEntity>[]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+
+      final load = notifier.loadByMemId(memId);
+      await notifier.refreshLatestActForMem(memId);
+      notifier.remove([memId]);
+      byIdResponse.complete([shipped]);
+      await load;
+
+      expect(container.read(memEntitiesProvider).single.name, 'shipped');
+    });
+
+    test('loadMemList does not write dueAt after the pending mem is gone',
+        () async {
+      const memId = 1;
+      final fixedDate = DateTime(2024, 10, 1);
+      final shipped = savedMem(
+        id: memId,
+        name: 'm',
+        createdAt: fixedDate,
+        updatedAt: fixedDate,
+      );
+      when(mockMemRepository.ship(
+        archived: false,
+        done: false,
+        loadLatestAct: true,
+      )).thenAnswer((_) async => [shipped]);
+
+      final container = loadMemListTestContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(memEntitiesProvider.notifier);
+      when(query.fetchByMemIds(any, any)).thenAnswer((_) async {
+        notifier.remove([memId]);
+        return <ActEntity>[];
+      });
+
+      await notifier.loadMemList(archived: false, done: false);
+
+      expect(container.read(memEntitiesProvider), isEmpty);
+    });
   });
 
   test('reading memEntitiesProvider does not ship', () async {

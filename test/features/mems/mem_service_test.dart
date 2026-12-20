@@ -243,6 +243,49 @@ void main() {
         verifyNever(mockTargetRepository.receive(any));
         expect(saved.target, isNull);
       });
+
+      test('replace updates a saved target', () async {
+        const testMemId = 1;
+        final existing = savedMem(
+          id: testMemId,
+          name: 'Test Mem',
+          createdAt: DateTime.now(),
+        );
+        final savedTarget = TargetEntity(
+          testMemId,
+          TargetType.equalTo,
+          TargetUnit.count,
+          10,
+          Period.aDay,
+          1,
+          DateTime.now(),
+          null,
+          null,
+        );
+        when(mockMemRepository.shipById(
+          testMemId,
+          loadLatestAct: true,
+        )).thenAnswer((_) async => existing);
+        when(mockMemRepository.replace(
+          any,
+          receivingItems: anyNamed('receivingItems'),
+          routine: anyNamed('routine'),
+          reminders: anyNamed('reminders'),
+        )).thenAnswer((_) async => existing);
+        when(mockTargetRepository.replace(any))
+            .thenAnswer((_) async => savedTarget);
+
+        final saved = (await memService.save((
+          MemViewData.fromEntity(existing),
+          <MemItemEntityV1>[],
+          SavedTargetEntityV1.fromEntityV2(savedTarget),
+          null,
+        )))
+            .$4;
+
+        verify(mockTargetRepository.replace(any)).called(1);
+        expect(saved.target?.value, 10);
+      });
     });
   });
 }

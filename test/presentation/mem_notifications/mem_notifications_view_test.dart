@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
+import 'package:mem/features/mem_notifications/mem_notifications_page.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_view.dart';
+import 'package:mem/features/mems/states.dart';
+import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -73,6 +76,9 @@ Future<void> _pump(WidgetTester tester, MemEntity mem) async {
           () => _FakePreference(),
         ),
         memEntitiesProvider.overrideWithValue([mem]),
+        memByMemIdProvider(_memId).overrideWith(
+          (ref) => ValueStateNotifier<MemEntity?>(mem),
+        ),
         if (period?.start != null && period?.end != null)
           actsByMemIdAndPeriodProvider(mem.id, period!.start!, period.end!)
               .overrideWith((ref) => Future.value(const <Act>[])),
@@ -204,6 +210,16 @@ void main() {
       );
 
       _expectAdd(tester);
+    });
+
+    testWidgets('opens the notifications page from the trailing button',
+        (tester) async {
+      await _pump(tester, _mem());
+
+      await tester.tap(find.byIcon(Icons.notification_add));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MemNotificationsPage), findsOneWidget);
     });
   });
 }

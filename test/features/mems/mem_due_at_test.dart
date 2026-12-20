@@ -645,6 +645,37 @@ void main() {
       );
     });
 
+    test(
+        'a crossed hour interval whose next day slot is already past stays settled',
+        () {
+      final endedAtElevenPm = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 22),
+        endWhen: DateAndTime(2026, 12, 14, 23),
+      );
+      // 時。終了の翌日で、間隔の終わり 5:00 より前。開始 0:00 の枠はもう過ぎている
+      const afterMidnightHour = 3;
+      final afterMidnight = DateTime(2026, 12, 15, afterMidnightHour);
+      final nextDayStart = DateTime(2026, 12, 16);
+
+      expect(
+        MemDueAt.of(
+          startOfToday: DateTime(2026, 12, 15),
+          now: afterMidnight,
+          rates: [
+            countRate(
+              amount: oneTime,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtElevenPm],
+          latestAct: endedAtElevenPm,
+        )?.at,
+        nextDayStart,
+      );
+    });
+
     test('an hour interval that crosses the logical day uses the next routine',
         () {
       final endedAtElevenPm = Act.by(
@@ -771,6 +802,33 @@ void main() {
           now: mondayBeforeClock,
         ),
         mondayAtNine,
+      );
+    });
+
+    test('an unmet hour count stays on the routine time', () {
+      final endedAtTen = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 14, 9),
+        endWhen: DateAndTime(2026, 12, 14, 10),
+      );
+      // 回。1回では未達。間隔の窓には入っている
+      const twoTimes = 2;
+      final afterEnd = DateTime(2026, 12, 14, 10, 30);
+
+      expect(
+        dueAt(
+          rates: [
+            countRate(
+              amount: twoTimes,
+              periodUnit: PeriodUnit.hour,
+              periodUnitCount: sixHours,
+            ),
+          ],
+          acts: [endedAtTen],
+          latestAct: endedAtTen,
+          now: afterEnd,
+        ),
+        tuesdayAtNine,
       );
     });
 

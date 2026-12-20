@@ -156,6 +156,15 @@ void main() {
       expect(await db.select(db.rates).get(), isEmpty);
     });
 
+    test('does nothing when no mem ids are given', () async {
+      // 存在しない id。waste は子行の対象が空になる
+      const missingMemId = 99;
+
+      await MemRepository().waste(id: missingMemId);
+
+      expect(await db.select(db.mems).get(), isEmpty);
+    });
+
     test('deletes routines with the mem', () async {
       final now = DateTime.now();
       final mem = await db.into(db.mems).insertReturning(

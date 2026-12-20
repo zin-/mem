@@ -170,7 +170,7 @@ class MemDueAt {
       scheduleAnchorAct: scheduleAnchorAct,
     );
     return MemDueAt._(
-      _laterOf(_periodAtValue(period, startOfToday), derived) ?? derived,
+      _laterOf(_periodAtValue(period, startOfToday), derived),
     );
   }
 
@@ -404,10 +404,9 @@ class MemDueAt {
               : period?.start ?? period?.end
           : null;
 
-  static DateTime? _laterOf(DateTime? a, DateTime? b) => v(
+  static DateTime _laterOf(DateTime? a, DateTime b) => v(
         () {
           if (a == null) return b;
-          if (b == null) return a;
           return a.compareTo(b) > 0 ? a : b;
         },
         {

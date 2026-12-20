@@ -307,6 +307,17 @@ void main() {
       expect(updated.value.period?.end, newEnd);
     });
 
+    test('MemViewData toEntity uses now when createdAt is omitted', () {
+      final before = DateTime.now();
+      final entity = MemViewData(
+        Mem(1, 'm', null, null),
+      ).toEntity();
+      final after = DateTime.now();
+
+      expect(entity.createdAt.isBefore(before), isFalse);
+      expect(entity.createdAt.isAfter(after), isFalse);
+    });
+
     test('fromTuple with children and updatedWith fields', () {
       final mem = MemEntity.fromTuple(
         _FakeMemRow(
