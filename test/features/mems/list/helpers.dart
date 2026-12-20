@@ -50,14 +50,6 @@ SavedMemNotificationEntityV1 savedRepeatAtHourNotification({
   );
 }
 
-MemNotification repeatAtHourMemNotification(int memId, int hour) =>
-    MemNotification.by(
-      memId,
-      MemNotificationType.repeat,
-      hour * 60 * 60,
-      'repeat at $hour:00',
-    );
-
 MemEntity withSavedNotifications(
   MemEntity mem,
   Iterable<SavedMemNotificationEntityV1> notifications,

@@ -6,7 +6,6 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_status.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/notifications/notification/type.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -64,8 +63,7 @@ class Mem {
       );
 
   DateAndTime? memListSectionDate(
-    DateTime startOfToday,
-    Iterable<MemNotification>? memNotifications, {
+    DateTime startOfToday, {
     Iterable<Rate> rates = const [],
     Iterable<Act> acts = const [],
     Routine? routine,
