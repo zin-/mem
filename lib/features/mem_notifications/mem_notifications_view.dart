@@ -1,11 +1,12 @@
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/l10n/l10n.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_text.dart';
-import 'package:mem/features/mems/detail/states.dart';
+import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/transitions.dart';
+import 'package:mem/features/targets/rate.dart';
 import 'package:mem/values/colors.dart';
 import 'package:mem/values/durations.dart';
 
@@ -20,12 +21,18 @@ class MemNotificationsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
-        () => _MemNotificationsView(
-          _memId,
-          ref
-              .watch(memNotificationsByMemIdProvider(_memId))
-              .map((e) => e.value),
-        ),
+        () {
+          final mem = ref.watch(
+            memEntitiesProvider.select(
+              (mems) => mems.singleWhereOrNull((entity) => entity.id == _memId),
+            ),
+          );
+          final rates = mem?.progressRates ?? const <Rate>[];
+          final hasSource = mem?.routine != null ||
+              rates.any((rate) => rate.periodUnit != PeriodUnit.all) ||
+              (mem?.reminders.isNotEmpty ?? false);
+          return _MemNotificationsView(_memId, hasSource);
+        },
         {
           '_memId': _memId,
         },
@@ -34,11 +41,11 @@ class MemNotificationsView extends ConsumerWidget {
 
 class _MemNotificationsView extends StatelessWidget {
   final int? _memId;
-  final Iterable<MemNotification> _memNotifications;
+  final bool _hasSource;
 
   const _MemNotificationsView(
     this._memId,
-    this._memNotifications,
+    this._hasSource,
   ) : super(
           key: keyMemNotificationsView,
         );
@@ -47,13 +54,12 @@ class _MemNotificationsView extends StatelessWidget {
   Widget build(BuildContext context) => v(
         () {
           final l10n = buildL10n(context);
-          final enables = _memNotifications.where((e) => e.isEnabled());
 
           return ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               Icons.notifications,
-              color: enables.isEmpty ? secondaryGreyColor : null,
+              color: _hasSource ? null : secondaryGreyColor,
             ),
             title: MemNotificationText(_memId),
             trailing: IconButton(
@@ -69,17 +75,15 @@ class _MemNotificationsView extends StatelessWidget {
                 ),
               ),
               icon: Icon(
-                enables.isEmpty ? Icons.notification_add : Icons.edit,
+                _hasSource ? Icons.edit : Icons.notification_add,
               ),
-              tooltip: enables.isEmpty
-                  ? l10n.addNotification
-                  : l10n.editNotification,
+              tooltip: _hasSource ? l10n.editNotification : l10n.addNotification,
             ),
           );
         },
         {
           '_memId': _memId,
-          '_memNotifications': _memNotifications,
+          '_hasSource': _hasSource,
         },
       );
 }
