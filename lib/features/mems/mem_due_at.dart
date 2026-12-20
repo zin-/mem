@@ -6,6 +6,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/rate_window.dart';
 import 'package:mem/features/targets/target.dart';
@@ -41,35 +42,38 @@ class MemDueAt {
       formatTime(TimeOfDay.fromDateTime(at));
 
   String text(
-    Iterable<MemNotification> notifications,
     String Function(TimeOfDay time) formatTime,
     String Function(int nDay) formatEveryNDay,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText, {
+    Iterable<Rate> rates = const [],
+    Routine? routine,
     Iterable<Reminder> reminders = const [],
   }) =>
       _text(
-        notifications,
         formatTime,
         formatEveryNDay,
         formatWeekday,
         weekdayOrder,
         buildAfterActStartedNotificationText,
+        rates,
+        routine,
         reminders,
       );
 
   String _text(
-    Iterable<MemNotification> notifications,
     String Function(TimeOfDay time) formatTime,
     String Function(int nDay) formatEveryNDay,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
+    Iterable<Rate> rates,
+    Routine? routine,
     Iterable<Reminder> reminders,
   ) {
     final oneLine = _oneLine(
-      notifications,
+      routine,
       formatWeekday,
       weekdayOrder,
       buildAfterActStartedNotificationText,
@@ -77,10 +81,9 @@ class MemDueAt {
       reminders,
     );
     final parts = <String>[shortText(formatTime)];
-    for (final notification in notifications) {
-      if (notification.isEnabled() && notification.isRepeatByNDay()) {
-        parts.add(formatEveryNDay(notification.time!));
-      }
+    final everyNDays = NotifyRate.of(rates).everyNDays;
+    if (everyNDays != null) {
+      parts.add(formatEveryNDay(everyNDays));
     }
     if (oneLine != null) {
       parts.add(oneLine);
@@ -89,7 +92,7 @@ class MemDueAt {
   }
 
   static String? _oneLine(
-    Iterable<MemNotification> memNotifications,
+    Routine? routine,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
     String Function(String at) buildAfterActStartedNotificationText,
@@ -98,18 +101,15 @@ class MemDueAt {
   ) =>
       v(
         () {
-          final enables =
-              memNotifications.where((element) => element.isEnabled());
-          final repeatByDayOfWeeks =
-              enables.where((element) => element.isRepeatByDayOfWeek());
+          final weekdays = routine?.weekdays ?? const <int>{};
           final afterActStarted = reminders.singleWhereOrNull(
             (reminder) => reminder.kind == ReminderKind.afterActStarted,
           );
 
           final text = [
-            if (repeatByDayOfWeeks.isNotEmpty)
+            if (weekdays.isNotEmpty)
               _oneLineRepeatByDaysOfWeek(
-                repeatByDayOfWeeks,
+                weekdays,
                 formatWeekday,
                 weekdayOrder,
               ),
@@ -124,26 +124,21 @@ class MemDueAt {
           return text.isEmpty ? null : text;
         },
         {
-          'memNotifications': memNotifications,
+          'routine': routine,
           'reminders': reminders,
         },
       );
 
   static String _oneLineRepeatByDaysOfWeek(
-    Iterable<MemNotification> repeatByDayOfWeeks,
+    Set<int> weekdays,
     String Function(int weekday) formatWeekday,
     List<int> weekdayOrder,
   ) =>
       v(
-        () {
-          final selected = repeatByDayOfWeeks.map((e) => e.time!).toSet();
-          return weekdayOrder
-              .where(selected.contains)
-              .map(formatWeekday)
-              .join(", ");
-        },
+        () =>
+            weekdayOrder.where(weekdays.contains).map(formatWeekday).join(", "),
         {
-          'repeatByDayOfWeeks': repeatByDayOfWeeks,
+          'weekdays': weekdays,
         },
       );
 

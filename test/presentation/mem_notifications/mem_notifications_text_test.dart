@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/acts_by_mem_id_and_day.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_text.dart';
 import 'package:mem/features/mems/list/list_acts_period.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
@@ -58,48 +56,21 @@ class _FakePreference extends Preference<TimeOfDay> {
   TimeOfDay build(PreferenceKey<TimeOfDay> key) => _startOfDay;
 }
 
-SavedMemNotificationEntityV1 _notification({
-  required int id,
-  required MemNotificationType type,
-  required int time,
-}) {
-  final now = DateTime.now();
-  return savedMemNotification(
-    id: id,
-    memId: _memId,
-    type: type,
-    timeOfDaySeconds: time,
-    message: type.name,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
+Rate _onceEveryDays(int days) => Rate(
+      type: TargetType.equalTo,
+      periodUnitCount: days,
+      unit: TargetUnit.count,
+      amount: minimumNaturalAmount,
+      periodUnit: PeriodUnit.day,
+    );
 
-Routine? _routineOf(List<SavedMemNotificationEntityV1> notifications) {
-  TimeOfDay? clock;
-  final weekdays = <int>{};
-  for (final notification in notifications) {
-    final domain = notification.value;
-    if (!domain.isEnabled()) continue;
-    if (domain.isRepeated() && domain.time != null) {
-      clock = TimeOfDay(
-        hour: domain.time! ~/ Duration.secondsPerHour,
-        minute: (domain.time! % Duration.secondsPerHour) ~/
-            Duration.secondsPerMinute,
-      );
-    }
-    if (domain.isRepeatByDayOfWeek() && domain.time != null) {
-      weekdays.add(domain.time!);
-    }
-  }
-  return Routine.of(timeOfDay: clock, weekdays: weekdays);
-}
+Routine _clockAt(TimeOfDay time) => Routine.of(timeOfDay: time)!;
 
 MemEntity _mem({
-  List<SavedMemNotificationEntityV1> notifications = const [],
   Iterable<Reminder> reminders = const [],
   Target? target,
   Iterable<Rate> rates = const [],
+  Routine? routine,
   Act? latestAct,
   DateAndTimePeriod? period,
 }) =>
@@ -109,13 +80,10 @@ MemEntity _mem({
       latestAct: latestAct,
     ).updatedWith(
       update: period == null ? null : (mem) => mem.withPeriod(period),
-      repeatedNotifications: () => [
-        for (final notification in notifications) notification.toEntity(),
-      ],
       reminders: () => reminders,
       target: target == null ? null : () => target,
       rates: rates.isEmpty ? null : () => rates,
-      routine: () => _routineOf(notifications),
+      routine: routine == null ? null : () => routine,
     );
 
 MemDueAt? _dueAt(MemEntity mem, {Iterable<Act> acts = const []}) =>
@@ -137,12 +105,13 @@ String _line(WidgetTester tester, MemEntity mem, MemDueAt dueAt) {
   final localizations = MaterialLocalizations.of(context);
   final locale = Localizations.localeOf(context);
   return dueAt.text(
-    mem.repeatedNotifications!.map((notification) => notification.toDomain()),
     (time) => time.format(context),
     (nDay) => _everyNDay(l10n, nDay),
     (weekday) => weekdayLabel(localizations, locale, weekday),
     weekdaysInLocalizedOrder(localizations),
     l10n.afterActStartedNotificationText,
+    rates: mem.progressRates,
+    routine: mem.routine,
     reminders: mem.reminders,
   );
 }
@@ -222,19 +191,6 @@ Target _dailyCountWithInterval() => Target(
       secondsAfterLastAct: _intervalHours * Duration.secondsPerHour,
     );
 
-SavedMemNotificationEntityV1 _repeatAt(TimeOfDay time) => _notification(
-      id: 1,
-      type: MemNotificationType.repeat,
-      time: time.hour * Duration.secondsPerHour +
-          time.minute * Duration.secondsPerMinute,
-    );
-
-SavedMemNotificationEntityV1 _everyNDays() => _notification(
-      id: 2,
-      type: MemNotificationType.repeatByNDay,
-      time: _everyTwoDays,
-    );
-
 TimeOfDay _passedToday(DateTime now) {
   final start = DateTime(now.year, now.month, now.day);
   final passed = now.subtract(const Duration(minutes: _minutesAgo));
@@ -254,18 +210,9 @@ void main() {
     testWidgets('formats weekdays and after-act time from the due time',
         (tester) async {
       final mem = _mem(
-        notifications: [
-          _notification(
-            id: 1,
-            type: MemNotificationType.repeatByDayOfWeek,
-            time: DateTime.monday,
-          ),
-          _notification(
-            id: 2,
-            type: MemNotificationType.repeatByDayOfWeek,
-            time: DateTime.sunday,
-          ),
-        ],
+        routine: Routine.of(
+          weekdays: const {DateTime.monday, DateTime.sunday},
+        ),
         reminders: [
           Reminder.of(
             kind: ReminderKind.afterActStarted,
@@ -290,17 +237,14 @@ void main() {
     });
 
     testWidgets(
-        'shows the interval due time and n-day in one line, warning when that time has passed',
+        'shows the interval due time, warning when that time has passed',
         (tester) async {
       final now = DateTime.now();
       final end = _endWhoseIntervalStaysToday(now);
       final endAt = DateAndTime.from(end, timeOfDay: end);
       final next = endAt.add(const Duration(hours: _intervalHours));
       final mem = _mem(
-        notifications: [
-          _repeatAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
-          _everyNDays(),
-        ],
+        routine: _clockAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
         target: _dailyCountWithInterval(),
         rates: [
           Rate.ofTarget(_dailyCountWithInterval())!,
@@ -308,7 +252,7 @@ void main() {
             type: TargetType.equalTo,
             periodUnitCount: _intervalHours,
             unit: TargetUnit.count,
-            amount: 1,
+            amount: minimumNaturalAmount,
             periodUnit: PeriodUnit.hour,
           ),
         ],
@@ -334,17 +278,32 @@ void main() {
       expect(find.text(notifyTime), findsNothing);
     });
 
+    testWidgets('shows n-day from a one-count-per-two-days rate',
+        (tester) async {
+      final mem = _mem(
+        routine: _clockAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
+        rates: [_onceEveryDays(_everyTwoDays)],
+      );
+      await _pump(tester, mem);
+
+      final dueAt = _dueAt(mem)!;
+      final context = tester.element(find.byType(MemNotificationText));
+      final line = _line(tester, mem, dueAt);
+
+      expect(
+        line,
+        contains(
+          buildL10n(context).repeatEveryNDayNotificationText('$_everyTwoDays'),
+        ),
+      );
+      _expectLine(tester, line, dueAt.at);
+    });
+
     testWidgets('shows every day when the repeat interval is one day',
         (tester) async {
       final mem = _mem(
-        notifications: [
-          _repeatAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
-          _notification(
-            id: 2,
-            type: MemNotificationType.repeatByNDay,
-            time: _everyDay,
-          ),
-        ],
+        routine: _clockAt(const TimeOfDay(hour: _notifyHour, minute: 0)),
+        rates: [_onceEveryDays(_everyDay)],
       );
       await _pump(tester, mem);
 
@@ -387,10 +346,7 @@ void main() {
           ),
       ];
       final mem = _mem(
-        notifications: [
-          _repeatAt(notify),
-          _everyNDays(),
-        ],
+        routine: _clockAt(notify),
         rates: [
           Rate(
             type: TargetType.equalTo,
@@ -438,10 +394,7 @@ void main() {
           ),
       ];
       final mem = _mem(
-        notifications: [
-          _repeatAt(notify),
-          _everyNDays(),
-        ],
+        routine: _clockAt(notify),
         target: _weeklyCount(),
         latestAct: acts.last,
       );
@@ -468,10 +421,7 @@ void main() {
       final next = endAt.add(const Duration(hours: _intervalHours));
       final notify = const TimeOfDay(hour: _notifyHour, minute: 0);
       final mem = _mem(
-        notifications: [
-          _repeatAt(notify),
-          _everyNDays(),
-        ],
+        routine: _clockAt(notify),
         target: _dailyCountWithInterval(),
         rates: [
           Rate.ofTarget(_dailyCountWithInterval())!,
@@ -479,7 +429,7 @@ void main() {
             type: TargetType.equalTo,
             periodUnitCount: _intervalHours,
             unit: TargetUnit.count,
-            amount: 1,
+            amount: minimumNaturalAmount,
             periodUnit: PeriodUnit.hour,
           ),
         ],
