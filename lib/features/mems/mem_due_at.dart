@@ -4,6 +4,7 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_amount.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/notify_rate.dart';
@@ -28,8 +29,7 @@ class MemDueAt {
     Iterable<Rate> rates = const [],
   }) {
     final day = DateAndTime(at.year, at.month, at.day);
-    final repeats = routine != null ||
-        rates.any((rate) => rate.periodUnit != PeriodUnit.all);
+    final repeats = MemRepeat.of(routine: routine, rates: rates) != null;
     if (repeats &&
         TimeOfDay.fromDateTime(at)
             .isBefore(TimeOfDay.fromDateTime(startOfToday))) {

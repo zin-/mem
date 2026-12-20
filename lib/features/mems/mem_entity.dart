@@ -5,6 +5,7 @@ import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_period_db.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -115,6 +116,9 @@ class MemEntity implements Entity<int>, Identifiable<int> {
         routine: routine,
         rates: progressRates,
       );
+
+  bool get hasRepeat =>
+      MemRepeat.of(routine: routine, rates: progressRates) != null;
 
   // rates が空のときは旧 target を 1 件の Rate として出す
   Iterable<Rate> get progressRates {

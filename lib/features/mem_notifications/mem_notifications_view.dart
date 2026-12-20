@@ -6,7 +6,6 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_text.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/transitions.dart';
-import 'package:mem/features/targets/rate.dart';
 import 'package:mem/values/colors.dart';
 import 'package:mem/values/durations.dart';
 
@@ -27,9 +26,7 @@ class MemNotificationsView extends ConsumerWidget {
               (mems) => mems.singleWhereOrNull((entity) => entity.id == _memId),
             ),
           );
-          final rates = mem?.progressRates ?? const <Rate>[];
-          final hasSource = mem?.routine != null ||
-              rates.any((rate) => rate.periodUnit != PeriodUnit.all) ||
+          final hasSource = (mem?.hasRepeat ?? false) ||
               (mem?.reminders.isNotEmpty ?? false);
           return _MemNotificationsView(_memId, hasSource);
         },

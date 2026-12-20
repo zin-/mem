@@ -122,6 +122,29 @@ void main() {
       expect(entity.progressRates, isEmpty);
     });
 
+    test('hasRepeat uses a legacy daily target as a rate', () {
+      final entity = MemEntity(
+        10,
+        'm',
+        null,
+        null,
+        null,
+        DateTime(2024, 2, 1),
+        null,
+        null,
+        target: Target(
+          memId: 10,
+          targetType: TargetType.equalTo,
+          targetUnit: TargetUnit.count,
+          // 回。1 日の回数。旧 Target から Rate になる
+          value: 3,
+          period: Period.aDay,
+        ),
+      );
+
+      expect(entity.hasRepeat, isTrue);
+    });
+
     test('parent links default to unloaded and updatedWith keeps them', () {
       final unloaded = MemEntity(
         10,

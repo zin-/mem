@@ -48,8 +48,7 @@ class MemListItemView extends ConsumerWidget {
           );
           final target = entity?.target;
           final rates = entity?.progressRates ?? const <Rate>[];
-          final hasRepeat = entity?.routine != null ||
-              rates.any((rate) => rate.periodUnit != PeriodUnit.all);
+          final hasRepeat = entity?.hasRepeat ?? false;
           final hasUndoneChildren = ref.watch(
             parentMemIdsWithUndoneChildrenProvider.select(
               (ids) => ids.contains(_mem.id),

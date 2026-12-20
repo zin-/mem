@@ -4,6 +4,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
+import 'package:mem/features/mems/mem_repeat.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mem_status.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -88,9 +89,8 @@ class Mem {
   }) =>
       v(
         () {
-          if (routine == null &&
-              period == null &&
-              !rates.any((rate) => rate.periodUnit != PeriodUnit.all)) {
+          if (MemRepeat.of(routine: routine, rates: rates) == null &&
+              period == null) {
             return null;
           }
           return MemDueAt.of(
