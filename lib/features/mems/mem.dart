@@ -75,7 +75,11 @@ class Mem {
         rates: rates,
         acts: acts,
         routine: routine,
-      )?.sectionDate(startOfToday, memNotifications);
+      )?.sectionDate(
+        startOfToday,
+        routine: routine,
+        rates: rates,
+      );
 
   MemDueAt? dueAt(
     DateTime startOfToday, {

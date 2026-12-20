@@ -267,13 +267,9 @@ void main() {
       const beforeStartHour = 8;
       final nextMorning = held(
         plain(1).updatedWith(
-          repeatedNotifications: () => [
-            savedRepeatAtHourNotification(
-              id: 1,
-              memId: 1,
-              hour: beforeStartHour,
-            ).toEntity(),
-          ],
+          routine: () => Routine.of(
+            timeOfDay: const TimeOfDay(hour: beforeStartHour, minute: 0),
+          ),
         ),
       ).updatedWith(
         dueAt: () => Lazy.of(

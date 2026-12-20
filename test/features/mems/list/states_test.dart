@@ -22,6 +22,7 @@ import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/singleton.dart';
 
@@ -558,20 +559,67 @@ void main() {
     });
 
     test('section date uses the held due time', () {
-      // 時。通知は 15 時。載っている 8 時は一日の開始より前なので、見出しは前日
+      // 時。載っている 8 時は一日の開始より前なので、見出しは前日
       const heldHour = 8;
-      const notificationHour = 15;
       final mem = savedMem(
         id: 1,
         name: 'Held morning',
         createdAt: DateTime(2024, 10, 1),
         updatedAt: DateTime(2024, 10, 1),
       ).updatedWith(
-        repeatedNotifications: () => [
-          repeatAtHourNotificationEntity(
-            id: 1,
-            memId: 1,
-            hour: notificationHour,
+        routine: () => Routine.of(
+          timeOfDay: const TimeOfDay(hour: heldHour, minute: 0),
+        ),
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 11),
+      );
+    });
+
+    test(
+        'groups a morning routine on the previous section without notification rows',
+        () {
+      // 時。一日の開始 9 時より前
+      const morningHour = 8;
+      final mem = Mem(1, 'Morning routine', null, null);
+
+      expect(
+        mem.memListSectionDate(
+          startOfToday,
+          const [],
+          routine: Routine.of(
+            timeOfDay: const TimeOfDay(hour: morningHour, minute: 0),
+          ),
+        ),
+        DateAndTime(2024, 10, 12),
+      );
+    });
+
+    test(
+        'groups a held morning due on the previous section when a non-all rate is present',
+        () {
+      // 時。載っている 8 時は一日の開始より前なので、見出しは前日
+      const heldHour = 8;
+      // 回。一日の目標
+      const dailyAmount = 1;
+      final mem = savedMem(
+        id: 1,
+        name: 'Held morning rate',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: 1,
+            unit: TargetUnit.count,
+            amount: dailyAmount,
+            periodUnit: PeriodUnit.day,
           ),
         ],
         dueAt: () => Lazy.of(
@@ -582,6 +630,56 @@ void main() {
       expect(
         mem.memListSectionDate(startOfToday),
         DateAndTime(2024, 10, 11),
+      );
+    });
+
+    test('keeps a period-only mem on its due calendar day', () {
+      // 時。一日の開始より前。期間だけなら見出しを前日にしない
+      const beforeStartOfDay = 8;
+      final due = DateTime(2024, 10, 12, beforeStartOfDay);
+      final mem = Mem(
+        1,
+        'Period only',
+        null,
+        DateAndTimePeriod(start: DateAndTime.from(due, timeOfDay: due)),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday, const []),
+        DateAndTime(2024, 10, 12),
+      );
+    });
+
+    test(
+        'keeps a held morning due on its calendar day when only an all-period rate is present',
+        () {
+      // 時。載っている 8 時は一日の開始より前。全期間の Rate だけではずらさない
+      const heldHour = 8;
+      // 回。一生の目標
+      const lifetimeAmount = 1;
+      final mem = savedMem(
+        id: 1,
+        name: 'Held morning lifetime',
+        createdAt: DateTime(2024, 10, 1),
+        updatedAt: DateTime(2024, 10, 1),
+      ).updatedWith(
+        rates: () => [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: lifetimeAmount,
+            unit: TargetUnit.count,
+            amount: null,
+            periodUnit: PeriodUnit.all,
+          ),
+        ],
+        dueAt: () => Lazy.of(
+          MemDueAt.from(DateTime(2024, 10, 12, heldHour)),
+        ),
+      );
+
+      expect(
+        mem.memListSectionDate(startOfToday),
+        DateAndTime(2024, 10, 12),
       );
     });
 

@@ -1,7 +1,6 @@
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -114,10 +113,11 @@ class MemEntity implements Entity<int>, Identifiable<int> {
   }
 
   DateAndTime? memListSectionDate(DateTime startOfToday) =>
-      computedDueAt?.sectionDate(startOfToday, _repeatedNotifications());
-
-  Iterable<MemNotification>? _repeatedNotifications() =>
-      repeatedNotifications?.map((notification) => notification.toDomain());
+      computedDueAt?.sectionDate(
+        startOfToday,
+        routine: routine,
+        rates: progressRates,
+      );
 
   // rates が空のときは旧 target を 1 件の Rate として出す
   Iterable<Rate> get progressRates {
