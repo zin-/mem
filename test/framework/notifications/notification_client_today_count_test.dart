@@ -445,5 +445,78 @@ void main() {
 
       expect(notification.body, 'Repeat');
     });
+
+    test(
+        'registerMemNotifications uses the routine time when a leftover row has another clock',
+        () async {
+      final memId = await insertMem();
+      // 時。Routine の 9:00。残った通知行の 7:00 とは違うので、どちらを見たか分かる
+      const routineHour = 9;
+      const leftoverHour = 7;
+      final now = DateTime(2026, 6, 15, 8);
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
+        ),
+      );
+      await db.into(db.memRepeatedNotifications).insert(
+            MemRepeatedNotificationsCompanion.insert(
+              memId: memId,
+              type: MemNotificationType.repeat.name,
+              timeOfDaySeconds: leftoverHour * Duration.secondsPerHour,
+              message: 'from leftover row',
+              createdAt: DateTime(2026, 6, 15),
+            ),
+          );
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      expect(registered, DateTime(now.year, now.month, now.day, routineHour));
+    });
+
+    test(
+        'registerMemNotifications returns the next start of day for a rate when the table is absent',
+        () async {
+      final memId = await insertMem();
+      // 日。2 日に 1 回。Routine が無くても Rate だけで次の時刻が決まる
+      const everyTwoDays = 2;
+      // 時。一日の開始 0:00。8:00 ではその日の開始は過ぎている
+      const startOfDayHour = 0;
+      final now = DateTime(2026, 6, 15, 8);
+      await insertRate(
+        memId: memId,
+        amount: 1,
+        n: everyTwoDays,
+        periodUnit: PeriodUnit.day,
+      );
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+      final loaded =
+          (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
+
+      final registered =
+          await client.registerMemNotifications(loaded.toDomain(), now: now);
+
+      final nextDay = now.add(const Duration(days: 1));
+      expect(
+        registered,
+        DateTime(nextDay.year, nextDay.month, nextDay.day, startOfDayHour),
+      );
+    });
+
+    test(
+        'repeat body is Repeat when the repeated notifications table is absent',
+        () async {
+      final memId = await insertMem();
+      await db.customStatement('DROP TABLE mem_repeated_notifications');
+
+      final notification = await NotificationChannels(buildL10n())
+          .buildNotification(NotificationType.repeat, memId);
+
+      expect(notification.body, 'Repeat');
+    });
   });
 }

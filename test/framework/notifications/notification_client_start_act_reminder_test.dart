@@ -66,7 +66,7 @@ void main() {
     setOnTest(false);
   });
 
-  Future<int> saveMemWithReminderAndLeftoverRow() async {
+  Future<int> saveMemWithReminder() async {
     final saved = await MemRepository().receive(
       Mem(null, 'm', null, null),
       reminders: [
@@ -77,16 +77,21 @@ void main() {
         )!,
       ],
     );
+    return saved.id;
+  }
+
+  Future<int> saveMemWithReminderAndLeftoverRow() async {
+    final memId = await saveMemWithReminder();
     await db.into(db.memRepeatedNotifications).insert(
           MemRepeatedNotificationsCompanion.insert(
-            memId: saved.id,
+            memId: memId,
             type: MemNotificationType.afterActStarted.name,
             timeOfDaySeconds: _leftoverSeconds,
             message: _leftoverMessage,
             createdAt: DateTime.now(),
           ),
         );
-    return saved.id;
+    return memId;
   }
 
   test('startActNotifications schedules afterActStarted from the reminder',
@@ -107,6 +112,39 @@ void main() {
 
   test('shows the reminder message for afterActStarted', () async {
     final memId = await saveMemWithReminderAndLeftoverRow();
+
+    await client.show(NotificationType.afterActStarted, memId);
+
+    final shown = notifications.received.singleWhere(
+      (notification) =>
+          notification.key == afterActStartedNotificationId(memId),
+    );
+    expect(shown.body, _reminderMessage);
+  });
+
+  test(
+      'startActNotifications schedules afterActStarted from the reminder when the table is absent',
+      () async {
+    final memId = await saveMemWithReminder();
+    await db.customStatement('DROP TABLE mem_repeated_notifications');
+    final before = DateTime.now();
+
+    await client.startActNotifications(memId);
+
+    final after = DateTime.now();
+    final startAt = scheduler.alarms[afterActStartedNotificationId(memId)];
+    final earliest = before.add(const Duration(minutes: _elapsedMinutes));
+    final latest = after.add(const Duration(minutes: _elapsedMinutes));
+    expect(startAt, isNotNull);
+    expect(startAt!.isBefore(earliest), isFalse);
+    expect(startAt.isAfter(latest), isFalse);
+  });
+
+  test(
+      'shows the reminder message for afterActStarted when the table is absent',
+      () async {
+    final memId = await saveMemWithReminder();
+    await db.customStatement('DROP TABLE mem_repeated_notifications');
 
     await client.show(NotificationType.afterActStarted, memId);
 

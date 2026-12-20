@@ -116,6 +116,18 @@ void main() {
 
     expect(scheduler.alarms[memRepeatedNotificationId(memId)], nextAt);
   });
+
+  test(
+      'repeat callback registers the next startAt when the repeated notifications table is absent',
+      () async {
+    final memId = await insertMem();
+    await insertRepeat(memId);
+    await db.customStatement('DROP TABLE mem_repeated_notifications');
+
+    await fireRepeat(memId);
+
+    expect(scheduler.alarms[memRepeatedNotificationId(memId)], nextAt);
+  });
 }
 
 class _RecordingAlarmScheduler implements AlarmScheduler {
