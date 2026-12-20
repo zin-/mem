@@ -3,7 +3,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/routines/routine.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
@@ -17,7 +16,6 @@ class MemNotifications {
   static Schedule periodicScheduleOf(
     Mem mem,
     TimeOfDay startOfDay,
-    Iterable<MemNotification> memNotifications,
     DateTime now, {
     Iterable<Rate> rates = const [],
     Iterable<Act> acts = const [],
@@ -29,7 +27,6 @@ class MemNotifications {
             mem.id,
             nextRepeatNotifyAt(
               mem,
-              memNotifications,
               startOfDay,
               now,
               rates: rates,
@@ -42,7 +39,6 @@ class MemNotifications {
         {
           'mem': mem,
           'startOfDay': startOfDay,
-          'memNotifications': memNotifications,
           'now': now,
           'rates': rates,
           'acts': acts,
@@ -52,7 +48,6 @@ class MemNotifications {
 
   static DateTime? nextRepeatNotifyAt(
     Mem mem,
-    Iterable<MemNotification> memNotifications,
     TimeOfDay startOfDay,
     DateTime now, {
     Iterable<Rate> rates = const [],
@@ -82,7 +77,6 @@ class MemNotifications {
         },
         {
           'mem': mem,
-          'memNotifications': memNotifications,
           'startOfDay': startOfDay,
           'now': now,
           'rates': rates,

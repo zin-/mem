@@ -7,7 +7,6 @@ import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/settings/constants.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/repository.dart';
@@ -28,7 +27,6 @@ class NotificationClient {
   final NotificationRepository _notificationRepository;
   final PreferenceRepository _preferenceClientRepository;
   final MemRepository _memRepository;
-  final MemNotificationRepository _memNotificationRepository;
   final ActQueryService _actQueryService;
 
   NotificationClient._(
@@ -37,7 +35,6 @@ class NotificationClient {
     this._notificationRepository,
     this._preferenceClientRepository,
     this._memRepository,
-    this._memNotificationRepository,
     this._actQueryService,
   );
 
@@ -54,7 +51,6 @@ class NotificationClient {
           notificationRepository ?? NotificationRepository(),
           PreferenceRepository(),
           MemRepository(),
-          MemNotificationRepository(),
           ActQueryService(),
         ),
         {
@@ -188,9 +184,6 @@ class NotificationClient {
           scheduleAnchorAct: scheduleAnchor,
         ),
         startOfDay,
-        await _memNotificationRepository
-            .ship(memId: mem.id!)
-            .then((v) => v.map((e) => e.toDomain())),
         clock,
         rates: savedMem.progressRates,
         acts: acts,

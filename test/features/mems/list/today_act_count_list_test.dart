@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mem/databases/database.dart' hide Act;
+import 'package:mem/databases/database.dart' hide Act, Routine;
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/list/widget.dart';
 import 'package:mem/features/mems/mem_repository.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
@@ -95,12 +95,12 @@ void main() {
     }
 
     Future<void> insertRepeat(int memId) async {
-      await MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeat,
-          9 * 60 * 60,
-          'repeat at 09:00',
+      // 時。一日の開始より後。習慣として dueAt が載る
+      const routineHour = 9;
+      await MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),
         ),
       );
     }

@@ -3,8 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Act, Routine;
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -19,8 +17,6 @@ import 'package:mem/values/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  // 秒。09:30。発火時刻と同時刻だと次の one-shot は同じ時刻を返す
-  const repeatAtSeconds = 9 * 60 * 60 + 30 * 60;
   // 実行時刻より十分先。DateTime.now() ではこの翌日にならない
   final firedAt = DateTime(2099, 1, 1, 9, 30);
   final nextAt = DateTime(2099, 1, 2, 9, 30);
@@ -44,7 +40,6 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     scheduler = _RecordingAlarmScheduler();
     ScheduleClient(scheduler: scheduler);
     NotificationClient();
@@ -59,7 +54,6 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     setOnTest(false);
   });
 
@@ -71,14 +65,6 @@ void main() {
   }
 
   Future<void> insertRepeat(int memId) async {
-    await MemRepository().receiveRepeatedNotification(
-      MemNotification.by(
-        memId,
-        MemNotificationType.repeat,
-        repeatAtSeconds,
-        'repeat at 09:30',
-      ),
-    );
     await MemRepository().replaceRoutine(
       memId,
       routine: Routine.of(

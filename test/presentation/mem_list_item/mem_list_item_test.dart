@@ -10,7 +10,6 @@ import 'package:mem/framework/date_and_time/duration_ext.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mems/list/item/leading_icon_button.dart';
 import 'package:mem/features/mems/list/item/view.dart';
@@ -31,7 +30,6 @@ import 'package:mem/features/routines/routine.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/modules/live_elapsed_time_text.dart';
 import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
@@ -161,9 +159,6 @@ Future<void> _pumpMemListCount(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        memNotificationsByMemIdProvider(memId).overrideWith(
-          (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-        ),
         memEntitiesProvider.overrideWith(
           () => _FakeMemEntities([
             savedMemFromDomain(mem).updatedWith(
@@ -258,8 +253,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
             actEntitiesProvider.overrideWith(() => fakeActEntities),
@@ -304,8 +297,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(mem)])),
             actEntitiesProvider.overrideWith(() => fakeActEntities),
@@ -349,8 +340,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(mem)])),
             actEntitiesProvider.overrideWith(() => fakeActEntities),
@@ -562,8 +551,7 @@ void main() {
         expectDoneableIcons();
       });
 
-      testWidgets(
-          'keeps the checkbox when only a notification row is present',
+      testWidgets('keeps the checkbox when only a notification row is present',
           (tester) async {
         final now = DateTime.now();
         final notification = savedMemNotification(
@@ -640,9 +628,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-              (ref) => throw StateError('memNotificationsByMemIdProvider'),
-            ),
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
@@ -705,9 +690,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-              (ref) => throw StateError('memNotificationsByMemIdProvider'),
-            ),
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(baseMem).updatedWith(
@@ -774,8 +756,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
@@ -800,8 +780,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
@@ -825,8 +803,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             memEntitiesProvider.overrideWith(
               () => _FakeMemEntities([
                 savedMemFromDomain(
@@ -957,8 +933,6 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
             // MemListItemSubtitleが使用するmemByMemIdProviderをモック
             memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
@@ -1071,8 +1045,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(() => fakeMemEntities),
             ],
             child: MaterialApp(
@@ -1099,8 +1071,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(() => fakeMemEntities),
             ],
             child: MaterialApp(
@@ -1426,8 +1396,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(
                   () => _FakeMemEntities([savedMemFromDomain(baseMem)])),
             ],
@@ -1449,8 +1417,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(baseMem).updatedWith(
@@ -1496,8 +1462,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(mem).updatedWith(
@@ -1701,9 +1665,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(baseMem).updatedWith(
@@ -1775,9 +1736,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(baseMem).updatedWith(
@@ -1903,9 +1861,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(baseMem).updatedWith(
@@ -1957,9 +1912,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(baseMem).updatedWith(
@@ -2104,8 +2056,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                  (ref) => ListValueStateNotifier<MemNotificationEntityV1>([])),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(mem).updatedWith(
@@ -2328,9 +2278,6 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              memNotificationsByMemIdProvider(memId).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               memEntitiesProvider.overrideWith(
                 () => _FakeMemEntities([
                   savedMemFromDomain(mem).updatedWith(

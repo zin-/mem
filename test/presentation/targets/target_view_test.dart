@@ -558,11 +558,10 @@ void main() {
           <MemItemEntityV1>[],
           null,
           null,
-          null,
         ),
         rates: [periodic, lifetime],
       ))
-          .$5;
+          .$4;
 
       final container = ProviderContainer();
       addTearDown(container.dispose);

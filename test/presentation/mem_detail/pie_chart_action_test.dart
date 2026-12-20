@@ -6,12 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:mem/features/acts/act_chart_page.dart';
 import 'package:mem/features/acts/pie_chart/pie_chart_page.dart';
 import 'package:mem/features/acts/states.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
 import 'package:mem/features/mems/detail/page.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -20,7 +18,6 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/target_states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/router.dart';
@@ -82,9 +79,6 @@ List<Override> _overrides(List<int> childMemIds) => [
       targetStateProvider(_parentMemId).overrideWith(() => _FakeTargetState()),
       memPrePostEntitiesByMemIdProvider(_parentMemId).overrideWith(
         () => _FakeMemPrePostEntitiesByMemId(),
-      ),
-      memNotificationsByMemIdProvider(_parentMemId).overrideWith(
-        (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
       ),
       preferenceProvider(startOfDayKey).overrideWith(() => _FakeStartOfDay()),
       preferenceProvider(habitualMemsCountKey).overrideWith(

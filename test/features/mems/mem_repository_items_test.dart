@@ -198,10 +198,9 @@ void main() {
 
   group('MemService.save items', () {
     test('new mem returns inserted items from the repository', () async {
-      final (savedItems, _, _, _, savedMem) = await MemService().save((
+      final (savedItems, _, _, savedMem) = await MemService().save((
         MemViewData(Mem(null, 'new', null, null)),
         [MemItemEntityV1(MemItem(null, MemItemType.memo, 'hello'))],
-        null,
         null,
         null,
       ));
@@ -226,10 +225,9 @@ void main() {
         value: () => 'new',
       ) as SavedMemItemEntityV1;
 
-      final (savedItems, _, _, _, savedMem) = await MemService().save((
+      final (savedItems, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [edited],
-        null,
         null,
         null,
       ));
@@ -246,10 +244,9 @@ void main() {
     test('unsaved item on an existing mem is inserted', () async {
       final created = await repository.receive(Mem(null, 'saved', null, null));
 
-      final (savedItems, _, _, _, savedMem) = await MemService().save((
+      final (savedItems, _, _, savedMem) = await MemService().save((
         MemViewData.fromEntity(created),
         [MemItemEntityV1(MemItem(null, MemItemType.memo, 'added'))],
-        null,
         null,
         null,
       ));
@@ -270,11 +267,10 @@ void main() {
       );
       await repository.waste(id: created.id);
 
-      final (savedItems, _, _, _, savedMem) = await MemService().save(
+      final (savedItems, _, _, savedMem) = await MemService().save(
         (
           MemViewData.fromEntity(created),
           [SavedMemItemEntityV1.fromEntityV2(created.items!.single)],
-          null,
           null,
           null,
         ),

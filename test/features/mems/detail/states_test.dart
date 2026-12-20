@@ -3,15 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -45,33 +40,11 @@ SavedMemItemEntityV1 _savedMemItem({
   );
 }
 
-MemNotificationEntity _notificationEntity({
-  required int id,
-  required int memId,
-  required MemNotificationType type,
-  int? timeOfDaySeconds,
-  String message = 'notification',
-}) {
-  final now = DateTime(2024, 6, 1);
-  return MemNotificationEntity(
-    memId,
-    type,
-    timeOfDaySeconds,
-    message,
-    id,
-    now,
-    now,
-    null,
-  );
-}
-
 @GenerateMocks([
   MemRepository,
-  MemNotificationRepository,
 ])
 void main() {
   final mockMemRepository = MockMemRepository();
-  final mockMemNotificationRepository = MockMemNotificationRepository();
 
   void whenShip({int? id, List<MemEntity> mems = const []}) {
     when(mockMemRepository.ship(
@@ -86,16 +59,10 @@ void main() {
 
   setUp(() {
     reset(mockMemRepository);
-    reset(mockMemNotificationRepository);
 
     MemRepository(mock: mockMemRepository);
-    MemNotificationRepository(mock: mockMemNotificationRepository);
 
     whenShip();
-    when(mockMemNotificationRepository.ship(
-      memId: anyNamed('memId'),
-      memIdsIn: anyNamed('memIdsIn'),
-    )).thenAnswer((_) async => []);
     when(mockMemRepository.shipById(
       any,
       loadLatestAct: anyNamed('loadLatestAct'),
@@ -104,16 +71,10 @@ void main() {
 
   ProviderContainer containerFor({
     Iterable<MemEntity> mems = const [],
-    List<MemNotificationEntityV1>? memNotifications,
   }) {
     return ProviderContainer(
       overrides: [
         memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-        if (memNotifications != null)
-          memNotificationsProvider.overrideWith(
-            (ref) => ListValueStateNotifier<MemNotificationEntityV1>(
-                memNotifications),
-          ),
       ],
     );
   }
@@ -341,108 +302,6 @@ void main() {
         container.read(memEntitiesProvider).single.items!.single.value,
         'shipped',
       );
-    });
-  });
-
-  group('memNotificationsByMemIdProvider', () {
-    test('filters notifications by memId', () {
-      const memId = 1;
-      final now = DateTime(2024, 6, 1);
-      final forMem = savedMemNotification(
-        id: 1,
-        memId: memId,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: 3600,
-        message: 'Repeat',
-        createdAt: now,
-        updatedAt: now,
-      );
-      final forOther = savedMemNotification(
-        id: 2,
-        memId: 2,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: 3600,
-        message: 'Other',
-        createdAt: now,
-        updatedAt: now,
-      );
-      final container = containerFor(memNotifications: [forMem, forOther]);
-      addTearDown(container.dispose);
-
-      final notifications =
-          container.read(memNotificationsByMemIdProvider(memId));
-
-      expect(
-        notifications.whereType<SavedMemNotificationEntityV1>(),
-        hasLength(1),
-      );
-      expect(notifications.first.value.memId, memId);
-    });
-
-    test('loads notifications from repository on init', () async {
-      const memId = 1;
-      final weekly = MemNotificationEntityV1(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeatByDayOfWeek,
-          7200,
-          'Weekly',
-        ),
-      );
-      when(mockMemNotificationRepository.ship(memId: memId)).thenAnswer(
-        (_) async => [
-          _notificationEntity(
-            id: 1,
-            memId: memId,
-            type: MemNotificationType.repeat,
-          ),
-          _notificationEntity(
-            id: 2,
-            memId: memId,
-            type: MemNotificationType.repeatByDayOfWeek,
-            timeOfDaySeconds: 7200,
-          ),
-        ],
-      );
-
-      final container = containerFor(memNotifications: [weekly]);
-      addTearDown(container.dispose);
-
-      container.read(memNotificationsByMemIdProvider(memId));
-      await Future<void>.delayed(Duration.zero);
-
-      final notifications = container.read(memNotificationsProvider);
-      expect(notifications.whereType<SavedMemNotificationEntityV1>(),
-          hasLength(2));
-    });
-
-    test('does not add an empty afterActStarted notification', () {
-      const memId = 1;
-      final container = containerFor();
-      addTearDown(container.dispose);
-
-      final notifications =
-          container.read(memNotificationsByMemIdProvider(memId));
-
-      expect(
-        notifications.where(
-          (notification) => notification.value.isAfterActStarted(),
-        ),
-        isEmpty,
-      );
-    });
-  });
-
-  group('memRepeatByNDayNotificationByMemIdProvider', () {
-    test('selects repeatByNDay notification', () {
-      const memId = 1;
-      final container = containerFor();
-      addTearDown(container.dispose);
-
-      final notification =
-          container.read(memRepeatByNDayNotificationByMemIdProvider(memId));
-
-      expect(notification.value.isRepeatByNDay(), isTrue);
     });
   });
 }

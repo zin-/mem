@@ -7,7 +7,6 @@ import 'package:mem/features/acts/act_entity.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/list/item/view.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/list/widget.dart';
@@ -15,13 +14,11 @@ import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
@@ -97,16 +94,6 @@ SavedMemNotificationEntityV1 _savedRepeatAtHour(int id, int memId, int hour) {
       updatedAt: now);
 }
 
-MemNotificationEntityV1 _unsavedRepeatAtHour(int memId, int hour) =>
-    MemNotificationEntityV1(
-      MemNotification.by(
-        memId,
-        MemNotificationType.repeat,
-        hour * 60 * 60,
-        'Repeat',
-      ),
-    );
-
 MemEntity _savedMemWithActiveAct(int id, String name) => savedMem(
       id: id,
       name: name,
@@ -148,12 +135,6 @@ void main() {
               ),
               memListProvider.overrideWith(
                 () => _FakeMemList([entity]),
-              ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
               ),
               actEntitiesProvider.overrideWith(() => _FakeActEntities()),
             ],
@@ -200,14 +181,6 @@ void main() {
               memListProvider.overrideWith(
                 () => _FakeMemList([entity]),
               ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification,
-                ]),
-              ),
               actEntitiesProvider.overrideWith(() => _FakeActEntities()),
             ],
             child: MaterialApp(
@@ -228,7 +201,6 @@ void main() {
           (tester) async {
         final saved = _savedMem(1, 'Unsaved notification only');
         final entity = saved;
-        final unsavedNotification = _unsavedRepeatAtHour(1, 8);
         final scrollController = ScrollController();
         addTearDown(scrollController.dispose);
 
@@ -243,16 +215,6 @@ void main() {
               ),
               memListProvider.overrideWith(
                 () => _FakeMemList([entity]),
-              ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  unsavedNotification,
-                ]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  unsavedNotification,
-                ]),
               ),
               actEntitiesProvider.overrideWith(() => _FakeActEntities()),
             ],
@@ -293,12 +255,6 @@ void main() {
               memListProvider.overrideWith(
                 () => _FakeMemList([entity]),
               ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
-              ),
               actEntitiesProvider.overrideWith(() => _FakeActEntities()),
             ],
             child: MaterialApp(
@@ -320,7 +276,6 @@ void main() {
       testWidgets(
           'pull to refresh shows play after an active mem becomes finished',
           (tester) async {
-        final notification = _savedRepeatAtHour(301, 1, 9);
         final scrollController = ScrollController();
         addTearDown(scrollController.dispose);
 
@@ -332,16 +287,6 @@ void main() {
               ),
               memEntitiesProvider.overrideWith(
                 () => _ActThenFinishedMemEntities(),
-              ),
-              memNotificationsProvider.overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification,
-                ]),
-              ),
-              memNotificationsByMemIdProvider(1).overrideWith(
-                (ref) => ListValueStateNotifier<MemNotificationEntityV1>([
-                  notification,
-                ]),
               ),
               actEntitiesProvider.overrideWith(() => _FakeActEntities()),
             ],

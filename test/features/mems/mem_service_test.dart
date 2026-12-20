@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../entity_factories.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -40,11 +39,9 @@ void main() {
       test(
           'should call _targetRepository.receive when target is not null and value is not 0 and target is not SavedTargetEntity',
           () async {
-        // Arrange
         const testMemId = 1;
         final mem = MemViewData.newMem();
         final memItems = <MemItemEntityV1>[];
-        final memNotifications = <MemNotificationEntityV1>[];
         final target = TargetEntityV1(
           Target(
             memId: null,
@@ -74,7 +71,6 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
-          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
@@ -87,11 +83,10 @@ void main() {
         final saved = (await memService.save((
           mem,
           memItems,
-          memNotifications,
           target,
           memRelations,
         )))
-            .$5;
+            .$4;
 
         verify(mockTargetRepository.receive(any)).called(1);
         expect(saved.target?.memId, testMemId);
@@ -111,7 +106,6 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
-          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
@@ -136,7 +130,6 @@ void main() {
         await memService.save((
           MemViewData.newMem(),
           <MemItemEntityV1>[],
-          <MemNotificationEntityV1>[],
           TargetEntityV1(
             Target(
               memId: null,
@@ -159,11 +152,9 @@ void main() {
 
       test('should not call _targetRepository.receive when target is null',
           () async {
-        // Arrange
         const testMemId = 1;
         final mem = MemViewData.newMem();
         final memItems = <MemItemEntityV1>[];
-        final memNotifications = <MemNotificationEntityV1>[];
         final target = null;
         final memRelations = <MemPrePostEntityV1>[];
 
@@ -183,7 +174,6 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
-          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
@@ -194,11 +184,10 @@ void main() {
         final saved = (await memService.save((
           mem,
           memItems,
-          memNotifications,
           target,
           memRelations,
         )))
-            .$5;
+            .$4;
 
         verifyNever(mockTargetRepository.receive(any));
         expect(saved.target, isNull);
@@ -206,11 +195,9 @@ void main() {
 
       test('should not call _targetRepository.receive when target value is 0',
           () async {
-        // Arrange
         const testMemId = 1;
         final mem = MemViewData.newMem();
         final memItems = <MemItemEntityV1>[];
-        final memNotifications = <MemNotificationEntityV1>[];
         final target = TargetEntityV1(
           Target(
             memId: null,
@@ -238,7 +225,6 @@ void main() {
         when(mockMemRepository.receive(
           any,
           items: anyNamed('items'),
-          repeatedNotifications: anyNamed('repeatedNotifications'),
         )).thenAnswer((_) async => savedMemEntity);
         when(mockMemRepository.wastePrePosts(
           sourceMemId: anyNamed('sourceMemId'),
@@ -249,11 +235,10 @@ void main() {
         final saved = (await memService.save((
           mem,
           memItems,
-          memNotifications,
           target,
           memRelations,
         )))
-            .$5;
+            .$4;
 
         verifyNever(mockTargetRepository.receive(any));
         expect(saved.target, isNull);

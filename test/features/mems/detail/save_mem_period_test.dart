@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 import 'package:mem/features/mem_items/mem_item.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
 import 'package:mem/features/targets/target_repository.dart';
@@ -19,8 +16,6 @@ import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mem_service.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/states.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -89,54 +84,27 @@ SavedMemItemEntityV1 _savedMemItem({
   );
 }
 
-SavedMemNotificationEntityV1 _savedNotification({
-  required int id,
-  required int memId,
-  required MemNotificationType type,
-  int? timeOfDaySeconds,
-}) {
-  final now = DateTime(2024, 6, 1);
-  return savedMemNotification(
-    id: id,
-    memId: memId,
-    type: type,
-    timeOfDaySeconds: timeOfDaySeconds,
-    message: type.name,
-    createdAt: now,
-    updatedAt: now,
-  );
-}
-
 @GenerateMocks([
   MemClient,
   MemRepository,
-  MemNotificationRepository,
   TargetRepository,
 ])
 void main() {
   final mockMemClient = MockMemClient();
   final mockMemRepository = MockMemRepository();
-  final mockMemNotificationRepository = MockMemNotificationRepository();
   final mockTargetRepository = MockTargetRepository();
 
   setUp(() {
     reset(mockMemClient);
     reset(mockMemRepository);
-    reset(mockMemNotificationRepository);
     reset(mockTargetRepository);
 
     MemClient(mock: mockMemClient);
     MemRepository(mock: mockMemRepository);
-    MemNotificationRepository(mock: mockMemNotificationRepository);
 
-    when(mockMemNotificationRepository.ship(
-      memId: anyNamed('memId'),
-      memIdsIn: anyNamed('memIdsIn'),
-    )).thenAnswer((_) async => []);
     when(mockMemRepository.replace(
       any,
       receivingItems: anyNamed('receivingItems'),
-      receivingNotifications: anyNamed('receivingNotifications'),
     )).thenAnswer(
       (invocation) async => invocation.positionalArguments[0] as MemEntity,
     );
@@ -150,17 +118,11 @@ void main() {
 
   ProviderContainer containerForMem(
     int memId,
-    MemEntity mem, {
-    List<MemNotificationEntityV1>? notifications,
-  }) {
+    MemEntity mem,
+  ) {
     return ProviderContainer(
       overrides: [
         memEntitiesProvider.overrideWith(() => _FakeMemEntities([mem])),
-        if (notifications != null)
-          memNotificationsProvider.overrideWith(
-            (ref) =>
-                ListValueStateNotifier<MemNotificationEntityV1>(notifications),
-          ),
         targetStateProvider(memId).overrideWith(() => _FakeTargetState()),
         memPrePostEntitiesByMemIdProvider(memId).overrideWith(
           () => _FakeMemPrePostEntitiesByMemId([]),
@@ -179,12 +141,10 @@ void main() {
       any,
       any,
       any,
-      any,
       rates: anyNamed('rates'),
     )).thenAnswer((_) async => (
           (
             <MemItemEntityV1>[],
-            null,
             null,
             null,
             mem,
@@ -231,13 +191,11 @@ void main() {
         any,
         any,
         any,
-        any,
         rates: anyNamed('rates'),
       )).thenAnswer((_) async {
         return (
           (
             <MemItemEntityV1>[],
-            null,
             null,
             null,
             _savedMemEntityWithPeriod(memId, mem.name, editedPeriod),
@@ -250,7 +208,6 @@ void main() {
 
       final capturedMem = verify(mockMemClient.save(
         captureAny,
-        any,
         any,
         any,
         any,
@@ -287,12 +244,10 @@ void main() {
         any,
         any,
         any,
-        any,
         rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[],
-              null,
               null,
               null,
               savedEntity,
@@ -333,12 +288,10 @@ void main() {
         any,
         any,
         any,
-        any,
         rates: anyNamed('rates'),
       )).thenAnswer((_) async => (
             (
               <MemItemEntityV1>[saved],
-              null,
               null,
               null,
               mem.updatedWith(items: () => [saved.toEntityV2()]),
@@ -356,178 +309,6 @@ void main() {
       expect(draft, isA<SavedMemItemEntityV1>());
       expect((draft as SavedMemItemEntityV1).id, saved.id);
       expect(draft.value.value, 'edited');
-    });
-  });
-
-  group('saveMem notifications', () {
-    test('drops wasted repeatByNDay from memNotificationsProvider', () async {
-      const memId = 1;
-      const otherMemId = 2;
-      final mem = savedMem(id: memId, name: 'Test mem');
-      final repeat = _savedNotification(
-        id: 10,
-        memId: memId,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: 9 * 60 * 60,
-      );
-      final nDay = _savedNotification(
-        id: 11,
-        memId: memId,
-        type: MemNotificationType.repeatByNDay,
-        timeOfDaySeconds: 3,
-      );
-      final otherNDay = _savedNotification(
-        id: 20,
-        memId: otherMemId,
-        type: MemNotificationType.repeatByNDay,
-        timeOfDaySeconds: 5,
-      );
-      final container = containerForMem(
-        memId,
-        mem,
-        notifications: [repeat, nDay, otherNDay],
-      );
-      addTearDown(container.dispose);
-
-      container.read(memNotificationsByMemIdProvider(memId).notifier).upsertAll(
-        [
-          nDay.updatedWith(
-            (v) => MemNotification.by(v.memId, v.type, null, v.message),
-          ),
-        ],
-        (current, updating) => current.value.type == updating.value.type,
-      );
-
-      when(mockMemClient.save(
-        any,
-        any,
-        any,
-        any,
-        any,
-        rates: anyNamed('rates'),
-      )).thenAnswer((_) async => (
-            (
-              <MemItemEntityV1>[],
-              [repeat.toEntity()],
-              null,
-              null,
-              mem,
-            ),
-            null,
-          ));
-
-      await container.read(saveMem(memId));
-
-      final savedNotifications = verify(mockMemClient.save(
-        any,
-        any,
-        captureAny,
-        any,
-        any,
-        rates: anyNamed('rates'),
-      )).captured.single as List<MemNotificationEntityV1>;
-      expect(
-        savedNotifications
-            .singleWhere((e) => e.value.isRepeatByNDay())
-            .value
-            .time,
-        isNull,
-      );
-
-      final notifications = container.read(memNotificationsProvider);
-      expect(
-        notifications.where(
-          (e) => e.value.memId == memId && e.value.isRepeatByNDay(),
-        ),
-        isEmpty,
-      );
-      expect(
-        notifications.where(
-          (e) => e.value.memId == memId && e.value.isRepeated(),
-        ),
-        hasLength(1),
-      );
-      expect(
-        notifications.where((e) => e.value.memId == otherMemId),
-        hasLength(1),
-      );
-
-      final nDayAfterSave = container
-          .read(memNotificationsByMemIdProvider(memId))
-          .singleWhere((e) => e.value.isRepeatByNDay());
-      expect(nDayAfterSave.value.time, isNull);
-      expect(nDayAfterSave, isNot(isA<SavedMemNotificationEntityV1>()));
-    });
-
-    test('keeps repeatByDayOfWeek after saving', () async {
-      const memId = 1;
-      final mem = savedMem(id: memId, name: 'Test mem');
-      final repeat = _savedNotification(
-        id: 10,
-        memId: memId,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: 9 * 60 * 60,
-      );
-      final monday = _savedNotification(
-        id: 12,
-        memId: memId,
-        type: MemNotificationType.repeatByDayOfWeek,
-        timeOfDaySeconds: DateTime.monday,
-      );
-      final nDay = _savedNotification(
-        id: 11,
-        memId: memId,
-        type: MemNotificationType.repeatByNDay,
-        timeOfDaySeconds: 3,
-      );
-      final container = containerForMem(
-        memId,
-        mem,
-        notifications: [repeat, monday, nDay],
-      );
-      addTearDown(container.dispose);
-
-      when(mockMemClient.save(
-        any,
-        any,
-        any,
-        any,
-        any,
-        rates: anyNamed('rates'),
-      )).thenAnswer((_) async => (
-            (
-              <MemItemEntityV1>[],
-              [
-                repeat.toEntity(),
-                monday.toEntity(),
-                nDay.toEntity(),
-              ],
-              null,
-              null,
-              mem,
-            ),
-            null,
-          ));
-
-      await container.read(saveMem(memId));
-
-      final notifications = container.read(memNotificationsProvider);
-      expect(
-        notifications
-            .where(
-              (e) => e.value.memId == memId && e.value.isRepeatByDayOfWeek(),
-            )
-            .single
-            .value
-            .time,
-        DateTime.monday,
-      );
-      expect(
-        notifications.where(
-          (e) => e.value.memId == memId && e.value.isRepeatByNDay(),
-        ),
-        hasLength(1),
-      );
     });
   });
 
@@ -571,7 +352,6 @@ void main() {
       await memService().save((
         MemViewData.fromEntity(memEntity),
         <MemItemEntityV1>[],
-        <MemNotificationEntityV1>[],
         null,
         null,
       ));
@@ -579,7 +359,6 @@ void main() {
       final replacedEntity = verify(mockMemRepository.replace(
         captureAny,
         receivingItems: anyNamed('receivingItems'),
-        receivingNotifications: anyNamed('receivingNotifications'),
       )).captured.single as MemEntity;
 
       expect(replacedEntity.period?.start?.hour, 14);
@@ -606,7 +385,6 @@ void main() {
       await memService().save((
         MemViewData.fromEntity(memEntity),
         <MemItemEntityV1>[],
-        <MemNotificationEntityV1>[],
         null,
         null,
       ));
@@ -614,62 +392,11 @@ void main() {
       final replacedEntity = verify(mockMemRepository.replace(
         captureAny,
         receivingItems: anyNamed('receivingItems'),
-        receivingNotifications: anyNamed('receivingNotifications'),
       )).captured.single as MemEntity;
 
       expect(replacedEntity.period?.start?.isAllDay, isTrue);
       expect(replacedEntity.period?.start?.hour, 0);
       expect(replacedEntity.period?.start?.minute, 0);
-    });
-
-    test('omits disabled repeatByNDay from replace', () async {
-      const memId = 1;
-      final memEntity = savedMem(id: memId, name: 'Test mem');
-      final repeat = _savedNotification(
-        id: 10,
-        memId: memId,
-        type: MemNotificationType.repeat,
-        timeOfDaySeconds: 9 * 60 * 60,
-      );
-      final nDay = _savedNotification(
-        id: 11,
-        memId: memId,
-        type: MemNotificationType.repeatByNDay,
-        timeOfDaySeconds: 3,
-      ).updatedWith(
-        (v) => MemNotification.by(v.memId, v.type, null, v.message),
-      );
-
-      when(mockMemRepository.shipById(
-        memId,
-        loadLatestAct: true,
-      )).thenAnswer((_) async => memEntity);
-
-      stubSaveDependencies();
-
-      await memService().save((
-        MemViewData.fromEntity(memEntity),
-        <MemItemEntityV1>[],
-        [repeat, nDay],
-        null,
-        null,
-      ));
-
-      final verification = verify(mockMemRepository.replace(
-        captureAny,
-        receivingItems: anyNamed('receivingItems'),
-        receivingNotifications: captureAnyNamed('receivingNotifications'),
-      ));
-      final replacedEntity = verification.captured.first as MemEntity;
-      final receivingNotifications =
-          verification.captured[1] as List<MemNotification>;
-
-      expect(
-        replacedEntity.repeatedNotifications!.map((n) => n.type),
-        [MemNotificationType.repeat],
-      );
-      expect(replacedEntity.repeatedNotifications!.single.id, 10);
-      expect(receivingNotifications, isEmpty);
     });
   });
 
@@ -694,13 +421,11 @@ void main() {
         any,
         any,
         any,
-        any,
         rates: anyNamed('rates'),
       )).thenAnswer(
         (_) async => (
           (
             <MemItemEntityV1>[],
-            null,
             null,
             null,
             saved,
@@ -738,13 +463,11 @@ void main() {
         any,
         any,
         any,
-        any,
         rates: anyNamed('rates'),
       )).thenAnswer(
         (_) async => (
           (
             <MemItemEntityV1>[],
-            null,
             null,
             null,
             mem.updatedWith(target: () => null),

@@ -1,5 +1,4 @@
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
@@ -20,7 +19,6 @@ class MemClient {
       (
         (
           List<MemItemEntityV1>,
-          List<MemNotificationEntity>?,
           TargetEntityV1?,
           List<MemPrePostEntityV1>?,
           MemEntity,
@@ -29,7 +27,6 @@ class MemClient {
       )> save(
     MemViewData mem,
     List<MemItemEntityV1> memItemList,
-    List<MemNotificationEntityV1> memNotificationList,
     TargetEntityV1? target,
     List<MemPrePostEntityV1>? memPrePosts, {
     Iterable<Rate>? rates,
@@ -40,7 +37,6 @@ class MemClient {
         () async {
           final (
             savedMemItems,
-            savedMemNotifications,
             savedTarget,
             savedMemPrePosts,
             memEntity
@@ -48,7 +44,6 @@ class MemClient {
             (
               mem,
               memItemList,
-              memNotificationList,
               target,
               memPrePosts,
             ),
@@ -65,7 +60,6 @@ class MemClient {
           return (
             (
               savedMemItems,
-              savedMemNotifications,
               savedTarget,
               savedMemPrePosts,
               memEntity
@@ -76,7 +70,6 @@ class MemClient {
         {
           "mem": mem,
           "memItemList": memItemList,
-          "memNotificationList": memNotificationList,
           "target": target,
           "memPrePosts": memPrePosts,
           "rates": rates,

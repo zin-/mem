@@ -1,7 +1,5 @@
-import 'package:collection/collection.dart';
 import 'package:mem/generated/l10n/app_localizations.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/reminders/reminder.dart';
 
@@ -41,12 +39,7 @@ class NotificationChannels {
               body = "end";
               break;
             case NotificationType.repeat:
-              body = ((await MemNotificationRepository().ship(memId: memId)))
-                      .singleWhereOrNull(
-                        (element) => element.toDomain().isRepeated(),
-                      )
-                      ?.message ??
-                  "Repeat";
+              body = "Repeat";
               break;
             case NotificationType.afterActStarted:
               body = (await MemRepository().shipById(memId!))

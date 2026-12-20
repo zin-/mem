@@ -113,7 +113,6 @@ void main() {
   }) =>
       MemNotifications.nextRepeatNotifyAt(
         memWith(latest, anchor: anchor),
-        const [],
         dayStart ?? startOfDay,
         now,
         rates: rates,
@@ -305,7 +304,6 @@ void main() {
       expect(
         MemNotifications.nextRepeatNotifyAt(
           memWith(doneToday),
-          const [],
           startOfDay,
           DateTime(2026, 11, 9, 8),
         ),
@@ -324,7 +322,6 @@ void main() {
       expect(
         MemNotifications.nextRepeatNotifyAt(
           memWith(doneToday),
-          const [],
           dayStart,
           now,
           routine: Routine.of(weekdays: {wantedWeekday}),

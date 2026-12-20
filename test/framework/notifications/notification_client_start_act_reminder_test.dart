@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem, Reminder;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/reminders/reminder.dart';
@@ -49,7 +48,6 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     scheduler = _RecordingAlarmScheduler();
     notifications = _RecordingNotifications();
     ScheduleClient(scheduler: scheduler);
@@ -65,7 +63,6 @@ void main() {
     NotificationClient.resetSingleton();
     ScheduleClient.resetSingleton();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     setOnTest(false);
   });
 
@@ -80,14 +77,15 @@ void main() {
         )!,
       ],
     );
-    await MemRepository().receiveRepeatedNotification(
-      MemNotification.by(
-        saved.id,
-        MemNotificationType.afterActStarted,
-        _leftoverSeconds,
-        _leftoverMessage,
-      ),
-    );
+    await db.into(db.memRepeatedNotifications).insert(
+          MemRepeatedNotificationsCompanion.insert(
+            memId: saved.id,
+            type: MemNotificationType.afterActStarted.name,
+            timeOfDaySeconds: _leftoverSeconds,
+            message: _leftoverMessage,
+            createdAt: DateTime.now(),
+          ),
+        );
     return saved.id;
   }
 

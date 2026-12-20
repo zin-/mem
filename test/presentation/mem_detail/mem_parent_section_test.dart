@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/databases/database.dart' hide Mem, MemParent;
+import 'package:mem/databases/database.dart' hide Mem, MemParent, Routine;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
@@ -11,8 +11,6 @@ import 'package:mem/features/acts/client.dart';
 import 'package:mem/features/logger/log.dart';
 import 'package:mem/features/logger/log_repository.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mem_parents/child_mem_row.dart';
 import 'package:mem/features/mem_parents/mem_parent.dart';
 import 'package:mem/features/mems/detail/body.dart';
@@ -25,6 +23,7 @@ import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_name.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/target_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -41,8 +40,8 @@ import 'package:mem/l10n/l10n.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('ja'));
 
-// 秒。時刻があるので有効な通知になり、この子は習慣になる
-const _habitNotifyAtSeconds = 5 * 60;
+// 分。この時刻の Routine があるので、この子は習慣になる
+const _habitNotifyAtMinutes = 5;
 
 // メモリ DB は tap の中で完了する。mounted の return に入るには、その完了を画面を外すまで止める
 class _PausedDatabase {
@@ -104,20 +103,16 @@ void main() {
     MemClient.resetSingleton();
     await DriftRepository.close();
     Singleton.reset<MemRepository>();
-    Singleton.reset<MemNotificationRepository>();
     Singleton.reset<TargetRepository>();
   });
 
   Future<MemEntity> insertMem(String name, {DateTime? doneAt}) =>
       MemRepository().receive(Mem(null, name, doneAt, null));
 
-  Future<void> notifyHabit(int memId) =>
-      MemRepository().receiveRepeatedNotification(
-        MemNotification.by(
-          memId,
-          MemNotificationType.repeat,
-          _habitNotifyAtSeconds,
-          'repeat',
+  Future<void> notifyHabit(int memId) => MemRepository().replaceRoutine(
+        memId,
+        routine: Routine.of(
+          timeOfDay: const TimeOfDay(hour: 0, minute: _habitNotifyAtMinutes),
         ),
       );
 

@@ -2,23 +2,14 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
-import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/framework/view/list_value_state_notifier.dart';
 import 'package:mem/framework/view/value_state_notifier.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/targets/target_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
-
-final memNotificationsProvider = StateNotifierProvider<
-    ListValueStateNotifier<MemNotificationEntityV1>,
-    List<MemNotificationEntityV1>>(
-  (ref) => v(() => ListValueStateNotifier([])),
-);
 
 final memByMemIdProvider = StateNotifierProvider.autoDispose
     .family<ValueStateNotifier<MemEntity?>, MemEntity?, int?>(
@@ -58,14 +49,12 @@ final removedMemDetailProvider = StateNotifierProvider.autoDispose.family<
         (
           MemViewData,
           List<MemItemEntityV1>,
-          List<MemNotificationEntityV1>?,
           TargetEntityV1?,
           List<MemPrePostEntityV1>?
         )?>,
     (
       MemViewData,
       List<MemItemEntityV1>,
-      List<MemNotificationEntityV1>?,
       TargetEntityV1?,
       List<MemPrePostEntityV1>?
     )?,
@@ -74,8 +63,6 @@ final removedMemDetailProvider = StateNotifierProvider.autoDispose.family<
     () {
       final removedMem = ref.watch(removedMemProvider(memId));
       final removedMemItems = ref.watch(removedMemItemsProvider(memId));
-      final removedMemNotifications =
-          ref.watch(memNotificationsByMemIdProvider(memId));
       final removedMemPrePosts =
           ref.watch(memPrePostEntitiesByMemIdProvider(memId)).value;
 
@@ -84,7 +71,6 @@ final removedMemDetailProvider = StateNotifierProvider.autoDispose.family<
             ? (
                 removedMem,
                 removedMemItems ?? [],
-                removedMemNotifications,
                 null,
                 removedMemPrePosts?.toList(),
               )

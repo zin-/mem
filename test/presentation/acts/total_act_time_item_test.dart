@@ -12,7 +12,6 @@ import 'package:mem/features/acts/states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_view.dart';
 import 'package:mem/features/mem_items/mem_item_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_state.dart';
 import 'package:mem/features/mems/detail/page.dart';
@@ -145,9 +144,6 @@ void main() {
           () => _FakeMemEntities([
             savedMem(id: _memId, name: _memName, latestAct: latestAct),
           ]),
-        ),
-        memNotificationsByMemIdProvider(_memId).overrideWith(
-          (ref) => ListValueStateNotifier<MemNotificationEntityV1>([]),
         ),
         memItemsByMemIdProvider(_memId).overrideWith(
           (ref) => ListValueStateNotifier<MemItemEntityV1>([]),

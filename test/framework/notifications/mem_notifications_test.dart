@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/acts/act.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/targets/rate.dart';
+import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/notifications/mem_notifications.dart';
 import 'package:mem/framework/notifications/schedule.dart';
@@ -58,15 +59,6 @@ void main() {
             null,
             latestAct: crossedMidnight(),
           ),
-          [
-            MemNotification.by(
-              1,
-              MemNotificationType.repeat,
-              // 秒。repeat の time は 0 時からの秒
-              hour * Duration.secondsPerHour,
-              'r',
-            ),
-          ],
           startOfDay,
           now,
           routine: Routine.of(
@@ -75,10 +67,6 @@ void main() {
         );
 
     test('nextRepeatNotifyAt uses now when schedule anchor is absent', () {
-      final notifications = [
-        MemNotification.by(1, MemNotificationType.repeat, 3600 + 120, 'r'),
-      ];
-
       expect(
         MemNotifications.nextRepeatNotifyAt(
           Mem(
@@ -88,7 +76,6 @@ void main() {
             null,
             latestAct: skippedLatest(),
           ),
-          notifications,
           startOfDay,
           now,
           routine: Routine.of(
@@ -102,14 +89,8 @@ void main() {
     test(
         'nextRepeatNotifyAt uses the anchor start plus the day count when that day is today or later',
         () {
-      final notifications = [
-        MemNotification.by(
-          1,
-          MemNotificationType.repeatByNDay,
-          2,
-          'repeat by 2 day',
-        ),
-      ];
+      // 日。起点の開始から 2 日後が、今の暦日より後になる
+      const everyTwoDays = 2;
 
       expect(
         MemNotifications.nextRepeatNotifyAt(
@@ -121,9 +102,17 @@ void main() {
             latestAct: skippedLatest(),
             scheduleAnchorAct: finishedAnchor(),
           ),
-          notifications,
           startOfDay,
           now,
+          rates: [
+            Rate(
+              type: TargetType.equalTo,
+              periodUnitCount: everyTwoDays,
+              unit: TargetUnit.count,
+              amount: 1,
+              periodUnit: PeriodUnit.day,
+            ),
+          ],
           routine: Routine.of(
             timeOfDay: startOfDay,
           ),
@@ -157,6 +146,8 @@ void main() {
     });
 
     test('periodicScheduleOf falls back to mem.resolvedScheduleAnchor', () {
+      // 日。起点の開始から 2 日後が、今の暦日より後になる
+      const everyTwoDays = 2;
       final mem = Mem(
         1,
         'm',
@@ -165,20 +156,20 @@ void main() {
         latestAct: skippedLatest(),
         scheduleAnchorAct: finishedAnchor(),
       );
-      final notifications = [
-        MemNotification.by(
-          1,
-          MemNotificationType.repeatByNDay,
-          2,
-          'repeat by 2 day',
-        ),
-      ];
 
       final schedule = MemNotifications.periodicScheduleOf(
         mem,
         startOfDay,
-        notifications,
         now,
+        rates: [
+          Rate(
+            type: TargetType.equalTo,
+            periodUnitCount: everyTwoDays,
+            unit: TargetUnit.count,
+            amount: 1,
+            periodUnit: PeriodUnit.day,
+          ),
+        ],
         routine: Routine.of(timeOfDay: startOfDay),
       );
 
@@ -202,14 +193,10 @@ void main() {
         null,
         latestAct: active,
       );
-      final notifications = [
-        MemNotification.by(1, MemNotificationType.repeat, 3600 + 120, 'r'),
-      ];
 
       final schedule = MemNotifications.periodicScheduleOf(
         mem,
         startOfDay,
-        notifications,
         now,
       );
 
@@ -219,19 +206,10 @@ void main() {
     test('periodicScheduleOf keeps a weekday repeat as one shot', () {
       // 曜日。now（2024-10-12 は土曜）の翌日
       const sunday = DateTime.sunday;
-      final notifications = [
-        MemNotification.by(
-          1,
-          MemNotificationType.repeatByDayOfWeek,
-          sunday,
-          'sunday',
-        ),
-      ];
 
       final schedule = MemNotifications.periodicScheduleOf(
         Mem(1, 'm', null, null),
         startOfDay,
-        notifications,
         now,
         routine: Routine.of(weekdays: const {sunday}),
       );
@@ -251,7 +229,6 @@ void main() {
       final schedule = MemNotifications.periodicScheduleOf(
         Mem(1, 'm', null, null),
         const TimeOfDay(hour: 0, minute: 0),
-        const [],
         mondayMorning,
         routine: Routine.of(
           timeOfDay: const TimeOfDay(hour: routineHour, minute: 0),

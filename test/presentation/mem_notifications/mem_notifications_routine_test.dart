@@ -100,14 +100,13 @@ void main() {
         <MemItemEntityV1>[],
         null,
         null,
-        null,
       ),
       routine: () => Routine.of(
         timeOfDay: _morning,
         weekdays: {DateTime.monday},
       ),
     );
-    return saved.$5.id;
+    return saved.$4.id;
   }
 
   testWidgets(

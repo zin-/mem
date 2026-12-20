@@ -3,9 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mem/framework/date_and_time/period.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mem_notifications/mem_notification_entity.dart';
-import 'package:mem/features/mem_notifications/mem_notification_repository.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/targets/target.dart';
@@ -72,18 +69,15 @@ Future<void> _pumpAndSettle(
 @GenerateMocks([
   MemClient,
   MemRepository,
-  MemNotificationRepository,
   TargetRepository,
 ])
 void main() {
   final mockMemClient = MockMemClient();
   final mockMemRepository = MockMemRepository();
-  final mockMemNotificationRepository = MockMemNotificationRepository();
   final mockTargetRepository = MockTargetRepository();
 
   MemClient(mock: mockMemClient);
   MemRepository(mock: mockMemRepository);
-  MemNotificationRepository(mock: mockMemNotificationRepository);
   TargetRepository(mock: mockTargetRepository);
 
   setUp(() {
@@ -94,10 +88,6 @@ void main() {
       offset: anyNamed('offset'),
       limit: anyNamed('limit'),
       loadLatestAct: anyNamed('loadLatestAct'),
-    )).thenAnswer((_) async => []);
-    when(mockMemNotificationRepository.ship(
-      memId: anyNamed('memId'),
-      memIdsIn: anyNamed('memIdsIn'),
     )).thenAnswer((_) async => []);
     when(mockMemRepository.shipPrePostsBySourceMemId(any))
         .thenAnswer((_) async => []);
@@ -129,7 +119,6 @@ void main() {
   tearDown(() {
     reset(mockMemClient);
     reset(mockMemRepository);
-    reset(mockMemNotificationRepository);
     reset(mockTargetRepository);
   });
 
@@ -176,21 +165,6 @@ void main() {
             target: null,
           ),
         );
-        when(mockMemNotificationRepository.ship(
-          memId: _TestConstants.testMemId,
-        )).thenAnswer((_) async => [
-              MemNotificationEntity(
-                _TestConstants.testMemId,
-                MemNotificationType.repeat,
-                10,
-                'Test Mem',
-                1,
-                DateTime.now(),
-                DateTime.now(),
-                null,
-              ),
-            ]);
-
         when(mockTargetRepository.shipByMemId(_TestConstants.testMemId))
             .thenAnswer((_) async => [
                   TargetEntity(
@@ -269,12 +243,10 @@ void main() {
           any,
           any,
           any,
-          any,
           rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
-                null,
                 null,
                 null,
                 MemEntity(
@@ -308,7 +280,6 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(mockMemClient.save(
-          any,
           any,
           any,
           any,
@@ -361,12 +332,10 @@ void main() {
           any,
           any,
           any,
-          any,
           rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
-                null,
                 null,
                 null,
                 MemEntity(
@@ -420,12 +389,10 @@ void main() {
           any,
           any,
           any,
-          any,
           rates: anyNamed('rates'),
         )).thenAnswer((_) async => (
               (
                 <MemItemEntityV1>[],
-                null,
                 null,
                 null,
                 MemEntity(
@@ -502,21 +469,6 @@ void main() {
           _TestConstants.testMemId,
           loadLatestAct: anyNamed('loadLatestAct'),
         )).thenAnswer((_) async => saved);
-        when(mockMemNotificationRepository.ship(
-          memId: _TestConstants.testMemId,
-        )).thenAnswer((_) async => [
-              MemNotificationEntity(
-                _TestConstants.testMemId,
-                MemNotificationType.repeat,
-                10,
-                'Test Mem',
-                1,
-                DateTime.now(),
-                null,
-                null,
-              ),
-            ]);
-
         when(mockTargetRepository.shipByMemId(_TestConstants.testMemId))
             .thenAnswer((_) async => [
                   TargetEntity(
