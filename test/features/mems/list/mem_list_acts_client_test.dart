@@ -60,10 +60,31 @@ void main() {
   });
 
   group('ActsClient.resume (paused 行の play と対応)', () {
+    late AppDatabase db;
+
+    setUp(() async {
+      db = AppDatabase.memory();
+      await Migrator(db).createAll();
+      DriftDatabaseAccessor.reset();
+      Singleton.override<DriftDatabaseAccessor>(
+        DriftDatabaseAccessor.withDatabase(db),
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+      DriftDatabaseAccessor.reset();
+    });
+
     test('calls actService.resume and startActNotifications', () async {
       final whenTime = DateAndTime(2024, 7, 1, 15, 0);
+      final memId = (await db.into(db.mems).insertReturning(
+                MemsCompanion.insert(
+                    name: 'm', createdAt: DateTime(2024, 7, 1)),
+              ))
+          .id;
       final entity = ActEntity(
-        8,
+        memId,
         DateAndTime(2024, 7, 1, 15, 0),
         null,
         null,
@@ -75,12 +96,13 @@ void main() {
       when(mockActService.resume(any, any)).thenAnswer((_) async => entity);
       when(mockNotification.startActNotifications(any))
           .thenAnswer((_) async {});
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
 
-      final saved = await client.resume(8, whenTime);
+      final saved = await client.resume(memId, whenTime);
 
-      verify(mockActService.resume(8, whenTime)).called(1);
-      verify(mockNotification.startActNotifications(8)).called(1);
-      expect(saved.value.memId, 8);
+      verify(mockActService.resume(memId, whenTime)).called(1);
+      verify(mockNotification.startActNotifications(memId)).called(1);
+      expect(saved.value.memId, memId);
     });
   });
 
@@ -122,6 +144,13 @@ void main() {
       ).captured.single as Mem;
       expect(registered.id, memId);
       verify(mockNotification.setNotificationAfterInactivity()).called(1);
+    }
+
+    void verifyActCounterReplaced(int memId) {
+      final replaced = verify(mockActCounterRepository.replace(captureAny))
+          .captured
+          .single as ActCounterEntity;
+      expect(replaced.memId, memId);
     }
 
     test('after finish', () async {
@@ -168,10 +197,174 @@ void main() {
 
       await client.finish(memId, whenTime);
 
-      final replaced = verify(mockActCounterRepository.replace(captureAny))
-          .captured
-          .single as ActCounterEntity;
-      expect(replaced.memId, memId);
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after start, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 10, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        null,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+      );
+      when(mockActService.start(any, any)).thenAnswer((_) async => entity);
+      when(mockNotification.startActNotifications(any))
+          .thenAnswer((_) async {});
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+
+      await client.start(memId, whenTime);
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after resume, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 15, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        null,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+      );
+      when(mockActService.resume(any, any)).thenAnswer((_) async => entity);
+      when(mockNotification.startActNotifications(any))
+          .thenAnswer((_) async {});
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+
+      await client.resume(memId, whenTime);
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after pause, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 16, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        null,
+        null,
+        whenTime,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+      );
+      when(mockActService.pause(any, any)).thenAnswer((_) async => [entity]);
+      when(mockNotification.pauseActNotification(any)).thenAnswer((_) async {});
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+
+      await client.pause(memId, whenTime);
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after skip, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 9, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        whenTime,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+        actKind: ActKind.skipped,
+      );
+      when(mockActService.skip(any, any)).thenAnswer((_) async => entity);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+      stubNotificationRefresh();
+
+      await client.skip(memId, whenTime);
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after edit, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 11, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        whenTime,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+        actKind: ActKind.finished,
+      );
+      when(mockActService.edit(any)).thenAnswer((_) async => entity);
+      when(mockNotification.cancelActNotification(any))
+          .thenAnswer((_) async {});
+      when(mockNotification.registerMemNotifications(any))
+          .thenAnswer((_) async => null);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+
+      await client.edit(SavedActEntityV1.fromEntityV2(entity));
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after delete, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 12, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        whenTime,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+        actKind: ActKind.finished,
+      );
+      when(mockRepo.waste(id: anyNamed('id')))
+          .thenAnswer((_) async => [entity]);
+      when(mockNotification.cancelActNotification(any))
+          .thenAnswer((_) async {});
+      when(mockNotification.registerMemNotifications(any))
+          .thenAnswer((_) async => null);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+
+      await client.delete(entity.id);
+
+      verifyActCounterReplaced(memId);
+    });
+
+    test('after unpause, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 16, 0);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        null,
+        null,
+        whenTime,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+      );
+      when(mockRepo.wastePausedAct(any)).thenAnswer((_) async => [entity]);
+      when(mockNotification.cancelActNotification(any))
+          .thenAnswer((_) async {});
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => []);
+
+      await client.unpause(memId);
+
+      verifyActCounterReplaced(memId);
     });
 
     test('after skip', () async {
@@ -189,6 +382,7 @@ void main() {
         actKind: ActKind.skipped,
       );
       when(mockActService.skip(any, any)).thenAnswer((_) async => entity);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
       stubNotificationRefresh();
 
       final saved = await client.skip(memId, whenTime);
@@ -217,6 +411,7 @@ void main() {
           .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))
           .thenAnswer((_) async => null);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
 
       await client.edit(SavedActEntityV1.fromEntityV2(entity));
 
@@ -248,6 +443,7 @@ void main() {
           .thenAnswer((_) async {});
       when(mockNotification.registerMemNotifications(any))
           .thenAnswer((_) async => null);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
 
       await client.delete(entity.id);
 

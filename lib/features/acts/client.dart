@@ -63,6 +63,7 @@ class ActsClient {
           final startedAct = await _actService.start(memId, when);
 
           _notificationClient.startActNotifications(memId);
+          await _replaceActCounter(memId, when);
 
           return SavedActEntityV1.fromEntityV2(startedAct);
         },
@@ -81,6 +82,7 @@ class ActsClient {
           final resumedAct = await _actService.resume(memId, when);
 
           _notificationClient.startActNotifications(memId);
+          await _replaceActCounter(memId, when);
 
           return SavedActEntityV1.fromEntityV2(resumedAct);
         },
@@ -103,6 +105,7 @@ class ActsClient {
             _notificationClient.cancelActNotification(replaced.memId!);
           }
           await _registerMemNotificationsByMemId(replaced.memId!);
+          await _replaceActCounter(replaced.memId!, DateAndTime.now());
 
           return SavedActEntityV1.fromEntityV2(replaced);
         },
@@ -120,6 +123,7 @@ class ActsClient {
           final updatedList = await _actService.pause(memId, when);
 
           await _notificationClient.pauseActNotification(memId);
+          await _replaceActCounter(memId, when);
 
           return updatedList
               .map((e) => SavedActEntityV1.fromEntityV2(e))
@@ -159,6 +163,7 @@ class ActsClient {
           final skipped = await _actService.skip(memId, when);
 
           await _refreshMemNotifications(memId);
+          await _replaceActCounter(memId, when);
 
           return SavedActEntityV1.fromEntityV2(skipped);
         },
@@ -174,6 +179,7 @@ class ActsClient {
               await _actRepository.wastePausedAct(memId);
 
           _notificationClient.cancelActNotification(memId);
+          await _replaceActCounter(memId, DateAndTime.now());
 
           return unpausedActEntities;
         },
@@ -189,6 +195,7 @@ class ActsClient {
 
           _notificationClient.cancelActNotification(deleted.memId!);
           await _registerMemNotificationsByMemId(deleted.memId!);
+          await _replaceActCounter(deleted.memId!, DateAndTime.now());
 
           return deleted;
         },
@@ -206,7 +213,9 @@ class ActsClient {
   Future<void> _replaceActCounter(int memId, DateAndTime when) async {
     await _actCounterRepository.replace(
       ActCounterEntity.from(
-        await _memRepository.shipById(memId).then((entity) => entity.toDomain()),
+        await _memRepository
+            .shipById(memId)
+            .then((entity) => entity.toDomain()),
         await _actQueryService.fetchByMemIds(
           {memId},
           ActCounter.period(when),

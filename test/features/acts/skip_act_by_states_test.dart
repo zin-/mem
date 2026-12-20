@@ -16,6 +16,8 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'counter/silent_act_counter_repository.dart';
+
 @GenerateMocks([NotificationClient])
 import 'skip_act_by_states_test.mocks.dart';
 
@@ -49,6 +51,7 @@ void main() {
         actRepository: ActRepository(),
         actQueryService: ActQueryService(),
         notificationClient: mockNotification,
+        actCounterRepository: SilentActCounterRepository(),
       );
       container = ProviderContainer();
     });
