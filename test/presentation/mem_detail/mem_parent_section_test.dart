@@ -34,6 +34,7 @@ import 'package:mem/values/colors.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../features/acts/counter/silent_act_counter_repository.dart';
 import '../../features/acts/skip_act_by_states_test.mocks.dart';
 import '../../helpers.mocks.dart';
 import 'package:mem/l10n/l10n.dart';
@@ -1071,7 +1072,10 @@ void main() {
         .thenAnswer((_) async => null);
     when(notifications.setNotificationAfterInactivity())
         .thenAnswer((_) async {});
-    ActsClient(notificationClient: notifications);
+    ActsClient(
+      notificationClient: notifications,
+      actCounterRepository: SilentActCounterRepository(),
+    );
     addTearDown(() {
       ActsClient.resetSingleton();
       ActService.resetSingleton();

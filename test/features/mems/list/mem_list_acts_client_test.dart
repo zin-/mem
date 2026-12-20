@@ -9,6 +9,8 @@ import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/acts/client.dart';
+import 'package:mem/features/acts/counter/act_counter_entity.dart';
+import 'package:mem/features/acts/counter/act_counter_repository.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/framework/database/accessor.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -22,6 +24,7 @@ import 'package:mockito/mockito.dart';
   ActRepository,
   ActQueryService,
   NotificationClient,
+  ActCounterRepository,
 ])
 import 'mem_list_acts_client_test.mocks.dart';
 
@@ -30,6 +33,7 @@ void main() {
   late MockActRepository mockRepo;
   late MockActQueryService mockQuery;
   late MockNotificationClient mockNotification;
+  late MockActCounterRepository mockActCounterRepository;
   late ActsClient client;
 
   setUpAll(() {
@@ -44,11 +48,14 @@ void main() {
     mockRepo = MockActRepository();
     mockQuery = MockActQueryService();
     mockNotification = MockNotificationClient();
+    mockActCounterRepository = MockActCounterRepository();
+    when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
     client = ActsClient(
       actService: mockActService,
       actRepository: mockRepo,
       actQueryService: mockQuery,
       notificationClient: mockNotification,
+      actCounterRepository: mockActCounterRepository,
     );
   });
 
@@ -132,12 +139,39 @@ void main() {
         actKind: ActKind.finished,
       );
       when(mockActService.finish(any, any)).thenAnswer((_) async => entity);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
       stubNotificationRefresh();
 
       await client.finish(memId, whenTime);
 
       verify(mockActService.finish(memId, whenTime)).called(1);
       verifyNotificationRefresh(memId);
+    });
+
+    test('after finish, replaces ActCounter widget for the mem', () async {
+      final whenTime = DateAndTime(2024, 8, 1, 10, 30);
+      final memId = await insertMem();
+      final entity = ActEntity(
+        memId,
+        whenTime,
+        whenTime,
+        null,
+        101,
+        DateTime(2024, 8, 1),
+        DateTime(2024, 8, 1),
+        null,
+        actKind: ActKind.finished,
+      );
+      when(mockActService.finish(any, any)).thenAnswer((_) async => entity);
+      when(mockQuery.fetchByMemIds(any, any)).thenAnswer((_) async => [entity]);
+      stubNotificationRefresh();
+
+      await client.finish(memId, whenTime);
+
+      final replaced = verify(mockActCounterRepository.replace(captureAny))
+          .captured
+          .single as ActCounterEntity;
+      expect(replaced.memId, memId);
     });
 
     test('after skip', () async {
