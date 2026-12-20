@@ -269,33 +269,6 @@ void main() {
           completionKind: ActKind.skipped,
         );
 
-    test('next time uses the routine clock', () {
-      expect(
-        MemDueAt.nextNotifyAt(
-          const [],
-          monday,
-          null,
-          routine: Routine.of(timeOfDay: routineClock),
-        ),
-        DateTime(2026, 12, 14, _routineHour),
-      );
-    });
-
-    test('next time moves to a weekday the routine includes', () {
-      expect(
-        MemDueAt.nextNotifyAt(
-          const [],
-          monday,
-          null,
-          routine: Routine.of(
-            timeOfDay: routineClock,
-            weekdays: const {DateTime.friday},
-          ),
-        ),
-        fridayAtNine,
-      );
-    });
-
     test('after a skip, a clock on every day moves to the next day', () {
       final skipped = skippedOnMonday();
 

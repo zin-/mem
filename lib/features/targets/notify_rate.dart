@@ -17,20 +17,6 @@ class NotifyRate {
     required this.intervalSeconds,
   });
 
-  bool get stepsByDays =>
-      everyNDays != null && everyNDays! > minimumNaturalAmount;
-
-  // 0日だと skip の日を越えられず、同じ日を足し続ける
-  int daySpan(Iterable<int> notificationDays) {
-    final candidates = [
-      if (everyNDays != null) everyNDays!,
-      for (final days in notificationDays)
-        if (days >= minimumNaturalAmount) days,
-    ];
-    if (candidates.isEmpty) return minimumNaturalAmount;
-    return candidates.reduce(math.max);
-  }
-
   static NotifyRate of(Iterable<Rate> rates) {
     int? everyNDays;
     int? dailyCount;

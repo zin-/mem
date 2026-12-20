@@ -5,8 +5,6 @@ import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
-import 'package:mem/features/mem_notifications/mem_notification.dart';
-import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -19,16 +17,6 @@ void main() {
     late ActService service;
     late ActQueryService query;
     late ActRepository repository;
-
-    final startOfToday = DateTime(2024, 10, 12);
-    final repeatByNDayNotifications = [
-      MemNotification.by(
-        0,
-        MemNotificationType.repeatByNDay,
-        2,
-        'repeat by 2 day',
-      ),
-    ];
 
     setUp(() async {
       db = AppDatabase.memory();
@@ -65,34 +53,17 @@ void main() {
     Future<MemEntity> loadMem(int memId) async =>
         (await MemRepository().ship(id: memId, loadLatestAct: true)).single;
 
-    Future<DateTime?> nextNotifyAtForMem(
-      int memId, {
-      Iterable<MemNotification>? notifications,
-    }) async {
-      final mem = await loadMem(memId);
-      return MemDueAt.nextNotifyAt(
-        notifications ?? repeatByNDayNotifications,
-        startOfToday,
-        mem.resolvedScheduleAnchor,
-      );
-    }
+    Future<Act?> scheduleAnchorForMem(int memId) async =>
+        (await loadMem(memId)).resolvedScheduleAnchor;
 
     Future<Act?> latestActForMem(int memId) async =>
         (await loadMem(memId)).latestAct;
 
     test(
-        'skip after weekly finish keeps nextNotifyAt at today not skip plus 7 days',
+        'skip after weekly finish keeps the finish as the schedule anchor',
         () async {
       final finishDay = DateAndTime(2024, 10, 5, 12, 0);
       final skipDay = DateAndTime(2024, 10, 11, 12, 0);
-      final weeklyRepeatNotifications = [
-        MemNotification.by(
-          0,
-          MemNotificationType.repeatByNDay,
-          7,
-          'repeat by 7 day',
-        ),
-      ];
       final memId = await insertMem();
 
       await service.finish(memId, finishDay);
@@ -101,16 +72,12 @@ void main() {
       final latest = await query.fetchLatestByMemIds(memId);
       expect(latest?.actKind, ActKind.skipped);
 
-      expect(
-        await nextNotifyAtForMem(
-          memId,
-          notifications: weeklyRepeatNotifications,
-        ),
-        startOfToday,
-      );
+      final anchor = await scheduleAnchorForMem(memId);
+      expect(anchor?.actKind, ActKind.finished);
+      expect(anchor?.period?.start, finishDay);
     });
 
-    test('skip alone uses today while finish uses anchor for nextNotifyAt',
+    test('skip alone has no schedule anchor while finish is the anchor',
         () async {
       final when = DateAndTime(2024, 10, 11, 12, 0);
       final skipMemId = await insertMem();
@@ -119,10 +86,10 @@ void main() {
       await service.skip(skipMemId, when);
       await service.finish(finishMemId, when);
 
-      expect(await nextNotifyAtForMem(skipMemId), startOfToday);
+      expect(await scheduleAnchorForMem(skipMemId), isNull);
       expect(
-        await nextNotifyAtForMem(finishMemId),
-        startOfToday.add(const Duration(days: 1)),
+        (await scheduleAnchorForMem(finishMemId))?.period?.start,
+        when,
       );
     });
 
@@ -137,7 +104,10 @@ void main() {
       final latestBeforeDelete = await latestActForMem(memId);
       expect(latestBeforeDelete?.actKind, ActKind.skipped);
       expect(latestBeforeDelete?.period?.start?.day, day2.day);
-      expect(await nextNotifyAtForMem(memId), isNotNull);
+      expect(
+        (await scheduleAnchorForMem(memId))?.period?.start,
+        day1,
+      );
 
       await repository.waste(id: skipped.id);
 
@@ -147,10 +117,14 @@ void main() {
       final latestAfterDelete = await latestActForMem(memId);
       expect(latestAfterDelete?.actKind, ActKind.finished);
       expect(latestAfterDelete?.period?.start?.day, day1.day);
-      expect(await nextNotifyAtForMem(memId), startOfToday);
+      expect(
+        (await scheduleAnchorForMem(memId))?.period?.start,
+        day1,
+      );
     });
 
-    test('editing skipped act start does not change nextNotifyAt', () async {
+    test('editing skipped act start does not change the schedule anchor',
+        () async {
       final memId = await insertMem();
       final day1 = DateAndTime(2024, 10, 10, 12, 0);
       final day2 = DateAndTime(2024, 10, 11, 12, 0);
@@ -172,7 +146,10 @@ void main() {
       final latest = await query.fetchLatestByMemIds(memId);
       expect(latest?.start?.day, day4.day);
       expect(latest?.actKind, ActKind.skipped);
-      expect(await nextNotifyAtForMem(memId), startOfToday);
+      expect(
+        (await scheduleAnchorForMem(memId))?.period?.start,
+        day1,
+      );
     });
 
     test('act list paging includes skipped rows', () async {

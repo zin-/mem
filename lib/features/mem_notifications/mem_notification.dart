@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mem/features/targets/notify_rate.dart';
-import 'package:mem/features/targets/rate.dart';
 import 'package:mem/framework/date_and_time/time_of_day.dart';
 import 'package:mem/features/logger/log_service.dart';
 
@@ -98,27 +96,4 @@ class RepeatByNDayMemNotification extends MemNotification {
   RepeatByNDayMemNotification(int? memId, int? time, String? message)
       : super(memId, MemNotificationType.repeatByNDay, time,
             message ?? _repeatedMessage);
-}
-
-class NotifyDaySpan {
-  final int days;
-  final bool stepsPastSkip;
-
-  NotifyDaySpan._(this.days, this.stepsPastSkip);
-
-  static NotifyDaySpan of(
-    Iterable<MemNotification> notifications, {
-    Iterable<Rate> rates = const [],
-  }) {
-    final notify = NotifyRate.of(rates);
-    final notificationDays = [
-      for (final notification in notifications)
-        if (notification.isEnabled() && notification.isRepeatByNDay())
-          notification.time,
-    ].whereType<int>();
-    return NotifyDaySpan._(
-      notify.daySpan(notificationDays),
-      notify.stepsByDays || notificationDays.isNotEmpty,
-    );
-  }
 }
