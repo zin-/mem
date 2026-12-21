@@ -5,10 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/databases/database.dart' hide Act, Mem;
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/acts/act_query_service.dart';
+import 'package:mem/features/acts/act_repository.dart';
+import 'package:mem/features/acts/act_service.dart';
+import 'package:mem/features/acts/client.dart';
 import 'package:mem/features/mems/home/act_counter_tile.dart';
 import 'package:mem/features/mems/home/act_counter_tiles.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mem_repository.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
@@ -18,9 +22,11 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mem/home_screen.dart';
+import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../entity_factories.dart';
+import '../../acts/skip_act_by_states_test.mocks.dart';
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _state;
@@ -51,12 +57,32 @@ void main() {
   const startOfDay = TimeOfDay(hour: 9, minute: 0);
 
   setUp(() async {
+    setOnTest(true);
     db = AppDatabase.memory();
     await Migrator(db).createAll();
     DriftDatabaseAccessor.reset();
     Singleton.reset<ActQueryService>();
+    Singleton.reset<ActRepository>();
+    Singleton.reset<MemRepository>();
+    ActService.resetSingleton();
+    ActsClient.resetSingleton();
     Singleton.override<DriftDatabaseAccessor>(
       DriftDatabaseAccessor.withDatabase(db),
+    );
+    final mockNotification = MockNotificationClient();
+    when(mockNotification.cancelMemNotifications(any)).thenAnswer((_) async {});
+    when(mockNotification.cancelActNotification(any)).thenAnswer((_) async {});
+    when(mockNotification.registerMemNotifications(any))
+        .thenAnswer((_) async => null);
+    when(mockNotification.setNotificationAfterInactivity())
+        .thenAnswer((_) async {});
+    final mockActCounterRepository = MockActCounterRepository();
+    when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
+    ActsClient(
+      actRepository: ActRepository(),
+      actQueryService: ActQueryService(),
+      notificationClient: mockNotification,
+      actCounterRepository: mockActCounterRepository,
     );
   });
 
@@ -64,6 +90,11 @@ void main() {
     await db.close();
     DriftDatabaseAccessor.reset();
     Singleton.reset<ActQueryService>();
+    Singleton.reset<ActRepository>();
+    Singleton.reset<MemRepository>();
+    ActService.resetSingleton();
+    ActsClient.resetSingleton();
+    setOnTest(false);
   });
 
   Future<int> insertMem(String name) async =>
@@ -314,6 +345,50 @@ void main() {
       expect(
         tester.getTopLeft(find.text('First')).dx,
         lessThan(tester.getTopLeft(find.text('Second')).dx),
+      );
+    },
+  );
+
+  testWidgets(
+    'increments today count and updates last act time when a tile is tapped',
+    (tester) async {
+      const name = 'Water';
+      // 件。タップ前は当日の Act が無い
+      const countBeforeTap = 0;
+      // 件。タップで Finish が1件足す
+      const countAfterTap = 1;
+      final memId = await insertMem(name);
+
+      await pumpHome(
+        tester,
+        [mem(memId, name)],
+        shownMemIds: '$memId',
+      );
+
+      final tile = tileOf(name);
+      expect(
+        find.descendant(of: tile, matching: find.text('$countBeforeTap')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tile, matching: find.text(missingLastActTime)),
+        findsOneWidget,
+      );
+
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+            of: tileOf(name), matching: find.text('$countAfterTap')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text(missingLastActTime),
+        ),
+        findsNothing,
       );
     },
   );
