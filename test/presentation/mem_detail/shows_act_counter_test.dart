@@ -9,7 +9,7 @@ import 'package:mem/features/mems/detail/app_bar/archive_mem_action.dart';
 import 'package:mem/features/mems/detail/page.dart';
 import 'package:mem/features/mems/home_act_counter_mem_ids.dart';
 import 'package:mem/features/mems/mem.dart';
-import 'package:mem/features/mems/mem_act_counter_switch.dart';
+import 'package:mem/features/mems/enable_act_counter.dart';
 import 'package:mem/features/mems/mem_client.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
@@ -62,7 +62,8 @@ void main() {
         storedHomeActCounterMemIds,
       ),
     );
-    when(mockedPreferenceRepository.receive(any)).thenAnswer((invocation) async {
+    when(mockedPreferenceRepository.receive(any))
+        .thenAnswer((invocation) async {
       final entity = invocation.positionalArguments.single as PreferenceEntity;
       if (entity.key.value == homeActCounterMemIdsKey.value) {
         storedHomeActCounterMemIds = entity.value as String;

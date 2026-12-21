@@ -9,11 +9,11 @@ import 'package:mem/l10n/l10n.dart';
 
 const Key keyShowsActCounterSwitch = Key('shows-act-counter');
 
-class MemActCounterSwitchAction extends AppBarActionBuilder {
+class EnableActCounterAction extends AppBarActionBuilder {
   final int _memId;
   final bool _archived;
 
-  MemActCounterSwitchAction(this._memId, this._archived) : super();
+  EnableActCounterAction(this._memId, this._archived) : super();
 
   @override
   Widget popupMenuItemChildBuilder({
