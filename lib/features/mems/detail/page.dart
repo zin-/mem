@@ -6,8 +6,10 @@ import 'package:mem/features/mems/detail/app_bar/archive_mem_action.dart';
 import 'package:mem/features/mems/detail/body.dart';
 import 'package:mem/features/mems/detail/fab.dart';
 import 'package:mem/features/mems/detail/app_bar/remove_mem_action.dart';
+import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/detail/states.dart';
+import 'package:mem/framework/view/reload_when_shown.dart';
 import 'package:mem/features/mems/detail/app_bar/transit_act_list_action.dart';
 import 'package:mem/features/mems/detail/app_bar/transit_chart_action.dart';
 import 'package:mem/values/colors.dart';
@@ -19,16 +21,23 @@ class MemDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
-        () => _MemDetailPage(
-          ref.watch(editingMemByMemIdProvider(_memId).select(
-            (mem) => mem.value.id,
-          )),
-          ref.watch(editingMemByMemIdProvider(_memId).select(
-            (mem) => mem.isSaved,
-          )),
-          ref.watch(memByMemIdProvider(_memId).select(
-            (mem) => mem?.isArchived ?? false,
-          )),
+        () => ReloadWhenShown(
+          onShown: (ref) async {
+            final memId = _memId;
+            if (memId == null) return;
+            await ref.read(memEntitiesProvider.notifier).loadByMemId(memId);
+          },
+          child: _MemDetailPage(
+            ref.watch(editingMemByMemIdProvider(_memId).select(
+              (mem) => mem.value.id,
+            )),
+            ref.watch(editingMemByMemIdProvider(_memId).select(
+              (mem) => mem.isSaved,
+            )),
+            ref.watch(memByMemIdProvider(_memId).select(
+              (mem) => mem?.isArchived ?? false,
+            )),
+          ),
         ),
         {
           "_memId": _memId,

@@ -12,6 +12,7 @@ import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/targets/rate.dart';
+import 'package:mem/framework/view/reload_when_shown.dart';
 import 'package:mem/widgets/infinite_scroll.dart';
 
 import 'act_list_group.dart';
@@ -90,20 +91,24 @@ class _ActListState extends ConsumerState<ActList> {
           }
           take(focused);
 
-          return _ActList(
-            memId,
-            _groupUnit,
-            _changeGroupUnit,
-            _view,
-            _changeView,
-            ref.watch(preferenceProvider(startOfDayKey)),
-            ref.watch(actListProvider(memId)),
-            listed?.map((e) => e.toDomain()).toList() ?? const [],
-            ratesByMemId,
-            widget.scrollController,
-            () async {
-              await ref.read(actEntitiesProvider.notifier).reloadShown(memId);
-            },
+          Future<void> reloadActs() =>
+              ref.read(actEntitiesProvider.notifier).reloadShown(memId);
+
+          return ReloadWhenShown(
+            onShown: (_) => reloadActs(),
+            child: _ActList(
+              memId,
+              _groupUnit,
+              _changeGroupUnit,
+              _view,
+              _changeView,
+              ref.watch(preferenceProvider(startOfDayKey)),
+              ref.watch(actListProvider(memId)),
+              listed?.map((e) => e.toDomain()).toList() ?? const [],
+              ratesByMemId,
+              widget.scrollController,
+              reloadActs,
+            ),
           );
         },
         {

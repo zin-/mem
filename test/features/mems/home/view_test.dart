@@ -24,8 +24,8 @@ import 'package:mem/values/dimens.dart';
 
 import '../../../entity_factories.dart';
 
-// 1回目は表示前の loadMemList。2回目が引き下げ
-const _reloadLoadCount = 2;
+// 表示時は一覧の watch と ReloadWhenShown で 2 回載る。3 回目が引き下げ
+const _reloadLoadCount = 3;
 const _reloadedNameSuffix = ' reloaded';
 
 class _FakeMemEntities extends MemEntities {

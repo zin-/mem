@@ -26,10 +26,13 @@ const _memId = 2;
 const _memName = 'mem-a';
 const _midnight = TimeOfDay(hour: 0, minute: 0);
 const _fiveAm = TimeOfDay(hour: 5, minute: 0);
-// 時間。reloadShown 1回目の表示。1時間は 01 h 00 m
+// 時間。表示時の reloadShown。1時間は 01 h 00 m
 const _hoursOnFirstReload = 1;
-// 時間。引き下げ（2回目）の表示。3回目はこれより長く、02 h 00 m は残らない
+// 時間。引き下げの表示。その次はこれより長く、02 h 00 m は残らない
 const _hoursOnRefresh = 2;
+// 表示時は actList の初回と ReloadWhenShown で 2 回載る。3 回目が引き下げ
+const _displayReloadCount = 2;
+const _refreshReloadCount = 3;
 
 class _FakeMemEntities extends MemEntities {
   final Iterable<MemEntity> _initial;
@@ -64,9 +67,9 @@ class _ReloadShownActEntities extends ActEntities {
   @override
   Future<void> reloadShown(int? memId) async {
     _reloadCount += 1;
-    final hours = _reloadCount == 1
+    final hours = _reloadCount <= _displayReloadCount
         ? _hoursOnFirstReload
-        : _reloadCount == 2
+        : _reloadCount == _refreshReloadCount
             ? _hoursOnRefresh
             : _reloadCount;
     // upsert より先にしないと、actList が isUpdating false のまま再スケジュールする

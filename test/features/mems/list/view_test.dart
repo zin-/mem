@@ -36,7 +36,9 @@ class _ActThenFinishedMemEntities extends MemEntities {
   @override
   Future<void> loadMemList({bool? archived, bool? done}) async {
     _loadCount += 1;
-    final next = _loadCount == 1
+    // 表示時は一覧の watch と ReloadWhenShown で 2 回載る。それより後が引き下げ
+    const displayLoadCount = 2;
+    final next = _loadCount <= displayLoadCount
         ? _savedMemWithActiveAct(1, 'Running')
         : _savedMemWithFinishedAct(1, 'Running');
     // loadMemListProvider の build 中に state を更新すると Riverpod が拒否する
