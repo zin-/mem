@@ -31,6 +31,15 @@ const cardListPadding = EdgeInsets.symmetric(
 
 const memSelectDialogContentHeightFactor = 1 / 2;
 
+// 列。Android のホームはよく 4 列で、1 マスが画面幅のおおむね 1/4
+const homeActCounterTileColumnCount = 4;
+// 横。タイルの margin と足して、他のカードと同じ画面端 16 にする
+const homeActCounterTilesPadding = EdgeInsets.symmetric(
+  horizontal: _pagePaddingValue - defaultComponentPadding,
+);
+// 全方向。隣との間隔がカード間と同じ 8 になる
+const homeActCounterTileMargin = EdgeInsets.all(defaultComponentPadding);
+
 const memPrePostListItemHeight = 60.0;
 const _memPrePostListMaxVisibleItemCount = 3;
 const memPrePostListMaxHeight =

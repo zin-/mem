@@ -28,7 +28,7 @@ class ActCounterTile extends ConsumerWidget {
               : TimeOfDay.fromDateTime(lastActAt).format(context);
 
           return Card(
-            margin: cardMargin,
+            margin: homeActCounterTileMargin,
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () =>

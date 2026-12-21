@@ -22,6 +22,7 @@ import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/singleton.dart';
 import 'package:mem/home_screen.dart';
+import 'package:mem/values/dimens.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -345,6 +346,58 @@ void main() {
       expect(
         tester.getTopLeft(find.text('First')).dx,
         lessThan(tester.getTopLeft(find.text('Second')).dx),
+      );
+    },
+  );
+
+  testWidgets(
+    'sizes a single tile to about a quarter of the home width',
+    (tester) async {
+      const name = 'Water';
+      // px。段の横余白とタイル間の分だけ、ホーム幅の 1/4 からずれる
+      const quarterWidthTolerance = 32.0;
+      final memId = await insertMem(name);
+
+      await pumpHome(
+        tester,
+        [mem(memId, name)],
+        shownMemIds: '$memId',
+      );
+
+      final homeWidth = tester.getSize(find.byType(ListView)).width;
+      expect(
+        tester.getSize(tileOf(name)).width,
+        closeTo(
+          homeWidth / homeActCounterTileColumnCount,
+          quarterWidthTolerance,
+        ),
+      );
+    },
+  );
+
+  testWidgets(
+    'wraps the tile after a full row onto the next row',
+    (tester) async {
+      final names = [
+        for (var index = 0; index < homeActCounterTileColumnCount + 1; index++)
+          'Tile$index',
+      ];
+      final ids = [
+        for (final name in names) await insertMem(name),
+      ];
+
+      await pumpHome(
+        tester,
+        [
+          for (var index = 0; index < names.length; index++)
+            mem(ids[index], names[index]),
+        ],
+        shownMemIds: ids.join(','),
+      );
+
+      expect(
+        tester.getTopLeft(tileOf(names.last)).dy,
+        greaterThan(tester.getTopLeft(tileOf(names.first)).dy),
       );
     },
   );
