@@ -392,4 +392,85 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'pull to refresh reloads the tile today count',
+    (tester) async {
+      // px。中身が短くても overscroll して RefreshIndicator が走る
+      const reloadFlingDistance = 300.0;
+      // px/秒。引き下げとして扱われる速度
+      const reloadFlingSpeed = 1000.0;
+      // RefreshIndicator が閉じるまで。pumpAndSettle はインジケータが残ると終わらない
+      const refreshIndicatorSettle = Duration(seconds: 1);
+      const name = 'Water';
+      // 件。引き下げ前は当日の Act が無い
+      const countBeforeReload = 0;
+      // 件。画面の外で1件足したあと、引き下げで読み直す
+      const countAfterReload = 1;
+      // 時。一日の開始より後なので、この暦日の Act になる
+      const afterStartHour = 10;
+      final memId = await insertMem(name);
+
+      await pumpHome(
+        tester,
+        [mem(memId, name)],
+        shownMemIds: '$memId',
+      );
+
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text('$countBeforeReload'),
+        ),
+        findsOneWidget,
+      );
+
+      final start = todayAt(afterStartHour);
+      await insertAct(
+        memId,
+        start,
+        start.add(const Duration(minutes: 15)),
+      );
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text('$countBeforeReload'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text('$countAfterReload'),
+        ),
+        findsNothing,
+      );
+
+      await tester.fling(
+        find.byType(ListView),
+        const Offset(0, reloadFlingDistance),
+        reloadFlingSpeed,
+      );
+      await tester.pump();
+      await tester.pump(refreshIndicatorSettle);
+      await tester.pump(refreshIndicatorSettle);
+
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text('$countAfterReload'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tileOf(name),
+          matching: find.text('$countBeforeReload'),
+        ),
+        findsNothing,
+      );
+    },
+  );
 }
