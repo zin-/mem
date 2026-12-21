@@ -12,7 +12,6 @@ import 'package:mem/framework/singleton.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'counter/silent_act_counter_repository.dart';
 import 'skip_act_by_states_test.mocks.dart';
 
 void main() {
@@ -45,11 +44,13 @@ void main() {
           .thenAnswer((_) async => null);
       when(mockNotification.setNotificationAfterInactivity())
           .thenAnswer((_) async {});
+      final mockActCounterRepository = MockActCounterRepository();
+      when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
       ActsClient(
         actRepository: ActRepository(),
         actQueryService: query,
         notificationClient: mockNotification,
-        actCounterRepository: SilentActCounterRepository(),
+        actCounterRepository: mockActCounterRepository,
       );
       container = ProviderContainer();
     });
