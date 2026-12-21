@@ -21,6 +21,7 @@
 - [Material Design 3](documents/conventions/material_design_3.md): `lib/**/*.dart` の画面
 - [固定幅禁止](documents/conventions/layout_no_fixed_width.md): `lib/**/*.dart` のレイアウト幅
 - [service は Flutter に依存しない](documents/conventions/service_no_flutter.md): `lib/**/*_service.dart`
+- [Mock を使う](documents/conventions/use_mock.md): テストで依存を差し替えるとき、またはそのテストをレビューするとき
 
 ## 行の作業に当たるとき
 
