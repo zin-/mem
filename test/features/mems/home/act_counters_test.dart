@@ -131,6 +131,7 @@ void main() {
     String name, {
     Act? latestAct,
     DateTime? archivedAt,
+    DateTime? notifyOn,
   }) =>
       savedMem(
         id: id,
@@ -139,12 +140,15 @@ void main() {
         updatedAt: createdAt,
         latestAct: latestAct,
         archivedAt: archivedAt,
+        notifyOn: notifyOn,
+        notifyAt: notifyOn,
       );
 
   Future<void> pumpHome(
     WidgetTester tester,
     List<MemEntity> mems, {
     required String shownMemIds,
+    List<HabitualMem> habitualMems = const [],
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -156,7 +160,7 @@ void main() {
             shownMemIds,
           ),
           memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
-          habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
+          habitualMemsProvider.overrideWith((ref) async => habitualMems),
         ],
         child: MaterialApp(
           home: HomeScreen(),
@@ -371,6 +375,59 @@ void main() {
           homeWidth / homeActCounterTileColumnCount,
           quarterWidthTolerance,
         ),
+      );
+    },
+  );
+
+  testWidgets(
+    'places act counters below overdue mems and above habitual mems',
+    (tester) async {
+      const counterName = 'Water';
+      const overdueName = 'Overdue';
+      const habitualName = 'Habit';
+      final counterId = await insertMem(counterName);
+      // id。フラグした Mem と重ならない
+      const overdueMemId = 20;
+      // id。フラグした Mem と期限切れの Mem と重ならない
+      const habitualMemId = 30;
+      final overdueMem = mem(
+        overdueMemId,
+        overdueName,
+        notifyOn: DateTime(2020, 1, 1, 10),
+      ).withDueAt(DateTimeExt.startOfToday(startOfDay));
+      final habitualMem = mem(habitualMemId, habitualName);
+
+      await pumpHome(
+        tester,
+        [
+          mem(counterId, counterName),
+          overdueMem,
+          habitualMem,
+        ],
+        shownMemIds: '$counterId',
+        habitualMems: [
+          HabitualMem.of(
+            habitualMem,
+            HabitualRank.of(
+              sameWeekdayTime: const Duration(minutes: 1),
+              sameWeekdayCount: 1,
+              totalTime: const Duration(minutes: 1),
+              totalCount: 1,
+            ),
+          ),
+        ],
+      );
+
+      expect(find.text(overdueName), findsOneWidget);
+      expect(tileOf(counterName), findsOneWidget);
+      expect(find.text(habitualName), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(overdueName)).dy,
+        lessThan(tester.getTopLeft(tileOf(counterName)).dy),
+      );
+      expect(
+        tester.getTopLeft(tileOf(counterName)).dy,
+        lessThan(tester.getTopLeft(find.text(habitualName)).dy),
       );
     },
   );

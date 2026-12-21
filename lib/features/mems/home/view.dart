@@ -65,10 +65,10 @@ class _HomeView extends StatelessWidget {
             padding: cardListPadding,
             physics: const AlwaysScrollableScrollPhysics(),
             children: const [
-              ActCountersView(),
               ActiveMemsView(),
               OverdueMemsView(),
               UpcomingMemsView(),
+              ActCountersView(),
               HabitualMemsView(),
               NextDayMemsView(),
             ],
