@@ -16,8 +16,6 @@ class ActCountersView extends ConsumerWidget {
             return const SizedBox.shrink();
           }
 
-          final counts = ref.watch(homeActCounterDayCountByMemIdProvider).value;
-
           return Padding(
             padding: homeActCounterTilesPadding,
             child: LayoutBuilder(
@@ -30,7 +28,7 @@ class ActCountersView extends ConsumerWidget {
                     for (final mem in mems)
                       SizedBox(
                         width: tileWidth,
-                        child: ActCounterTile(mem, counts?[mem.id]),
+                        child: ActCounterTile(mem.id),
                       ),
                   ],
                 );
