@@ -91,6 +91,7 @@
   "showDoneLabel": "Show done",
 
   "doneLabel": "Done",
+  "showsActCounterLabel": "ホームにカウンターを出す",
   "unarchiveAction": "Unarchive",
   "finishLabel": "終了",
   "memListCompletionDialogTitle": "今回の対応",

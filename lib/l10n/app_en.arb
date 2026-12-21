@@ -91,6 +91,7 @@
   "showDoneLabel": "Show done",
 
   "doneLabel": "Done",
+  "showsActCounterLabel": "Show counter on home",
   "unarchiveAction": "Unarchive",
   "finishLabel": "Finish",
   "memListCompletionDialogTitle": "Complete this round",
