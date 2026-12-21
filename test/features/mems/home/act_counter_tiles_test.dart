@@ -1,0 +1,336 @@
+import 'package:drift/drift.dart' hide isNull;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mem/databases/database.dart' hide Act, Mem;
+import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/acts/act_query_service.dart';
+import 'package:mem/features/mems/home/act_counter_tile.dart';
+import 'package:mem/features/mems/home/act_counter_tiles.dart';
+import 'package:mem/features/mems/home/habitual_mems.dart';
+import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/settings/preference/keys.dart';
+import 'package:mem/features/settings/preference/preference_key.dart';
+import 'package:mem/features/settings/states.dart';
+import 'package:mem/framework/database/accessor.dart';
+import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
+import 'package:mem/framework/singleton.dart';
+import 'package:mem/home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../entity_factories.dart';
+
+class _FakeMemEntities extends MemEntities {
+  final Iterable<MemEntity> _state;
+
+  _FakeMemEntities(this._state);
+
+  @override
+  Iterable<MemEntity> build() => _state;
+
+  @override
+  Future<void> loadMemList({bool? archived, bool? done}) async {}
+}
+
+class _FakeStartOfDay extends Preference<TimeOfDay> {
+  @override
+  TimeOfDay build(PreferenceKey<TimeOfDay> key) =>
+      const TimeOfDay(hour: 9, minute: 0);
+}
+
+class _FakeHomeActCounterMemIds extends Preference<String> {
+  final String _value;
+
+  _FakeHomeActCounterMemIds(this._value);
+
+  @override
+  String build(PreferenceKey<String> key) {
+    // ignore: avoid_print
+    print({
+      'fakeBuild': _value,
+      'keyHash': identityHashCode(key),
+      'expectedKeyHash': identityHashCode(homeActCounterMemIdsKey),
+    });
+    return _value;
+  }
+}
+
+void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  late AppDatabase db;
+  final createdAt = DateTime(2024, 6, 1);
+  const startOfDay = TimeOfDay(hour: 9, minute: 0);
+
+  setUp(() async {
+    db = AppDatabase.memory();
+    await Migrator(db).createAll();
+    DriftDatabaseAccessor.reset();
+    Singleton.reset<ActQueryService>();
+    Singleton.override<DriftDatabaseAccessor>(
+      DriftDatabaseAccessor.withDatabase(db),
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+    DriftDatabaseAccessor.reset();
+    Singleton.reset<ActQueryService>();
+  });
+
+  Future<int> insertMem(String name) async =>
+      (await db.into(db.mems).insertReturning(
+                MemsCompanion.insert(name: name, createdAt: createdAt),
+              ))
+          .id;
+
+  Future<void> insertAct(int memId, DateTime start, DateTime end) =>
+      db.into(db.acts).insert(
+            ActsCompanion.insert(
+              memId: memId,
+              createdAt: createdAt,
+              start: Value(start),
+              end: Value(end),
+              actKind: const Value('finished'),
+            ),
+          );
+
+  DateTime todayAt(int hour, [int minute = 0]) {
+    final startOfToday = DateTimeExt.startOfToday(startOfDay);
+    return DateTime(
+      startOfToday.year,
+      startOfToday.month,
+      startOfToday.day,
+      hour,
+      minute,
+    );
+  }
+
+  MemEntity mem(
+    int id,
+    String name, {
+    Act? latestAct,
+    DateTime? archivedAt,
+  }) =>
+      savedMem(
+        id: id,
+        name: name,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+        latestAct: latestAct,
+        archivedAt: archivedAt,
+      );
+
+  Future<void> pumpHome(
+    WidgetTester tester,
+    List<MemEntity> mems, {
+    required String shownMemIds,
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          preferenceProvider(startOfDayKey).overrideWith(
+            () => _FakeStartOfDay(),
+          ),
+          preferenceProvider(homeActCounterMemIdsKey).overrideWith(
+            () => _FakeHomeActCounterMemIds(shownMemIds),
+          ),
+          memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
+          habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
+        ],
+        child: MaterialApp(
+          home: HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder tileOf(String name) => find.ancestor(
+        of: find.text(name),
+        matching: find.byType(Card),
+      );
+
+  testWidgets(
+    'shows today count, last act time, and name for a flagged mem',
+    (tester) async {
+      const name = 'Water';
+      // 件。目標が無くても当日の Act を数える
+      const todayActCount = 2;
+      // 時。一日の開始より後なので、この暦日の Act になる
+      const afterStartHour = 10;
+      final firstStart = todayAt(afterStartHour);
+      final lastEnd = firstStart.add(const Duration(hours: 2, minutes: 15));
+      final memId = await insertMem(name);
+      await insertAct(
+        memId,
+        firstStart,
+        firstStart.add(const Duration(minutes: 20)),
+      );
+      await insertAct(
+        memId,
+        lastEnd.subtract(const Duration(minutes: 15)),
+        lastEnd,
+      );
+
+      await pumpHome(
+        tester,
+        [
+          mem(
+            memId,
+            name,
+            latestAct: FinishedAct(
+              memId,
+              DateAndTime.from(
+                lastEnd.subtract(const Duration(minutes: 15)),
+                timeOfDay: lastEnd.subtract(const Duration(minutes: 15)),
+              ),
+              DateAndTime.from(lastEnd, timeOfDay: lastEnd),
+            ),
+          ),
+        ],
+        shownMemIds: '$memId',
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      // ignore: avoid_print
+      print({
+        'texts': tester
+            .widgetList<Text>(find.byType(Text, skipOffstage: false))
+            .map((text) => text.data)
+            .toList(),
+        'shownIds': container.read(preferenceProvider(homeActCounterMemIdsKey)),
+        'memIds': [
+          for (final item in container.read(memEntitiesProvider)) item.id,
+        ],
+        'tileMemIds': [
+          for (final item in container.read(homeActCounterMemsProvider)) item.id,
+        ],
+      });
+
+      final tile = tileOf(name);
+      expect(tile, findsOneWidget);
+      expect(
+        find.descendant(of: tile, matching: find.text('$todayActCount')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.text(
+            TimeOfDay.fromDateTime(lastEnd).format(
+              tester.element(tile),
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(find.descendant(of: tile, matching: find.text(name)))
+            .maxLines,
+        1,
+      );
+    },
+  );
+
+  testWidgets(
+    'shows --:-- when the flagged mem has no last act',
+    (tester) async {
+      const name = 'Water';
+      final memId = await insertMem(name);
+
+      await pumpHome(
+        tester,
+        [mem(memId, name)],
+        shownMemIds: '$memId',
+      );
+
+      final tile = tileOf(name);
+      expect(tile, findsOneWidget);
+      expect(
+        find.descendant(of: tile, matching: find.text('0')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tile, matching: find.text(missingLastActTime)),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'hides tiles when no mem is flagged',
+    (tester) async {
+      const name = 'Water';
+      final memId = await insertMem(name);
+
+      await pumpHome(
+        tester,
+        [mem(memId, name)],
+        shownMemIds: '',
+      );
+
+      expect(find.text(name), findsNothing);
+      expect(find.byType(Card), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'hides a flagged mem that is archived or missing from the list',
+    (tester) async {
+      const archivedName = 'Archived';
+      const shownName = 'Shown';
+      final archivedId = await insertMem(archivedName);
+      final shownId = await insertMem(shownName);
+      // 一覧に無い id。消した Mem のフラグが残っても出さない
+      const missingMemId = 99;
+
+      await pumpHome(
+        tester,
+        [
+          mem(
+            archivedId,
+            archivedName,
+            archivedAt: createdAt,
+          ),
+          mem(shownId, shownName),
+        ],
+        shownMemIds: '$archivedId,$shownId,$missingMemId',
+      );
+
+      expect(find.text(archivedName), findsNothing);
+      expect(tileOf(shownName), findsOneWidget);
+      expect(find.byType(Card), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'orders tiles the same way as the mem list',
+    (tester) async {
+      final firstId = await insertMem('First');
+      final secondId = await insertMem('Second');
+
+      await pumpHome(
+        tester,
+        [
+          mem(secondId, 'Second'),
+          mem(firstId, 'First'),
+        ],
+        shownMemIds: '$secondId,$firstId',
+      );
+
+      expect(
+        tester.getTopLeft(find.text('First')).dx,
+        lessThan(tester.getTopLeft(find.text('Second')).dx),
+      );
+    },
+  );
+}
