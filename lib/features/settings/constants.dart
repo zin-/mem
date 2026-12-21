@@ -12,6 +12,7 @@ const maxHabitualMemsTimeRadius = 12;
 const defaultHabitualMemsLookback = 28;
 const minHabitualMemsLookback = 1;
 const maxHabitualMemsLookback = 90;
+const defaultHomeActCounterMemIds = '';
 
 final defaultPreferences = {
   startOfDayKey: defaultStartOfDay,
@@ -19,4 +20,5 @@ final defaultPreferences = {
   habitualMemsCountKey: defaultHabitualMemsCount,
   habitualMemsTimeRadiusKey: defaultHabitualMemsTimeRadius,
   habitualMemsLookbackKey: defaultHabitualMemsLookback,
+  homeActCounterMemIdsKey: defaultHomeActCounterMemIds,
 };

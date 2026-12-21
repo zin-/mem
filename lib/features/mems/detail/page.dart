@@ -4,6 +4,7 @@ import 'package:mem/framework/view/app_bar_actions_builder.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/detail/app_bar/archive_mem_action.dart';
 import 'package:mem/features/mems/detail/body.dart';
+import 'package:mem/features/mems/enable_act_counter.dart';
 import 'package:mem/features/mems/detail/fab.dart';
 import 'package:mem/features/mems/detail/app_bar/remove_mem_action.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -71,6 +72,10 @@ class _MemDetailPageState extends State<_MemDetailPage> {
                 ? AppBarActionsBuilder([
                     TransitChartAction(context, widget._memId!),
                     TransitActListAction(context, widget._memId!),
+                    EnableActCounterAction(
+                      widget._memId!,
+                      widget._memIsArchived,
+                    ),
                     ArchiveMemAction(widget._memId!),
                     RemoveMemAction(widget._memId!),
                   ]).build(context)

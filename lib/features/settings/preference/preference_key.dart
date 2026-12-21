@@ -24,6 +24,16 @@ class IntPreferenceKey extends PreferenceKey<int> {
   int? serialize(int? deserialized) => deserialized;
 }
 
+class StringPreferenceKey extends PreferenceKey<String> {
+  StringPreferenceKey(super.value);
+
+  @override
+  String? deserialize(dynamic serialized) => serialized;
+
+  @override
+  String? serialize(String? deserialized) => deserialized;
+}
+
 class TimeOfDayPreferenceKey extends PreferenceKey<TimeOfDay> {
   TimeOfDayPreferenceKey(super.value);
 
