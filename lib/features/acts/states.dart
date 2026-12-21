@@ -55,21 +55,6 @@ class ActEntities extends _$ActEntities
         },
       );
 
-  Future<void> reloadByMemId(int memId) => v(
-        () async {
-          final loaded =
-              await _actQueryService.fetchByMemIds({memId}, null).then(
-            (rows) => rows.map(SavedActEntityV1.fromEntityV2).toList(),
-          );
-          remove([
-            for (final act in state)
-              if (act.value.memId == memId) act.id,
-          ]);
-          upsert(loaded);
-        },
-        {'memId': memId},
-      );
-
   Future<void> reloadShown(int? memId) => v(
         () async {
           ref

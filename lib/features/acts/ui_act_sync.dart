@@ -32,7 +32,6 @@ Future<void> reloadActsFromDatabase({int? memId}) => v(
           await container
               .read(memEntitiesProvider.notifier)
               .refreshLatestActForMem(id);
-          await container.read(actEntitiesProvider.notifier).reloadByMemId(id);
         }
       },
       {'memId': memId},
