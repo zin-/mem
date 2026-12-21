@@ -44,10 +44,13 @@ void main() {
           .thenAnswer((_) async => null);
       when(mockNotification.setNotificationAfterInactivity())
           .thenAnswer((_) async {});
+      final mockActCounterRepository = MockActCounterRepository();
+      when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
       ActsClient(
         actRepository: ActRepository(),
         actQueryService: query,
         notificationClient: mockNotification,
+        actCounterRepository: mockActCounterRepository,
       );
       container = ProviderContainer();
     });

@@ -7,6 +7,7 @@ import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/acts/client.dart';
+import 'package:mem/features/acts/counter/act_counter_repository.dart';
 import 'package:mem/features/acts/states.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/database/accessor.dart';
@@ -16,7 +17,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-@GenerateMocks([NotificationClient])
+@GenerateMocks([NotificationClient, ActCounterRepository])
 import 'skip_act_by_states_test.mocks.dart';
 
 void main() {
@@ -45,10 +46,13 @@ void main() {
           .thenAnswer((_) async => null);
       when(mockNotification.setNotificationAfterInactivity())
           .thenAnswer((_) async {});
+      final mockActCounterRepository = MockActCounterRepository();
+      when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
       ActsClient(
         actRepository: ActRepository(),
         actQueryService: ActQueryService(),
         notificationClient: mockNotification,
+        actCounterRepository: mockActCounterRepository,
       );
       container = ProviderContainer();
     });

@@ -9,6 +9,7 @@ import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/nullable.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/framework/view/reload_when_shown.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'app_bar.dart';
@@ -24,14 +25,19 @@ class MemListWidget extends ConsumerWidget {
         () {
           final mems = ref.watch(memListProvider);
 
-          return _MemListWidget(
-            _scrollController,
-            mems,
-            ref.watch(preferenceProvider(startOfDayKey)),
-            () async {
-              ref.invalidate(loadMemListProvider);
-              await ref.read(loadMemListProvider.future);
-            },
+          Future<void> reloadMemList() async {
+            ref.invalidate(loadMemListProvider);
+            await ref.read(loadMemListProvider.future);
+          }
+
+          return ReloadWhenShown(
+            onShown: (_) => reloadMemList(),
+            child: _MemListWidget(
+              _scrollController,
+              mems,
+              ref.watch(preferenceProvider(startOfDayKey)),
+              reloadMemList,
+            ),
           );
         },
       );

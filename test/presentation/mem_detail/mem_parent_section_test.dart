@@ -1071,7 +1071,12 @@ void main() {
         .thenAnswer((_) async => null);
     when(notifications.setNotificationAfterInactivity())
         .thenAnswer((_) async {});
-    ActsClient(notificationClient: notifications);
+    final mockActCounterRepository = MockActCounterRepository();
+    when(mockActCounterRepository.replace(any)).thenAnswer((_) async {});
+    ActsClient(
+      notificationClient: notifications,
+      actCounterRepository: mockActCounterRepository,
+    );
     addTearDown(() {
       ActsClient.resetSingleton();
       ActService.resetSingleton();

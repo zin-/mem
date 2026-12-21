@@ -8,6 +8,7 @@ import 'package:mem/features/mems/home/next_day_mems_view.dart';
 import 'package:mem/features/mems/home/overdue_mems_view.dart';
 import 'package:mem/features/mems/home/upcoming_mems_view.dart';
 import 'package:mem/features/mems/list/states.dart';
+import 'package:mem/framework/view/reload_when_shown.dart';
 import 'package:mem/values/dimens.dart';
 
 class HomeView extends ConsumerWidget {
@@ -17,19 +18,28 @@ class HomeView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
-        () => _HomeView(
-          _scrollController,
-          () async {
+        () {
+          Future<void> reloadMemList() async {
             ref.invalidate(loadMemListProvider);
             await ref.read(loadMemListProvider.future);
-            ref.invalidate(listPeriodCountByMemIdProvider);
-            ref.invalidate(habitualMemsProvider);
-            await Future.wait([
-              ref.read(listPeriodCountByMemIdProvider.future),
-              ref.read(habitualMemsProvider.future),
-            ]);
-          },
-        ),
+          }
+
+          return ReloadWhenShown(
+            onShown: (_) => reloadMemList(),
+            child: _HomeView(
+              _scrollController,
+              () async {
+                await reloadMemList();
+                ref.invalidate(listPeriodCountByMemIdProvider);
+                ref.invalidate(habitualMemsProvider);
+                await Future.wait([
+                  ref.read(listPeriodCountByMemIdProvider.future),
+                  ref.read(habitualMemsProvider.future),
+                ]);
+              },
+            ),
+          );
+        },
         {
           '_scrollController': _scrollController,
         },
