@@ -23,7 +23,7 @@ final homeActCounterMemsProvider = Provider.autoDispose<List<MemEntity>>(
     final mems = [
       for (final mem in ref.watch(memEntitiesProvider))
         if (ids.shows(mem.id) && !mem.isArchived) mem,
-    ]..sort(compareMemListEntries);
+    ]..sort((a, b) => a.id.compareTo(b.id));
 
     return v(
       () => mems,

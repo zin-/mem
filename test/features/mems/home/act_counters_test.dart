@@ -172,7 +172,7 @@ void main() {
 
   Finder tileOf(String name) => find.ancestor(
         of: find.text(name),
-        matching: find.byType(Card),
+        matching: find.byType(ActCounterTile),
       );
 
   test('provider selects a flagged mem', () {
@@ -333,7 +333,7 @@ void main() {
   );
 
   testWidgets(
-    'orders tiles the same way as the mem list',
+    'orders tiles by mem id',
     (tester) async {
       final firstId = await insertMem('First');
       final secondId = await insertMem('Second');
@@ -348,8 +348,117 @@ void main() {
       );
 
       expect(
-        tester.getTopLeft(find.text('First')).dx,
-        lessThan(tester.getTopLeft(find.text('Second')).dx),
+        tester.getTopLeft(tileOf('First')).dx,
+        lessThan(tester.getTopLeft(tileOf('Second')).dx),
+      );
+    },
+  );
+
+  testWidgets(
+    'keeps the smaller mem id on the left when due dates or act states differ',
+    (tester) async {
+      const smallerName = 'Smaller';
+      const largerName = 'Larger';
+      // 時。一日の開始より後なので、期限の暦日がずれない
+      const dueHour = 10;
+      // 期限。一覧順なら期限が早い方が先に来る
+      final earlierDue = DateTime(2020, 1, 1, dueHour);
+      // 期限。id が小さくても、一覧順では後ろになる
+      final laterDue = DateTime(2030, 1, 1, dueHour);
+      final startOfToday = DateTimeExt.startOfToday(startOfDay);
+      final smallerId = await insertMem(smallerName);
+      final largerId = await insertMem(largerName);
+      final startedAt = todayAt(dueHour);
+
+      await pumpHome(
+        tester,
+        [
+          mem(
+            largerId,
+            largerName,
+            latestAct: ActiveAct(
+              largerId,
+              DateAndTime.from(startedAt, timeOfDay: startedAt),
+            ),
+            notifyOn: earlierDue,
+          ).withDueAt(startOfToday),
+          mem(
+            smallerId,
+            smallerName,
+            notifyOn: laterDue,
+          ).withDueAt(startOfToday),
+        ],
+        shownMemIds: '$largerId,$smallerId',
+      );
+
+      expect(
+        tester.getTopLeft(tileOf(smallerName)).dx,
+        lessThan(tester.getTopLeft(tileOf(largerName)).dx),
+      );
+    },
+  );
+
+  testWidgets(
+    'keeps tile order after a tap increments the today count',
+    (tester) async {
+      const smallerName = 'Smaller';
+      const largerName = 'Larger';
+      // 時。一日の開始より後なので、期限の暦日がずれない
+      const dueHour = 10;
+      // 期限。一覧順なら期限が早い方が先に来る
+      final earlierDue = DateTime(2020, 1, 1, dueHour);
+      // 期限。id が小さくても、一覧順では後ろになる
+      final laterDue = DateTime(2030, 1, 1, dueHour);
+      // 件。タップ前は当日の Act が無い
+      const countBeforeTap = 0;
+      // 件。タップで Finish が1件足す
+      const countAfterTap = 1;
+      final startOfToday = DateTimeExt.startOfToday(startOfDay);
+      final smallerId = await insertMem(smallerName);
+      final largerId = await insertMem(largerName);
+
+      await pumpHome(
+        tester,
+        [
+          mem(
+            largerId,
+            largerName,
+            notifyOn: earlierDue,
+          ).withDueAt(startOfToday),
+          mem(
+            smallerId,
+            smallerName,
+            notifyOn: laterDue,
+          ).withDueAt(startOfToday),
+        ],
+        shownMemIds: '$largerId,$smallerId',
+      );
+
+      expect(
+        tester.getTopLeft(tileOf(smallerName)).dx,
+        lessThan(tester.getTopLeft(tileOf(largerName)).dx),
+      );
+      expect(
+        find.descendant(
+          of: tileOf(largerName),
+          matching: find.text('$countBeforeTap'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(tileOf(largerName));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: tileOf(largerName),
+          matching: find.text('$countAfterTap'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(tileOf(smallerName)).dx,
+        lessThan(tester.getTopLeft(tileOf(largerName)).dx),
       );
     },
   );
