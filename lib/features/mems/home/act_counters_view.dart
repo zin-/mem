@@ -11,8 +11,10 @@ class ActCountersView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => v(
         () {
-          final mems = ref.watch(homeActCounterMemsProvider);
-          if (mems.isEmpty) {
+          final memIds = [
+            for (final mem in ref.watch(homeActCounterMemsProvider)) mem.id,
+          ];
+          if (memIds.isEmpty) {
             return const SizedBox.shrink();
           }
 
@@ -25,10 +27,10 @@ class ActCountersView extends ConsumerWidget {
 
                 return Wrap(
                   children: [
-                    for (final mem in mems)
+                    for (final memId in memIds)
                       SizedBox(
                         width: tileWidth,
-                        child: ActCounterTile(mem.id),
+                        child: ActCounterTile(memId),
                       ),
                   ],
                 );
