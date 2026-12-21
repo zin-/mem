@@ -54,13 +54,13 @@ void main() {
     Iterable<MemEntity> mems, [
     Set<int> excludeMemIds = const {},
   ]) =>
-      overdueMems(
+      OverdueMems.of(
         mems,
         now: now,
         excludeMemIds: excludeMemIds,
-      ).map((mem) => mem.id).toList();
+      ).mems.map((mem) => mem.id).toList();
 
-  group('overdueMems', () {
+  group('OverdueMems', () {
     test('returns every dueAt before now in ascending order', () {
       expect(
         ids([
