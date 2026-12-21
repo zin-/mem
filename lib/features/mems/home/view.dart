@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/mems/home/act_counter_tiles.dart';
-import 'package:mem/features/mems/home/act_counter_tiles_view.dart';
+import 'package:mem/features/mems/home/act_counters.dart';
+import 'package:mem/features/mems/home/act_counters_view.dart';
 import 'package:mem/features/mems/home/active_mems_view.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/home/habitual_mems_view.dart';
@@ -65,7 +65,7 @@ class _HomeView extends StatelessWidget {
             padding: cardListPadding,
             physics: const AlwaysScrollableScrollPhysics(),
             children: const [
-              ActCounterTilesView(),
+              ActCountersView(),
               ActiveMemsView(),
               OverdueMemsView(),
               UpcomingMemsView(),

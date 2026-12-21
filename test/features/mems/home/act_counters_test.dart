@@ -9,7 +9,7 @@ import 'package:mem/features/acts/act_repository.dart';
 import 'package:mem/features/acts/act_service.dart';
 import 'package:mem/features/acts/client.dart';
 import 'package:mem/features/mems/home/act_counter_tile.dart';
-import 'package:mem/features/mems/home/act_counter_tiles.dart';
+import 'package:mem/features/mems/home/act_counters.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_repository.dart';
