@@ -1,11 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mem/features/acts/act_query_service.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/home_act_counter_mem_ids.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 
@@ -34,27 +32,3 @@ final homeActCounterMemsProvider = Provider.autoDispose<List<MemEntity>>(
     );
   },
 );
-
-final homeActCounterDayCountByMemIdProvider =
-    FutureProvider.autoDispose<Map<int, int>>((ref) {
-  final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
-  final mems = ref.watch(homeActCounterMemsProvider);
-  final period = TodayActCount.period(DateTime.now(), startOfDay);
-
-  return v(
-    () async {
-      final counts = <int, int>{};
-      for (final mem in mems) {
-        counts[mem.id] = await ActQueryService().countByMemIdAndPeriod(
-          mem.id,
-          period,
-        );
-      }
-      return counts;
-    },
-    {
-      'mems': mems,
-      'period': period,
-    },
-  );
-});
