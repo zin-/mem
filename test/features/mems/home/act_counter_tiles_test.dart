@@ -40,23 +40,6 @@ class _FakeStartOfDay extends Preference<TimeOfDay> {
       const TimeOfDay(hour: 9, minute: 0);
 }
 
-class _FakeHomeActCounterMemIds extends Preference<String> {
-  final String _value;
-
-  _FakeHomeActCounterMemIds(this._value);
-
-  @override
-  String build(PreferenceKey<String> key) {
-    // ignore: avoid_print
-    print({
-      'fakeBuild': _value,
-      'keyHash': identityHashCode(key),
-      'expectedKeyHash': identityHashCode(homeActCounterMemIdsKey),
-    });
-    return _value;
-  }
-}
-
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -137,8 +120,8 @@ void main() {
           preferenceProvider(startOfDayKey).overrideWith(
             () => _FakeStartOfDay(),
           ),
-          preferenceProvider(homeActCounterMemIdsKey).overrideWith(
-            () => _FakeHomeActCounterMemIds(shownMemIds),
+          preferenceProvider(homeActCounterMemIdsKey).overrideWithValue(
+            shownMemIds,
           ),
           memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
           habitualMemsProvider.overrideWith((ref) async => <HabitualMem>[]),
@@ -155,6 +138,25 @@ void main() {
         of: find.text(name),
         matching: find.byType(Card),
       );
+
+  test('provider selects a flagged mem', () {
+    final container = ProviderContainer(
+      overrides: [
+        preferenceProvider(homeActCounterMemIdsKey).overrideWithValue('1'),
+        memEntitiesProvider.overrideWith(
+          () => _FakeMemEntities([mem(1, 'Water')]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      [
+        for (final item in container.read(homeActCounterMemsProvider)) item.id,
+      ],
+      [1],
+    );
+  });
 
   testWidgets(
     'shows today count, last act time, and name for a flagged mem',
@@ -196,24 +198,6 @@ void main() {
         ],
         shownMemIds: '$memId',
       );
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(HomeScreen)),
-      );
-      // ignore: avoid_print
-      print({
-        'texts': tester
-            .widgetList<Text>(find.byType(Text, skipOffstage: false))
-            .map((text) => text.data)
-            .toList(),
-        'shownIds': container.read(preferenceProvider(homeActCounterMemIdsKey)),
-        'memIds': [
-          for (final item in container.read(memEntitiesProvider)) item.id,
-        ],
-        'tileMemIds': [
-          for (final item in container.read(homeActCounterMemsProvider)) item.id,
-        ],
-      });
 
       final tile = tileOf(name);
       expect(tile, findsOneWidget);

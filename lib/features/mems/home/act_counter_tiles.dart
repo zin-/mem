@@ -9,20 +9,19 @@ import 'package:mem/features/mems/today_act_count.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 
+final homeActCounterMemIdsProvider = Provider<String>(
+  (ref) => ref.watch(preferenceProvider(homeActCounterMemIdsKey)),
+);
+
 final homeActCounterMemsProvider = Provider.autoDispose<List<MemEntity>>(
   (ref) {
     ref.listen(loadMemListProvider, (_, __) {});
 
-    final serialized = ref.watch(preferenceProvider(homeActCounterMemIdsKey));
-    final ids = HomeActCounterMemIds.of(serialized);
-    final source = [...ref.watch(memEntitiesProvider)];
-    // ignore: avoid_print
-    print({
-      'providerSerialized': serialized,
-      'providerMemIds': [for (final mem in source) mem.id],
-    });
+    final ids = HomeActCounterMemIds.of(
+      ref.watch(homeActCounterMemIdsProvider),
+    );
     final mems = [
-      for (final mem in source)
+      for (final mem in ref.watch(memEntitiesProvider))
         if (ids.shows(mem.id) && !mem.isArchived) mem,
     ]..sort(compareMemListEntries);
 
