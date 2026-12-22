@@ -238,7 +238,7 @@ final shownHabitualMemsProvider = Provider.autoDispose<List<HabitualMem>>((
   ref,
 ) {
   final excludeMemIds = <int>{
-    for (final mem in ref.watch(overdueMemsProvider)) mem.id,
+    for (final mem in ref.watch(overdueMemsProvider(DateAndTime.now()))) mem.id,
     for (final mem in ref.watch(upcomingMemsProvider)) mem.id,
   };
   final count = ref.watch(preferenceProvider(habitualMemsCountKey));

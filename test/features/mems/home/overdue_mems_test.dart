@@ -95,7 +95,10 @@ void main() {
       ],
     );
     try {
-      return container.read(overdueMemsProvider).map((mem) => mem.id).toList();
+      return container
+          .read(overdueMemsProvider(DateAndTime.from(now, timeOfDay: now)))
+          .map((mem) => mem.id)
+          .toList();
     } finally {
       container.dispose();
     }
