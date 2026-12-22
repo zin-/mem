@@ -12,29 +12,17 @@ class MemsByDueAt extends _$MemsByDueAt {
   List<MemEntity> build() => v(() {
         ref.listen(loadMemListProvider, (_, __) {});
 
-        return _selected(
-          ref.watch(memEntitiesProvider),
-          include: (_) => true,
-        );
+        return _selected(ref.watch(memEntitiesProvider));
       });
 
-  static ({List<MemEntity> mems}) of(
-    Iterable<MemEntity> mems, {
-    required bool Function(DateTime dueAt) include,
-  }) =>
-      (mems: _selected(mems, include: include));
-
-  static List<MemEntity> _selected(
-    Iterable<MemEntity> mems, {
-    required bool Function(DateTime dueAt) include,
-  }) {
+  static List<MemEntity> _selected(Iterable<MemEntity> mems) {
     final selected = <({MemEntity mem, DateTime dueAt})>[];
     for (final mem in mems) {
       if (mem.isArchived || mem.doneAt != null) {
         continue;
       }
       final dueAt = mem.computedDueAt?.at;
-      if (dueAt == null || !include(dueAt)) {
+      if (dueAt == null) {
         continue;
       }
       selected.add((mem: mem, dueAt: dueAt));
