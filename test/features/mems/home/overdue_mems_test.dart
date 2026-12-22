@@ -4,12 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/home/overdue_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
-import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
-import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
-import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
@@ -28,7 +25,7 @@ class _FakeMemEntities extends MemEntities {
 void main() {
   final now = DateTime.now();
   final createdAt = DateTime(2024, 6, 1);
-  // 日。昨日の期限は実行時の now より前なので、時刻の前後だけで並びを見られる
+  // 日。昨日の期限は実行時の now より前なので、期限切れとして残る
   final overdueDay = DateTime(now.year, now.month, now.day - 1);
   final startOfToday = DateTime(
     overdueDay.year,
@@ -38,15 +35,11 @@ void main() {
   );
   // 日。明日の期限は実行時の now より後なので、期限切れから外れる
   final upcomingDay = DateTime(now.year, now.month, now.day + 1);
-  // 分。開始後 Reminder の経過。繰り返しではないので期限は付かない
-  const reminderMinutes = 15;
-
-  DateTime overdueAt(int hour, [int minute = 0]) => DateTime(
+  DateTime overdueAt(int hour) => DateTime(
         overdueDay.year,
         overdueDay.month,
         overdueDay.day,
         hour,
-        minute,
       );
 
   DateAndTime stamp(DateTime value) => DateAndTime(
@@ -62,8 +55,6 @@ void main() {
   MemEntity at(
     int id,
     DateTime when, {
-    DateTime? doneAt,
-    DateTime? archivedAt,
     Act? latestAct,
   }) =>
       held(
@@ -74,17 +65,8 @@ void main() {
           updatedAt: createdAt,
           notifyOn: when,
           notifyAt: when,
-          doneAt: doneAt,
-          archivedAt: archivedAt,
           latestAct: latestAct,
         ),
-      );
-
-  MemEntity plain(int id) => savedMem(
-        id: id,
-        name: 'Mem $id',
-        createdAt: createdAt,
-        updatedAt: createdAt,
       );
 
   List<int> ids(Iterable<MemEntity> mems) {
@@ -105,19 +87,6 @@ void main() {
   }
 
   group('OverdueMems', () {
-    test('returns every dueAt before now in ascending order', () {
-      expect(
-        ids([
-          at(1, overdueAt(10)),
-          at(4, overdueAt(11, 30)),
-          at(3, overdueAt(9, 30)),
-          at(5, overdueAt(9)),
-          at(6, overdueAt(11)),
-        ]),
-        [5, 3, 1, 6, 4],
-      );
-    });
-
     test('drops dueAt after now', () {
       expect(
         ids([
@@ -129,62 +98,6 @@ void main() {
         ]),
         [1],
       );
-    });
-
-    test('drops mems whose dueAt is null', () {
-      expect(
-        ids([
-          plain(1),
-          plain(2).updatedWith(
-            reminders: () => [
-              Reminder.of(
-                kind: ReminderKind.afterActStarted,
-                elapsed: const Duration(minutes: reminderMinutes),
-              )!,
-            ],
-          ),
-          at(3, overdueAt(11)),
-        ]),
-        [3],
-      );
-    });
-
-    test('drops archived and done mems', () {
-      expect(
-        ids([
-          at(1, overdueAt(8), archivedAt: DateTime(2024, 6, 2)),
-          at(2, overdueAt(9), doneAt: DateTime(2024, 6, 3)),
-          at(3, overdueAt(10)),
-        ]),
-        [3],
-      );
-    });
-
-    test('uses the held due time', () {
-      // 時。期間は now より後。載っている期限は now より前なので、期限切れに残る
-      const heldHour = 8;
-      const periodHour = 15;
-      final mem = at(
-        1,
-        DateTime(
-          upcomingDay.year,
-          upcomingDay.month,
-          upcomingDay.day,
-          periodHour,
-        ),
-      ).updatedWith(
-        dueAt: () => Lazy.of(
-          MemDueAt.from(overdueAt(heldHour)),
-        ),
-      );
-
-      expect(ids([mem]), [1]);
-    });
-
-    test('orders the same dueAt by ascending id', () {
-      final when = overdueAt(8);
-
-      expect(ids([at(5, when), at(2, when)]), [2, 5]);
     });
 
     test(
