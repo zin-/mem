@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/features/mems/home/active_mems.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
-import 'package:mem/features/mems/home/home_mems.dart';
 import 'package:mem/features/mems/home/mems_by_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/settings/preference/keys.dart';
@@ -38,14 +39,23 @@ List<MemEntity> _homeMems(
   Set<int> extraExcludeMemIds = const {},
 }) {
   final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
-  return HomeMems.of(
-    ref,
-    (mems, {required now, excludeMemIds = const {}}) => select(
+  final mems = ref.watch(memsByDueAtProvider);
+  final excludeMemIds = {
+    ...ref.watch(activeMemsProvider)?.memIds ?? const <int>{},
+    ...extraExcludeMemIds,
+  };
+  final now = DateTime.now();
+  return v(
+    () => select(
       mems,
       now: now,
       startOfDay: startOfDay,
-      excludeMemIds: {...excludeMemIds, ...extraExcludeMemIds},
+      excludeMemIds: excludeMemIds,
     ),
+    {
+      'mems': mems,
+      'excludeMemIds': excludeMemIds,
+    },
   );
 }
 
@@ -116,9 +126,8 @@ class _MemsByDay {
     );
   }
 
-  static List<MemEntity> _soonest(Iterable<MemEntity> mems, DateTime now) =>
-      MemsByDueAt.of(
-        mems,
-        include: (dueAt) => !dueAt.isBefore(now),
-      ).mems.take(_upcomingMemsCount).toList();
+  static List<MemEntity> _soonest(Iterable<MemEntity> mems, DateTime now) => [
+        for (final mem in mems)
+          if (!(mem.computedDueAt?.at.isBefore(now) ?? true)) mem,
+      ].take(_upcomingMemsCount).toList();
 }

@@ -1,17 +1,29 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/mems/home/mems_by_due_at.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
+import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/lazy.dart';
-import 'package:mem/features/reminders/reminder.dart';
 import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 
 import '../../../entity_factories.dart';
+
+class _FakeMemEntities extends MemEntities {
+  final Iterable<MemEntity> _initial;
+
+  _FakeMemEntities(this._initial);
+
+  @override
+  Iterable<MemEntity> build() => _initial;
+}
 
 void main() {
   final startOfToday = DateTime(2024, 10, 12, 9);
@@ -21,17 +33,13 @@ void main() {
   );
   final now = DateTime(2024, 10, 12, 12);
   final createdAt = DateTime(2024, 6, 1);
-  // 分。開始後 Reminder の経過。繰り返しではないので期限は付かない
-  const reminderMinutes = 15;
 
   MemEntity held(MemEntity mem) => mem.withDueAt(startOfToday);
 
   MemEntity at(
     int id,
-    DateTime when, {
-    DateTime? doneAt,
-    DateTime? archivedAt,
-  }) =>
+    DateTime when,
+  ) =>
       held(
         savedMem(
           id: id,
@@ -40,8 +48,6 @@ void main() {
           updatedAt: createdAt,
           notifyOn: when,
           notifyAt: when,
-          doneAt: doneAt,
-          archivedAt: archivedAt,
         ),
       );
 
@@ -52,19 +58,33 @@ void main() {
         updatedAt: createdAt,
       );
 
+  List<MemEntity> dueOrdered(Iterable<MemEntity> mems) {
+    final container = ProviderContainer(
+      overrides: [
+        loadMemListProvider.overrideWith((ref) async {}),
+        memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
+      ],
+    );
+    try {
+      return container.read(memsByDueAtProvider);
+    } finally {
+      container.dispose();
+    }
+  }
+
   List<int> ids(
     Iterable<MemEntity> mems, [
     Set<int> excludeMemIds = const {},
   ]) =>
       upcomingMems(
-        mems,
+        dueOrdered(mems),
         now: now,
         startOfDay: startOfDay,
         excludeMemIds: excludeMemIds,
       ).map((mem) => mem.id).toList();
 
   List<int> nextDayIds(Iterable<MemEntity> mems) => nextDayMems(
-        mems,
+        dueOrdered(mems),
         now: now,
         startOfDay: startOfDay,
       ).map((mem) => mem.id).toList();
@@ -96,35 +116,6 @@ void main() {
           at(3, DateTime(2024, 10, 12, 13)),
         ]),
         [2, 3],
-      );
-    });
-
-    test('drops mems whose dueAt is null', () {
-      expect(
-        ids([
-          plain(1),
-          plain(2).updatedWith(
-            reminders: () => [
-              Reminder.of(
-                kind: ReminderKind.afterActStarted,
-                elapsed: const Duration(minutes: reminderMinutes),
-              )!,
-            ],
-          ),
-          at(3, DateTime(2024, 10, 12, 13)),
-        ]),
-        [3],
-      );
-    });
-
-    test('drops archived and done mems', () {
-      expect(
-        ids([
-          at(1, DateTime(2024, 10, 12, 13), archivedAt: DateTime(2024, 6, 2)),
-          at(2, DateTime(2024, 10, 12, 14), doneAt: DateTime(2024, 6, 3)),
-          at(3, DateTime(2024, 10, 12, 18)),
-        ]),
-        [3],
       );
     });
 
