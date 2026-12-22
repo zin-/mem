@@ -1,11 +1,30 @@
+import 'package:mem/features/logger/log_service.dart';
+import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mems_state.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-class MemsByDueAt {
-  final List<MemEntity> mems;
+part 'mems_by_due_at.g.dart';
 
-  MemsByDueAt._(this.mems);
+@Riverpod()
+class MemsByDueAt extends _$MemsByDueAt {
+  @override
+  List<MemEntity> build() => v(() {
+        ref.listen(loadMemListProvider, (_, __) {});
 
-  static MemsByDueAt of(
+        return _selected(
+          ref.watch(memEntitiesProvider),
+          include: (_) => true,
+        );
+      });
+
+  static ({List<MemEntity> mems}) of(
+    Iterable<MemEntity> mems, {
+    required bool Function(DateTime dueAt) include,
+  }) =>
+      (mems: _selected(mems, include: include));
+
+  static List<MemEntity> _selected(
     Iterable<MemEntity> mems, {
     required bool Function(DateTime dueAt) include,
   }) {
@@ -29,6 +48,6 @@ class MemsByDueAt {
       return a.mem.id.compareTo(b.mem.id);
     });
 
-    return MemsByDueAt._(selected.map((entry) => entry.mem).toList());
+    return selected.map((entry) => entry.mem).toList();
   }
 }
