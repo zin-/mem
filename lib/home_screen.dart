@@ -20,21 +20,21 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => HomePage(scrollController);
 }
 
-class HomePage extends ScrollControllableWidget {
-  const HomePage(super.scrollController, {super.key});
+class HomePage extends StatefulWidget {
+  final ScrollController scrollController;
+
+  const HomePage(this.scrollController, {super.key});
 
   @override
   State<StatefulWidget> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> with ScrollControllableStateMixin {
+class _HomePageState extends State<HomePage> {
   int _showIndex = 0;
 
   @override
   Widget build(BuildContext context) => v(
         () {
-          final isHidden = scrollDirection == ScrollDirection.reverse;
-
           final bodies = [
             HomeView(widget.scrollController),
             MemListWidget(widget.scrollController),
@@ -49,48 +49,80 @@ class _HomePageState extends State<HomePage> with ScrollControllableStateMixin {
             null,
           ];
 
-          final l10n = buildL10n(context);
-
           return Scaffold(
             drawer: ApplicationDrawer(),
             body: SafeArea(child: bodies[_showIndex]),
             floatingActionButton: floatingActionButtons[_showIndex],
-            bottomNavigationBar: AnimatedContainer(
-              height: isHidden ? zeroHeight : defaultNavigationBarHeight,
-              duration: defaultTransitionDuration,
-              child: AnimatedOpacity(
-                opacity: isHidden ? 0.0 : 1.0,
-                duration: defaultTransitionDuration,
-                child: NavigationBar(
-                  selectedIndex: _showIndex,
-                  onDestinationSelected: (selectedIndex) => v(
-                    () => setState(
-                      () => _showIndex = selectedIndex,
-                    ),
-                    {"selectedIndex": selectedIndex},
-                  ),
-                  destinations: [
-                    NavigationDestination(
-                      icon: const Icon(Icons.home),
-                      label: l10n.homeDestinationLabel,
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.list),
-                      label: l10n.memListDestinationLabel,
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.playlist_play),
-                      label: l10n.actListDestinationLabel,
-                    ),
-                  ],
+            bottomNavigationBar: _HomeNavigationBar(
+              widget.scrollController,
+              selectedIndex: _showIndex,
+              onDestinationSelected: (selectedIndex) => v(
+                () => setState(
+                  () => _showIndex = selectedIndex,
                 ),
+                {"selectedIndex": selectedIndex},
               ),
             ),
           );
         },
         {
           "_showIndex": _showIndex,
+        },
+      );
+}
+
+class _HomeNavigationBar extends ScrollControllableWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  const _HomeNavigationBar(
+    super.scrollController, {
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+  });
+
+  @override
+  State<_HomeNavigationBar> createState() => _HomeNavigationBarState();
+}
+
+class _HomeNavigationBarState extends State<_HomeNavigationBar>
+    with ScrollControllableStateMixin {
+  @override
+  Widget build(BuildContext context) => v(
+        () {
+          final isHidden = scrollDirection == ScrollDirection.reverse;
+          final l10n = buildL10n(context);
+
+          return AnimatedContainer(
+            height: isHidden ? zeroHeight : defaultNavigationBarHeight,
+            duration: defaultTransitionDuration,
+            child: AnimatedOpacity(
+              opacity: isHidden ? 0.0 : 1.0,
+              duration: defaultTransitionDuration,
+              child: NavigationBar(
+                selectedIndex: widget.selectedIndex,
+                onDestinationSelected: widget.onDestinationSelected,
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.home),
+                    label: l10n.homeDestinationLabel,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.list),
+                    label: l10n.memListDestinationLabel,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.playlist_play),
+                    label: l10n.actListDestinationLabel,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+        {
           "scrollDirection": scrollDirection,
+          "selectedIndex": widget.selectedIndex,
         },
       );
 }
