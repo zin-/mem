@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/features/mems/home/habitual_mems.dart';
+import 'package:mem/features/mems/list/item/view.dart';
 import 'package:mem/features/mems/list/states.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -1065,6 +1066,141 @@ void main() {
       );
       expect(find.text(oftenName), findsNothing);
       expect(find.text('$oftenName$_reloadedNameSuffix'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'keeps mem list items when scroll direction changes and hides the bottom navigation',
+    (tester) async {
+      // 件。既定の画面高 600 より一覧が長く、下へスクロールできる
+      const scrollableMemCount = 20;
+      // px。tester.drag と同じく、先にこれだけ動かしてドラッグ認識を始める
+      const dragTouchSlop = 20.0;
+      // px。方向が reverse になる程度。先頭の MemListItemView は画面に残る
+      const reverseDragDistance = 80.0;
+
+      final mems = [
+        for (var id = 1; id <= scrollableMemCount; id++)
+          savedMem(
+            id: id,
+            name: 'Mem $id',
+            createdAt: createdAt,
+            updatedAt: createdAt,
+          ),
+      ];
+      final l10n = buildL10n();
+
+      await _pumpHome(tester, mems);
+
+      await tester.tap(find.text(l10n.memListDestinationLabel));
+      await tester.pumpAndSettle();
+
+      final firstItem = find.ancestor(
+        of: find.text('Mem 1'),
+        matching: find.byType(MemListItemView),
+      );
+      expect(firstItem, findsOneWidget);
+      final itemBefore = tester.widget<MemListItemView>(firstItem);
+      final navigationBar = find.ancestor(
+        of: find.byType(NavigationBar),
+        matching: find.byType(AnimatedContainer),
+      );
+      expect(
+        tester.widget<AnimatedContainer>(navigationBar).constraints?.maxHeight,
+        defaultNavigationBarHeight,
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(CustomScrollView)),
+      );
+      await gesture.moveBy(const Offset(0, -dragTouchSlop));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -reverseDragDistance));
+      await tester.pump();
+
+      expect(
+        identical(tester.widget<MemListItemView>(firstItem), itemBefore),
+        isTrue,
+      );
+      expect(
+        tester.widget<AnimatedContainer>(navigationBar).constraints?.maxHeight,
+        zeroHeight,
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'keeps the new mem fab when scrolling further in the same direction',
+    (tester) async {
+      // 件。既定の画面高 600 より一覧が長く、下へスクロールできる
+      const scrollableMemCount = 20;
+      // px。tester.drag と同じく、先にこれだけ動かしてドラッグ認識を始める
+      const dragTouchSlop = 20.0;
+      // px。方向が reverse になる程度
+      const reverseDragDistance = 80.0;
+      // 一覧のこの割合を超えても、方向が同じなら FAB は組み直さない
+      const farScrollRatio = 0.8;
+      // px。同じ reverse のまま、farScrollRatio を超えるまで進める
+      const continueDragDistance = 80.0;
+      // 回。farScrollRatio に届かないまま回り続けない
+      const maxContinueDragCount = 40;
+
+      final mems = [
+        for (var id = 1; id <= scrollableMemCount; id++)
+          savedMem(
+            id: id,
+            name: 'Mem $id',
+            createdAt: createdAt,
+            updatedAt: createdAt,
+          ),
+      ];
+      final l10n = buildL10n();
+
+      await _pumpHome(tester, mems);
+
+      await tester.tap(find.text(l10n.memListDestinationLabel));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(CustomScrollView)),
+      );
+      await gesture.moveBy(const Offset(0, -dragTouchSlop));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -reverseDragDistance));
+      await tester.pump();
+
+      final fabSlide = tester.widget<AnimatedSlide>(find.byType(AnimatedSlide));
+      final scrollPosition = tester
+          .widget<HomeScreen>(find.byType(HomeScreen))
+          .scrollController
+          .position;
+
+      var continueDragCount = 0;
+      while (scrollPosition.pixels <=
+              scrollPosition.maxScrollExtent * farScrollRatio &&
+          continueDragCount < maxContinueDragCount) {
+        await gesture.moveBy(const Offset(0, -continueDragDistance));
+        await tester.pump();
+        continueDragCount += 1;
+      }
+
+      expect(
+        scrollPosition.pixels,
+        greaterThan(scrollPosition.maxScrollExtent * farScrollRatio),
+      );
+      expect(
+        identical(
+          tester.widget<AnimatedSlide>(find.byType(AnimatedSlide)),
+          fabSlide,
+        ),
+        isTrue,
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
     },
   );
 }
