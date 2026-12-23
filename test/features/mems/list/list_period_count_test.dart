@@ -49,13 +49,14 @@ void main() {
       Target? target,
       Iterable<Rate> rates = const [],
       Act? act,
+      DateTime? at,
     }) =>
         ListPeriodCount.countedPeriod(
           target: target,
           rates: rates,
           latestAct: act,
           startOfDay: startOfDay,
-          now: now,
+          now: at ?? now,
         );
 
     test('of is null when the target is not a positive count', () {
@@ -213,6 +214,45 @@ void main() {
 
       expect(period?.start, DateAndTime(2026, 11, 9, 5, 0));
       expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod uses today when that weekday has a daily count of one',
+        () {
+      // 回。月曜の1日回数。2回未満でもその日の件数を数える
+      const mondayCount = 1;
+      final mondayOnce = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: minimumNaturalAmount,
+        unit: TargetUnit.count,
+        amount: mondayCount,
+        periodUnit: PeriodUnit.day,
+        weekdays: const {DateTime.monday},
+      );
+
+      final period = counted(rates: [mondayOnce]);
+
+      expect(period?.start, DateAndTime(2026, 11, 9, 5, 0));
+      expect(period?.end, DateAndTime(2026, 11, 10, 5, 0));
+    });
+
+    test('countedPeriod skips a daily count that does not apply today', () {
+      // 回。火曜の1日回数。月曜には使わない
+      const tuesdayCount = 2;
+      // 2026-11-11 は水曜。月火の回数だけがある
+      final wednesday = DateTime(2026, 11, 11, 10);
+      final tuesdayTwice = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: minimumNaturalAmount,
+        unit: TargetUnit.count,
+        amount: tuesdayCount,
+        periodUnit: PeriodUnit.day,
+        weekdays: const {DateTime.tuesday},
+      );
+
+      expect(
+        counted(rates: [tuesdayTwice], at: wednesday),
+        isNull,
+      );
     });
 
     test('countedPeriod uses CountPeriod when there is no daily count', () {

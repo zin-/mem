@@ -346,6 +346,43 @@ void main() {
       expect(fewerThanThree.isAchieved(threeTimes), isTrue);
       expect(fewerThanThree.isAchieved(fourTimes), isTrue);
     });
+
+    test('holds weekdays for a daily count and applies only on those days', () {
+      // 回。月曜の1日回数。火曜の回数と分ける
+      const mondayCount = 1;
+      // 2026-12-14 は月曜。15日は火曜
+      final monday = DateTime(2026, 12, 14);
+      final tuesday = DateTime(2026, 12, 15);
+      final mondayOnce = Rate(
+        type: TargetType.equalTo,
+        periodUnitCount: minimumNaturalAmount,
+        unit: TargetUnit.count,
+        amount: mondayCount,
+        periodUnit: PeriodUnit.day,
+        weekdays: const {DateTime.monday},
+      );
+
+      expect(mondayOnce.weekdays, {DateTime.monday});
+      expect(mondayOnce.amount, mondayCount);
+      expect(mondayOnce.appliesOn(monday), isTrue);
+      expect(mondayOnce.appliesOn(tuesday), isFalse);
+    });
+
+    test('a daily count without weekdays applies every day', () {
+      // 回。曜日が空の既存の1日回数
+      const dailyCount = 2;
+      final monday = DateTime(2026, 12, 14);
+      final tuesday = DateTime(2026, 12, 15);
+      final everyDay = rate(
+        periodUnitCount: minimumNaturalAmount,
+        amount: dailyCount,
+        periodUnit: PeriodUnit.day,
+      );
+
+      expect(everyDay.weekdays, isEmpty);
+      expect(everyDay.appliesOn(monday), isTrue);
+      expect(everyDay.appliesOn(tuesday), isTrue);
+    });
   });
 
   group('RateViewData', () {

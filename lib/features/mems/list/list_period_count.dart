@@ -5,11 +5,11 @@ import 'package:mem/features/mems/count_period.dart';
 import 'package:mem/features/mems/count_reference_act.dart';
 import 'package:mem/features/mems/count_target.dart';
 import 'package:mem/features/mems/today_act_count.dart';
-import 'package:mem/features/targets/notify_rate.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
 
 class ListPeriodCount {
   final int value;
@@ -79,7 +79,8 @@ class ListPeriodCount {
       );
       if (fromTarget != null) return fromTarget;
     }
-    if (NotifyRate.of(rates).dailyCount != null) {
+    final day = DateAndTime.from(now, timeOfDay: now).logicalDay(startOfDay);
+    if (rates.any((rate) => rate.isOneDayCount && rate.appliesOn(day))) {
       return TodayActCount.period(now, startOfDay);
     }
     return CountPeriod.of(

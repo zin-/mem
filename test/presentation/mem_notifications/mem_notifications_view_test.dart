@@ -17,6 +17,7 @@ import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
+import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
 import 'package:mem/framework/date_and_time/date_and_time_period.dart';
 import 'package:mem/framework/date_and_time/date_time_ext.dart';
@@ -40,6 +41,11 @@ const _reminderMinutes = 15;
 class _FakePreference extends Preference<TimeOfDay> {
   @override
   TimeOfDay build(PreferenceKey<TimeOfDay> key) => _startOfDay;
+}
+
+class _FakeTargetState extends TargetState {
+  @override
+  Future<RateEditing> build(int? memId) async => RateEditing.initial();
 }
 
 MemEntity _mem({
@@ -79,6 +85,7 @@ Future<void> _pump(WidgetTester tester, MemEntity mem) async {
         memByMemIdProvider(_memId).overrideWith(
           (ref) => ValueStateNotifier<MemEntity?>(mem),
         ),
+        targetStateProvider(_memId).overrideWith(() => _FakeTargetState()),
         if (period?.start != null && period?.end != null)
           actsByMemIdAndPeriodProvider(mem.id, period!.start!, period.end!)
               .overrideWith((ref) => Future.value(const <Act>[])),

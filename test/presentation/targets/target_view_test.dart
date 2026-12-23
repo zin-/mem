@@ -130,9 +130,31 @@ void main() {
       );
     });
 
+    testWidgets('starts with no remaining rate row and adds one', (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
+
+      expect(find.byKey(keyRateRow(0)), findsNothing);
+      expect(find.byKey(keyAddRate), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows,
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(keyRateRow(0)), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows,
+        hasLength(1),
+      );
+    });
+
     testWidgets('adds and removes a rate row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
 
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(keyAddRate));
       await tester.pumpAndSettle();
 
@@ -157,6 +179,9 @@ void main() {
     testWidgets('stores N and the period unit from the row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
 
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
+
       await tester.enterText(_field(keyRatePeriodUnitCount(0)), '$twoDays');
       await tester.pumpAndSettle();
 
@@ -173,6 +198,9 @@ void main() {
 
     testWidgets('stores the comparison chosen on the row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
+
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
 
       await tester.tap(_dropdownFinder<TargetType>(keyRateRow(0)));
       await tester.pumpAndSettle();
@@ -296,13 +324,22 @@ void main() {
         (tester) async {
       final container = await _pump(tester, RateEditing.initial());
 
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
+
       await tester.tap(_dropdownFinder<TargetUnit>(keyRateRow(0)));
       await tester.pumpAndSettle();
       await tester.tap(find.text(TargetUnit.time.name).last);
       await tester.pumpAndSettle();
 
       expect(
-        container.read(targetStateProvider(1)).requireValue.rows.single.value.unit,
+        container
+            .read(targetStateProvider(1))
+            .requireValue
+            .rows
+            .single
+            .value
+            .unit,
         TargetUnit.time,
       );
       expect(
@@ -462,12 +499,13 @@ void main() {
         secondLifetime,
       ]);
 
-      expect(editing.rows, hasLength(2));
+      expect(editing.rows, hasLength(1));
       expect(editing.rows[0].id, 0);
-      expect(editing.rows[0].value, dayRate);
-      expect(editing.rows[1].id, 1);
-      expect(editing.rows[1].value, hourRate);
-      expect(editing.nextRowId, 2);
+      expect(editing.rows[0].value, hourRate);
+      expect(editing.nextRowId, 1);
+      expect(editing.dailyCountOn(DateTime.monday), twoCounts);
+      expect(editing.dailyCountOn(DateTime.sunday), twoCounts);
+      expect(editing.dailyCountType, TargetType.moreThan);
       expect(editing.lifetime.value, firstLifetime);
       expect(editing.lifetime.amount, lifetimeCount);
     });
@@ -531,10 +569,9 @@ void main() {
 
       final editing = await container.read(targetStateProvider(null).future);
 
-      expect(editing.rows, hasLength(1));
-      expect(editing.rows.single.amount, 0);
+      expect(editing.rows, isEmpty);
       expect(editing.lifetime.amount, 0);
-      expect(editing.nextRowId, 1);
+      expect(editing.nextRowId, 0);
     });
 
     test('build loads saved rates for an existing memId', () async {
@@ -566,7 +603,8 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final editing = await container.read(targetStateProvider(saved.id).future);
+      final editing =
+          await container.read(targetStateProvider(saved.id).future);
 
       expect(editing.rows, hasLength(1));
       final loadedPeriodic = editing.rows.single.value;

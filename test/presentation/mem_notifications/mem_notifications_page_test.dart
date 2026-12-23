@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/features/mem_notifications/after_act_started_notification_view.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_page.dart';
-import 'package:mem/features/mem_notifications/mem_repeat_by_day_of_week_notification_view.dart';
-import 'package:mem/features/mem_notifications/mem_repeated_notification_view.dart';
+import 'package:mem/features/mem_notifications/weekday_schedule_view.dart';
 import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/targets/target_states.dart';
+import 'package:mem/features/targets/target_view.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
@@ -18,6 +19,11 @@ class _FakePreference extends Preference<TimeOfDay> {
   @override
   TimeOfDay build(PreferenceKey<TimeOfDay> key) =>
       const TimeOfDay(hour: 0, minute: 0);
+}
+
+class _FakeTargetState extends TargetState {
+  @override
+  Future<RateEditing> build(int? memId) async => RateEditing.initial();
 }
 
 void main() {
@@ -39,6 +45,7 @@ void main() {
           memByMemIdProvider(memId).overrideWith(
             (ref) => ValueStateNotifier<MemEntity?>(null),
           ),
+          targetStateProvider(memId).overrideWith(() => _FakeTargetState()),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -49,8 +56,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(keyMemRepeatedNotification), findsOneWidget);
-    expect(find.byType(MemRepeatByDaysOfWeekNotificationView), findsOneWidget);
+    expect(find.byType(WeekdayScheduleView), findsOneWidget);
+    expect(find.byType(WeekdayScheduleRow), findsNothing);
+    expect(find.byKey(keyAddWeekday), findsOneWidget);
+    expect(find.byType(TargetText), findsOneWidget);
+    expect(find.byKey(keyRateRow(0)), findsNothing);
     expect(find.byKey(keyMemAfterActStartedNotification), findsOneWidget);
     expect(
       find.byKey(const Key('mem-repeat-by-n-day-notification')),

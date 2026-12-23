@@ -34,6 +34,19 @@ class RateViewData with EntityV1<Rate> {
         amount: 0,
       );
 
+  // 1日の回数は曜日行で編集する。残りの Rate の空行は週から始める
+  factory RateViewData.blankRemaining(int id) => RateViewData(
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: minimumNaturalAmount,
+          periodUnit: PeriodUnit.week,
+        ),
+        id: id,
+        amount: 0,
+      );
+
   factory RateViewData.blankLifetime() => RateViewData(
         Rate(
           type: TargetType.equalTo,
@@ -57,6 +70,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -67,6 +81,7 @@ class RateViewData with EntityV1<Rate> {
           unit: unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -77,6 +92,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -87,6 +103,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -102,6 +119,7 @@ class RateViewData with EntityV1<Rate> {
           unit: value.unit,
           amount: null,
           periodUnit: PeriodUnit.all,
+          weekdays: value.weekdays,
         ),
         id: id,
       );
@@ -113,6 +131,7 @@ class RateViewData with EntityV1<Rate> {
         unit: value.unit,
         amount: amount,
         periodUnit: value.periodUnit,
+        weekdays: value.weekdays,
       ),
       id: id,
     );

@@ -2,8 +2,8 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart';
 import 'package:mem/databases/migrations/version_8.dart';
-import 'package:mem/databases/migrations/version_9.dart'
-    show schemaVersionWithoutRepeatedNotifications;
+import 'package:mem/databases/migrations/version_10.dart'
+    show schemaVersionWithWeekdaySchedule;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/reminders/reminder.dart' show ReminderKind;
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
@@ -150,8 +150,8 @@ void main() {
 
       await _upgrade(db);
 
-      // アプリの schema は 9 まで進んでいる。この onUpgrade は 7→8 だけを呼ぶ
-      expect(db.schemaVersion, schemaVersionWithoutRepeatedNotifications);
+      // アプリの schema は 10 まで進んでいる。この onUpgrade は 7→8 だけを呼ぶ
+      expect(db.schemaVersion, schemaVersionWithWeekdaySchedule);
       final rows = await db.select(db.reminders).get();
       expect(rows, hasLength(2));
       _expectReminder(

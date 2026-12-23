@@ -5,6 +5,7 @@ import 'package:mem/databases/migrations/version_6.dart';
 import 'package:mem/databases/migrations/version_7.dart';
 import 'package:mem/databases/migrations/version_8.dart';
 import 'package:mem/databases/migrations/version_9.dart';
+import 'package:mem/databases/migrations/version_10.dart';
 import 'package:mem/databases/table_definitions/acts.dart';
 import 'package:mem/features/acts/act.dart';
 import 'package:mem/databases/table_definitions/mem_items.dart';
@@ -41,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => schemaVersionWithoutRepeatedNotifications;
+  int get schemaVersion => schemaVersionWithWeekdaySchedule;
 
   @override
   MigrationStrategy get migration {
@@ -99,7 +100,9 @@ WHERE type = 'prePost'
         await migrate6To7(this, m, from, to);
         await migrate7To8(this, m, from, to);
         await migrate8To9(this, m, from, to);
+        await migrate9To10(this, m, from, to);
 
+        await migrate10To9(this, m, from, to);
         await migrate9To8(this, m, from, to);
         await migrate8To7(this, m, from, to);
         await migrate7To6(this, m, from, to);

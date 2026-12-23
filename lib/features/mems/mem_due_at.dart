@@ -188,12 +188,19 @@ class MemDueAt {
   }) {
     final startOfDay = TimeOfDay.fromDateTime(startOfToday);
     var candidate = latestAct?.isSkipped == true
-        ? _nextSlotAfterSkip(latestAct!, startOfToday, startOfDay, routine)
+        ? _nextSlotAfterSkip(
+            latestAct!,
+            startOfToday,
+            startOfDay,
+            routine,
+            rates,
+          )
         : now;
     if (candidate.isBefore(now)) candidate = now;
     var exact = false;
-    DateTime settled() =>
-        exact ? candidate : _nextRoutineSlot(candidate, startOfToday, routine);
+    DateTime settled() => exact
+        ? candidate
+        : _nextRoutineSlot(candidate, startOfToday, routine, rates);
     for (var step = 0; step < _maxDueAtSteps; step++) {
       final blocked = _blockedUntil(
         candidate: candidate,
@@ -206,7 +213,7 @@ class MemDueAt {
       if (blocked == null) return settled();
       final next = blocked.exact
           ? blocked.at
-          : _nextRoutineSlot(blocked.at, startOfToday, routine);
+          : _nextRoutineSlot(blocked.at, startOfToday, routine, rates);
       if (!next.isAfter(candidate)) return settled();
       candidate = next;
       exact = blocked.exact;
@@ -219,34 +226,61 @@ class MemDueAt {
     DateTime startOfToday,
     TimeOfDay startOfDay,
     Routine? routine,
+    Iterable<Rate> rates,
   ) {
     final skipEnd = latestAct.period?.end;
     if (skipEnd == null) {
-      return _nextRoutineSlot(startOfToday, startOfToday, routine);
+      return _nextRoutineSlot(startOfToday, startOfToday, routine, rates);
     }
     final skipDay =
         DateAndTime.from(skipEnd, timeOfDay: skipEnd).logicalDay(startOfDay);
     final nextDayStart = DateTime(skipDay.year, skipDay.month, skipDay.day)
         .atStartOfDay(startOfDay)
         .shiftCalendarDays(minimumNaturalAmount);
-    return _nextRoutineSlot(nextDayStart, startOfToday, routine);
+    return _nextRoutineSlot(nextDayStart, startOfToday, routine, rates);
   }
 
   static DateTime _nextRoutineSlot(
     DateTime from,
     DateTime startOfToday,
     Routine? routine,
+    Iterable<Rate> rates,
   ) {
     final startOfDay = TimeOfDay.fromDateTime(startOfToday);
-    final time = routine?.timeOfDay ?? startOfDay;
-    final day = DateAndTime.from(from, timeOfDay: from).logicalDay(startOfDay);
-    var slot = DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    if (slot.isBefore(from)) {
-      slot = DateAndTime.from(slot, timeOfDay: slot)
-          .shiftCalendarDays(minimumNaturalAmount);
+    var day = DateAndTime.from(from, timeOfDay: from).logicalDay(startOfDay);
+    var slot = _slotOn(day, startOfDay, routine);
+    while (slot.isBefore(from) || !_includesDay(slot, routine, rates)) {
+      day = day.shiftCalendarDays(minimumNaturalAmount);
+      slot = _slotOn(day, startOfDay, routine);
     }
-    if (routine == null) return slot;
-    return _onIncludedDay(slot, routine);
+    return slot;
+  }
+
+  // 対象の日は Routine の曜日か、その曜日の1日回数。どちらも曜日が空なら毎日
+  static bool _includesDay(
+    DateTime day,
+    Routine? routine,
+    Iterable<Rate> rates,
+  ) {
+    final rateDays = <int>{
+      for (final rate in rates)
+        if (rate.isOneDayCount) ...rate.weekdays,
+    };
+    if (rateDays.isEmpty) {
+      return routine == null || routine.includes(day);
+    }
+    if (routine != null && routine.weekdays.isEmpty) return true;
+    if (routine != null && routine.includes(day)) return true;
+    return rateDays.contains(day.weekday);
+  }
+
+  static DateTime _slotOn(
+    DateAndTime day,
+    TimeOfDay startOfDay,
+    Routine? routine,
+  ) {
+    final time = routine?.timeOn(day) ?? startOfDay;
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
   }
 
   static ({DateTime at, bool exact})? _blockedUntil({
@@ -258,10 +292,14 @@ class MemDueAt {
     required Act? scheduleAnchorAct,
   }) {
     ({DateTime at, bool exact})? blocked;
+    final day =
+        DateAndTime.from(candidate, timeOfDay: candidate).logicalDay(startOfDay);
     for (final rate in rates) {
       if (rate.periodUnit == PeriodUnit.all) {
         continue;
       }
+      if (!rate.appliesOn(day)) continue;
+      if (_skipsIntervalOn(rate, rates, day)) continue;
       final next = _rateBlockedUntil(
         rate: rate,
         candidate: candidate,
@@ -276,6 +314,22 @@ class MemDueAt {
       }
     }
     return blocked;
+  }
+
+  static bool _skipsIntervalOn(
+    Rate rate,
+    Iterable<Rate> rates,
+    DateTime day,
+  ) {
+    if (rate.periodUnit != PeriodUnit.hour &&
+        rate.periodUnit != PeriodUnit.minute) {
+      return false;
+    }
+    for (final daily in rates) {
+      if (!daily.isOneDayCount || !daily.appliesOn(day)) continue;
+      return daily.measure < minimumDailyCountForInterval;
+    }
+    return false;
   }
 
   static ({DateTime at, bool exact})? _rateBlockedUntil({
@@ -382,14 +436,6 @@ class MemDueAt {
     final start = act.period?.start;
     if (start == null || act.isSkipped) return false;
     return window.period.includesStart(start);
-  }
-
-  static DateTime _onIncludedDay(DateTime at, Routine routine) {
-    var notifyAt = at;
-    while (!routine.includes(notifyAt)) {
-      notifyAt = notifyAt.add(const Duration(days: 1));
-    }
-    return notifyAt;
   }
 
   static DateTime? _periodAtValue(
