@@ -24,6 +24,7 @@ class MemDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => v(
         () => ReloadWhenShown(
           onShown: (ref) async {
+            await ref.read(memEntitiesProvider.notifier).loadMemList();
             final memId = _memId;
             if (memId == null) return;
             await ref.read(memEntitiesProvider.notifier).loadByMemId(memId);
