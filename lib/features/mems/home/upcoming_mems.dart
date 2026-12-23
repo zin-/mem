@@ -110,6 +110,7 @@ class _MemsByDay {
     final laterMems = <MemEntity>[];
     for (final mem in mems) {
       if (excludeMemIds.contains(mem.id)) continue;
+      if (mem.hasLessThanRate) continue;
       final section = mem.memListSectionDate(startOfToday);
       if (section == null) continue;
       final compared = section.compareTo(today);
