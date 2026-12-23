@@ -19,10 +19,8 @@ import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_items/mem_items_view.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/mems/detail/app_bar/remove_mem_action.dart';
-import 'package:mem/features/mems/mem_due_at.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
-import 'package:mem/framework/lazy.dart';
 import 'package:mem/values/colors.dart';
 import 'package:mem/values/durations.dart';
 
@@ -32,13 +30,10 @@ class _TestConstants {
   static const int testMemId = 1;
   // 一覧の既定読み込み（未アーカイブ・未完了）には乗らない
   static const int archivedMemId = 2;
-  static const int doneMemId = 3;
 }
 
 // アーカイブ済みと分かる日時。候補対象に含めることの確認用
 final _archivedAt = DateTime(2024, 1, 1);
-// 完了済みと分かる日時。候補対象に含めることの確認用
-final _doneAt = DateTime(2024, 1, 2);
 
 Widget _createTestWidget({
   int? memId,
@@ -163,56 +158,26 @@ void main() {
     });
 
     group('should load', () {
-      testWidgets('archived and done mems when a new mem detail opens.',
-          (tester) async {
-        // loadMemList は dueAt 未計算なら ActQueryService を呼ぶ。このテストに DB は無い
-        const computedDueAt = Lazy<MemDueAt?>.of(null);
-        final archived = MemEntity(
-          _TestConstants.archivedMemId,
-          'Archived Mem',
-          null,
-          null,
-          null,
-          DateTime.now(),
-          null,
-          _archivedAt,
-          target: null,
-          dueAt: computedDueAt,
-        );
-        final done = MemEntity(
-          _TestConstants.doneMemId,
-          'Done Mem',
-          _doneAt,
-          null,
-          null,
-          DateTime.now(),
-          null,
-          null,
-          target: null,
-          dueAt: computedDueAt,
-        );
-        when(mockMemRepository.ship(
-          archived: null,
-          done: null,
+      testWidgets('no mem list when a new mem detail opens.', (tester) async {
+        await _pumpAndSettle(tester, memId: null);
+
+        verifyNever(mockMemRepository.ship(
           loadLatestAct: true,
-        )).thenAnswer((_) async => [archived, done]);
+        ));
+      });
 
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
+      testWidgets(
+          'the opened mem, and no mem list, when an existing mem detail opens.',
+          (tester) async {
+        await _pumpAndSettle(tester, memId: _TestConstants.testMemId);
 
-        await _pumpAndSettle(
-          tester,
-          memId: null,
-          container: container,
-        );
-
-        expect(
-          container.read(memEntitiesProvider).map((mem) => mem.id),
-          containsAll([
-            _TestConstants.archivedMemId,
-            _TestConstants.doneMemId,
-          ]),
-        );
+        verify(mockMemRepository.ship(
+          id: _TestConstants.testMemId,
+          loadLatestAct: true,
+        )).called(greaterThan(0));
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
       });
     });
 
@@ -223,8 +188,6 @@ void main() {
       const unmatchedName = 'Run';
       const archivedName = 'Walk archive';
       const typedQuery = 'Walk';
-      // loadMemList は dueAt 未計算なら ActQueryService を呼ぶ。このテストに DB は無い
-      const computedDueAt = Lazy<MemDueAt?>.of(null);
 
       MemEntity listedMem({
         required int id,
@@ -241,23 +204,25 @@ void main() {
             null,
             archivedAt,
             target: null,
-            dueAt: computedDueAt,
           );
 
       Future<void> openNewMemWith(
         WidgetTester tester,
         List<MemEntity> mems,
       ) async {
-        when(mockMemRepository.ship(
-          archived: null,
-          done: null,
-          loadLatestAct: true,
-        )).thenAnswer((_) async => mems);
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        container.read(memEntitiesProvider.notifier).upsert(mems);
 
-        await _pumpAndSettle(tester, memId: null);
+        await _pumpAndSettle(
+          tester,
+          memId: null,
+          container: container,
+        );
       }
 
-      testWidgets('matching names while typing a new mem name.', (tester) async {
+      testWidgets('matching names while typing a new mem name.',
+          (tester) async {
         await openNewMemWith(tester, [
           listedMem(id: walkingMemId, name: walkingName),
           listedMem(id: unmatchedMemId, name: unmatchedName),

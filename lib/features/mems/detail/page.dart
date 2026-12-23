@@ -7,7 +7,6 @@ import 'package:mem/features/mems/detail/body.dart';
 import 'package:mem/features/mems/enable_act_counter.dart';
 import 'package:mem/features/mems/detail/fab.dart';
 import 'package:mem/features/mems/detail/app_bar/remove_mem_action.dart';
-import 'package:mem/features/mems/mem_search.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/detail/states.dart';
@@ -25,7 +24,6 @@ class MemDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => v(
         () => ReloadWhenShown(
           onShown: (ref) async {
-            await loadMemsForSearch(ref.read(memEntitiesProvider.notifier));
             final memId = _memId;
             if (memId == null) return;
             await ref.read(memEntitiesProvider.notifier).loadByMemId(memId);
