@@ -6,7 +6,6 @@ import 'package:mem/features/mem_parents/mem_parent_view.dart';
 import 'package:mem/features/mem_preposts/mem_prepost_list.dart';
 import 'package:mem/framework/date_and_time/created_and_updated_at_texts.dart';
 import 'package:mem/features/logger/log_service.dart';
-import 'package:mem/features/targets/target_view.dart';
 import 'package:mem/features/mems/mem_done_checkbox.dart';
 import 'package:mem/features/mems/mem_done_edit.dart';
 import 'package:mem/features/mems/mem_entity.dart';
@@ -96,7 +95,6 @@ class _MemDetailBodyComponent extends StatelessWidget {
                       ),
                       MemPeriodTextFormFields(_memId),
                       MemNotificationsView(_memId),
-                      TargetText(_memId),
                       MemItemsFormFields(_memId),
                       if (_memId != null) MemParentView(_memId),
                       MemPrePostList(sourceMemId: _memId),

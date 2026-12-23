@@ -26,6 +26,7 @@ class RoutineEdits extends StateNotifier<Map<int?, Routine?>> {
       memId: Routine.of(
         timeOfDay: time,
         weekdays: current?.weekdays,
+        weekdayTimes: current?.weekdayTimes,
       ),
     };
   }
@@ -37,7 +38,30 @@ class RoutineEdits extends StateNotifier<Map<int?, Routine?>> {
       memId: Routine.of(
         timeOfDay: current?.timeOfDay,
         weekdays: weekdays,
+        weekdayTimes: current?.weekdayTimes,
       ),
+    };
+  }
+
+  void changeWeekdayTime(
+    int? memId,
+    int weekday,
+    TimeOfDay? time,
+    Routine? saved,
+  ) {
+    final current = pick(state, memId, saved);
+    final clocks = <int, TimeOfDay>{
+      for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+        if (current?.clockOn(day) case final clock?) day: clock,
+    };
+    if (time == null) {
+      clocks.remove(weekday);
+    } else {
+      clocks[weekday] = time;
+    }
+    state = {
+      ...state,
+      memId: Routine.fromWeekdayClocks(clocks),
     };
   }
 

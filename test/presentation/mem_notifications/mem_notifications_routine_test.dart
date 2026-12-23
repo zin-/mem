@@ -1,10 +1,10 @@
-import 'package:day_picker/day_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem, Routine;
 import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_page.dart';
+import 'package:mem/features/mem_notifications/weekday_schedule_view.dart';
 import 'package:mem/features/mems/detail/actions.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_client.dart';
@@ -109,12 +109,20 @@ void main() {
     return saved.$4.id;
   }
 
+  TimeOfDayTextFormField timeField(WidgetTester tester, int weekday) =>
+      tester.widget<TimeOfDayTextFormField>(
+        find.descendant(
+          of: find.byKey(keyWeekdayTime(weekday)),
+          matching: find.byType(TimeOfDayTextFormField),
+        ),
+      );
+
   testWidgets(
       'edits the time and weekdays as a routine and saves them after leaving',
       (tester) async {
     final memId = await saveMorningMonday();
 
-    tester.view.physicalSize = const Size(800, 800);
+    tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -132,33 +140,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      tester
-          .widget<TimeOfDayTextFormField>(find.byType(TimeOfDayTextFormField))
-          .timeOfDay,
-      _morning,
-    );
-    final before = tester.widget<SelectWeekDays>(find.byType(SelectWeekDays));
-    expect(
-      before.days
-          .singleWhere((day) => day.dayKey == '${DateTime.monday}')
-          .isSelected,
-      isTrue,
-    );
-    expect(
-      before.days
-          .singleWhere((day) => day.dayKey == '${DateTime.friday}')
-          .isSelected,
-      isFalse,
-    );
+    expect(timeField(tester, DateTime.monday).timeOfDay, _morning);
+    expect(timeField(tester, DateTime.friday).timeOfDay, isNull);
 
-    tester
-        .widget<TimeOfDayTextFormField>(find.byType(TimeOfDayTextFormField))
-        .onChanged(_evening);
+    timeField(tester, DateTime.monday).onChanged(null);
     await tester.pump();
-    await tester.tap(find.text('Mon'));
-    await tester.pump();
-    await tester.tap(find.text('Fri'));
+    timeField(tester, DateTime.friday).onChanged(_evening);
     await tester.pump();
 
     // 保存は詳細の FAB。通知画面を閉じたあとも編集が残る
@@ -172,7 +159,8 @@ void main() {
     await container.read(saveMem(memId));
 
     final reloaded = await repository.shipById(memId);
-    expect(reloaded.routine?.timeOfDay, _evening);
+    expect(reloaded.routine?.clockOn(DateTime.friday), _evening);
+    expect(reloaded.routine?.clockOn(DateTime.monday), isNull);
     expect(reloaded.routine?.weekdays, {DateTime.friday});
   });
 }

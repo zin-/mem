@@ -302,7 +302,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        container.read(targetStateProvider(1)).requireValue.rows.single.value.unit,
+        container
+            .read(targetStateProvider(1))
+            .requireValue
+            .rows
+            .single
+            .value
+            .unit,
         TargetUnit.time,
       );
       expect(
@@ -462,12 +468,13 @@ void main() {
         secondLifetime,
       ]);
 
-      expect(editing.rows, hasLength(2));
+      expect(editing.rows, hasLength(1));
       expect(editing.rows[0].id, 0);
-      expect(editing.rows[0].value, dayRate);
-      expect(editing.rows[1].id, 1);
-      expect(editing.rows[1].value, hourRate);
-      expect(editing.nextRowId, 2);
+      expect(editing.rows[0].value, hourRate);
+      expect(editing.nextRowId, 1);
+      expect(editing.dailyCountOn(DateTime.monday), twoCounts);
+      expect(editing.dailyCountOn(DateTime.sunday), twoCounts);
+      expect(editing.dailyCountType, TargetType.moreThan);
       expect(editing.lifetime.value, firstLifetime);
       expect(editing.lifetime.amount, lifetimeCount);
     });
@@ -566,7 +573,8 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final editing = await container.read(targetStateProvider(saved.id).future);
+      final editing =
+          await container.read(targetStateProvider(saved.id).future);
 
       expect(editing.rows, hasLength(1));
       final loadedPeriodic = editing.rows.single.value;

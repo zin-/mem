@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart' hide Mem, Reminder, Routine;
 import 'package:mem/features/mem_items/mem_item_entity.dart';
+import 'package:mem/features/mem_notifications/after_act_started_notification_view.dart';
 import 'package:mem/features/mem_notifications/mem_notifications_page.dart';
 import 'package:mem/features/mems/detail/actions.dart';
 import 'package:mem/features/mems/mem.dart';
@@ -163,7 +164,12 @@ void main() {
     await tester.enterText(find.text(_customMessage), _replacedMessage);
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(keyMemAfterActStartedNotification),
+        matching: find.byIcon(Icons.add),
+      ),
+    );
     await tester.pumpAndSettle();
     tester
         .widget<CupertinoPicker>(find.byType(CupertinoPicker).at(1))
