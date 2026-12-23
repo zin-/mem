@@ -309,6 +309,46 @@ void main() {
           isNotNull,
         );
       });
+
+      testWidgets('saves a new mem even when the typed name already exists.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        when(mockMemClient.save(
+          any,
+          any,
+          any,
+          any,
+          rates: anyNamed('rates'),
+        )).thenAnswer((_) async => (
+              (
+                <MemItemEntityV1>[],
+                null,
+                null,
+                listedMem(id: _TestConstants.testMemId, name: walkingName),
+              ),
+              null,
+            ));
+
+        await tester.enterText(find.byKey(keyMemName), walkingName);
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, walkingName), findsOneWidget);
+
+        await tester.tap(find.byKey(keySaveMemFab));
+        await tester.pumpAndSettle();
+
+        verify(mockMemClient.save(
+          any,
+          any,
+          any,
+          any,
+          rates: anyNamed('rates'),
+        )).called(1);
+        expect(find.byType(SnackBar), findsOneWidget);
+      });
     });
 
     group('should show', skip: true, () {
