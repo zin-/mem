@@ -265,6 +265,128 @@ void main() {
     expect(reloaded.rates.single.amount, twiceADay);
   });
 
+  test('saves daily counts by weekday and reloads them', () async {
+    final mondayOnce = Rate(
+      type: TargetType.equalTo,
+      periodUnitCount: onePeriod,
+      unit: TargetUnit.count,
+      amount: oneCount,
+      periodUnit: PeriodUnit.day,
+      weekdays: {DateTime.monday},
+    );
+    final tuesdayTwice = Rate(
+      type: TargetType.equalTo,
+      periodUnitCount: onePeriod,
+      unit: TargetUnit.count,
+      amount: twiceADay,
+      periodUnit: PeriodUnit.day,
+      weekdays: {DateTime.tuesday},
+    );
+
+    final saved = (await MemService().save(
+      (
+        MemViewData(Mem(null, 'habit', null, null)),
+        <MemItemEntityV1>[],
+        null,
+        null,
+      ),
+      rates: [mondayOnce, tuesdayTwice],
+    ))
+        .$4;
+
+    expect(saved.rates, hasLength(2));
+    expect(
+      saved.rates.singleWhere((rate) => rate.amount == oneCount).weekdays,
+      {DateTime.monday},
+    );
+    expect(
+      saved.rates.singleWhere((rate) => rate.amount == twiceADay).weekdays,
+      {DateTime.tuesday},
+    );
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates, hasLength(2));
+    expect(
+      reloaded.rates.singleWhere((rate) => rate.amount == oneCount).weekdays,
+      {DateTime.monday},
+    );
+    expect(
+      reloaded.rates.singleWhere((rate) => rate.amount == twiceADay).weekdays,
+      {DateTime.tuesday},
+    );
+
+    final rows = await db.select(db.rates).get();
+    expect(rows, hasLength(2));
+    expect(
+      rows.singleWhere((row) => row.amount == oneCount).weekdays,
+      '${DateTime.monday}',
+    );
+    expect(
+      rows.singleWhere((row) => row.amount == twiceADay).weekdays,
+      '${DateTime.tuesday}',
+    );
+  });
+
+  test('stores one daily count row when several weekdays share the amount',
+      () async {
+    final saved = (await MemService().save(
+      (
+        MemViewData(Mem(null, 'habit', null, null)),
+        <MemItemEntityV1>[],
+        null,
+        null,
+      ),
+      rates: [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: onePeriod,
+          unit: TargetUnit.count,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+          // 金曜を先に渡しても、保存は月、金の昇順
+          weekdays: {DateTime.friday, DateTime.monday},
+        ),
+      ],
+    ))
+        .$4;
+
+    final row = await db.select(db.rates).getSingle();
+    expect(row.amount, twiceADay);
+    expect(row.weekdays, '${DateTime.monday},${DateTime.friday}');
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates.single.weekdays, {DateTime.monday, DateTime.friday});
+  });
+
+  test('reloads a daily count without weekdays as every day', () async {
+    final saved = (await MemService().save(
+      (
+        MemViewData(Mem(null, 'habit', null, null)),
+        <MemItemEntityV1>[],
+        null,
+        null,
+      ),
+      rates: [
+        countRate(
+          periodUnitCount: onePeriod,
+          amount: twiceADay,
+          periodUnit: PeriodUnit.day,
+        ),
+      ],
+    ))
+        .$4;
+
+    final row = await db.select(db.rates).getSingle();
+    expect(row.weekdays, isNull);
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.rates.single.amount, twiceADay);
+    expect(reloaded.rates.single.weekdays, isEmpty);
+    expect(reloaded.rates.single.appliesOn(DateTime(2026, 12, 21)), isTrue);
+    expect(reloaded.rates.single.appliesOn(DateTime(2026, 12, 22)), isTrue);
+    expect(saved.id, reloaded.id);
+  });
+
   test('loads targets and returns empty rates when rates table is absent',
       () async {
     // 回。schema 5 の targets から読む 1 日 3 回の目標

@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart';
+import 'package:mem/databases/migrations/version_10.dart'
+    show schemaVersionWithWeekdaySchedule;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/reminders/reminder.dart' show ReminderKind;
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
@@ -36,7 +38,7 @@ void main() {
 
     await _upgradeTo9(db);
 
-    expect(db.schemaVersion, _schemaDroppedRepeatedNotifications);
+    expect(db.schemaVersion, schemaVersionWithWeekdaySchedule);
     expect(await _tableNames(db, 'mem_repeated_notifications'), isEmpty);
     expect((await db.select(db.rates).get()).single.memId, memId);
     expect((await db.select(db.routines).get()).single.memId, memId);
@@ -152,7 +154,7 @@ void main() {
 
   test('onCreate drops mem_repeated_notifications', () async {
     final db = AppDatabase.memory();
-    expect(db.schemaVersion, _schemaDroppedRepeatedNotifications);
+    expect(db.schemaVersion, schemaVersionWithWeekdaySchedule);
     expect(await _tableNames(db, 'mem_repeated_notifications'), isEmpty);
     expect(await _tableNames(db, 'rates'), ['rates']);
     expect(await _tableNames(db, 'routines'), ['routines']);

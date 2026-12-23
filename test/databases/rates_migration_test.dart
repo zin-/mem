@@ -1,8 +1,8 @@
 import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart';
-import 'package:mem/databases/migrations/version_9.dart'
-    show schemaVersionWithoutRepeatedNotifications;
+import 'package:mem/databases/migrations/version_10.dart'
+    show schemaVersionWithWeekdaySchedule;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
 import 'package:mem/features/targets/target.dart' show TargetType, TargetUnit;
@@ -19,7 +19,7 @@ void main() {
     final db = AppDatabase.memory();
     await Migrator(db).createAll();
     final info = await db.customSelect('PRAGMA table_info(rates)').get();
-    // BaseColumns と id は他の表と同じ位置。続けて Rate の type, periodUnitCount, unit, amount, periodUnit。
+    // BaseColumns と id は他の表と同じ位置。続けて Rate の type, periodUnitCount, unit, amount, periodUnit, weekdays。
     // mem_id は targets と同じく末尾
     expect(
       info.map((row) => row.read<String>('name')),
@@ -33,8 +33,16 @@ void main() {
         'unit',
         'amount',
         'period_unit',
+        'weekdays',
         'mem_id',
       ],
+    );
+    // 毎日の1日回数は曜日が空なので null
+    expect(
+      info
+          .singleWhere((row) => row.read<String>('name') == 'weekdays')
+          .read<int>('notnull'),
+      0,
     );
     await db.close();
   });
@@ -115,8 +123,8 @@ void main() {
 
       await _upgrade(db);
 
-      // アプリの schema は 9 まで進んでいる。この onUpgrade は 5→6 だけを呼ぶ
-      expect(db.schemaVersion, schemaVersionWithoutRepeatedNotifications);
+      // アプリの schema は 10 まで進んでいる。この onUpgrade は 5→6 だけを呼ぶ
+      expect(db.schemaVersion, schemaVersionWithWeekdaySchedule);
       final rows = await db.select(db.rates).get();
       expect(rows, hasLength(6));
       _expectRate(

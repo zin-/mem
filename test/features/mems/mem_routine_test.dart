@@ -207,6 +207,82 @@ void main() {
     expect(await db.select(db.routines).get(), isEmpty);
   });
 
+  test('saves weekday times and reloads them', () async {
+    // 時と分。火曜 10:00 は既定の 9:30 と違うので、曜日の時計が残ったと分かる
+    const tuesdayHour = 10;
+    const tuesdayMinute = 0;
+    const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: tuesdayMinute);
+
+    final saved = await save(
+      named('habit'),
+      routine: () => Routine.of(
+        timeOfDay: morning,
+        weekdays: {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: {DateTime.tuesday: tuesdayClock},
+      ),
+    );
+
+    expect(saved.routine?.timeOfDay, morning);
+    expect(saved.routine?.weekdayTimes, {DateTime.tuesday: tuesdayClock});
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.routine?.timeOfDay, morning);
+    expect(reloaded.routine?.weekdays, {DateTime.monday, DateTime.tuesday});
+    expect(reloaded.routine?.weekdayTimes, {DateTime.tuesday: tuesdayClock});
+
+    final row = await db.select(db.routines).getSingle();
+    expect(row.timeOfDaySeconds, secondsOf(morning));
+    expect(
+      row.weekdayTimes,
+      '${DateTime.tuesday}:${secondsOf(tuesdayClock)}',
+    );
+  });
+
+  test('saves weekday times without a default clock', () async {
+    // 時と分。既定が無くても、その曜日の時計だけで Routine になる
+    const mondayHour = 9;
+    const mondayMinute = 0;
+    const mondayClock = TimeOfDay(hour: mondayHour, minute: mondayMinute);
+
+    final saved = await save(
+      named('monday-only'),
+      routine: () => Routine.of(
+        weekdays: {DateTime.monday},
+        weekdayTimes: {DateTime.monday: mondayClock},
+      ),
+    );
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.routine?.timeOfDay, isNull);
+    expect(reloaded.routine?.weekdayTimes, {DateTime.monday: mondayClock});
+  });
+
+  test('reloads a routine without weekday times as the same clock', () async {
+    final saved = await save(
+      named('habit'),
+      routine: () => Routine.of(
+        timeOfDay: morning,
+        weekdays: {DateTime.monday, DateTime.tuesday},
+      ),
+    );
+
+    final row = await db.select(db.routines).getSingle();
+    expect(row.weekdayTimes, isNull);
+
+    final reloaded = await repository.shipById(saved.id);
+    expect(reloaded.routine?.timeOfDay, morning);
+    expect(reloaded.routine?.weekdayTimes, isEmpty);
+    expect(
+      reloaded.routine?.timeOn(DateTime(2026, 12, 21)),
+      morning,
+    );
+    expect(
+      reloaded.routine?.timeOn(DateTime(2026, 12, 22)),
+      morning,
+    );
+    expect(saved.id, reloaded.id);
+  });
+
   test('ship loads the mem when the routines table is absent', () async {
     // 7 から 6 へ戻した直後は routines が無い
     final mem = await repository.receive(Mem(null, 'kept', null, null));

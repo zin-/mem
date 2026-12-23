@@ -3,6 +3,28 @@ part of 'mem_repository.dart';
 // 移行が書く曜日と同じ区切り。7→6 がこの文字列を曜日番号に戻す
 const _weekdaySeparator = ',';
 
+bool _isEveryDay(Set<int> days) {
+  if (days.length != DateTime.daysPerWeek) return false;
+  for (var day = DateTime.monday; day <= DateTime.sunday; day++) {
+    if (!days.contains(day)) return false;
+  }
+  return true;
+}
+
+// 空もすべての曜日も、すべての日
+String? _storedWeekdays(Set<int> days) {
+  if (days.isEmpty || _isEveryDay(days)) return null;
+  return (days.toList()..sort()).join(_weekdaySeparator);
+}
+
+Set<int> _weekdaysFrom(String? text) {
+  if (text == null || text.isEmpty) return const {};
+  return {
+    for (final part in text.split(_weekdaySeparator))
+      if (part.isNotEmpty) int.parse(part),
+  };
+}
+
 mixin MemRepositoryRoutines on DriftRepository {
   Future<void> replaceRoutine(
     int memId, {
@@ -16,13 +38,17 @@ mixin MemRepositoryRoutines on DriftRepository {
           if (routine == null) return;
           final seconds = _timeOfDaySeconds(routine.timeOfDay);
           final weekdays = _storedWeekdays(routine.weekdays);
-          // 時刻も曜日も無い行は作らない。すべての曜日は null なので、時計が無いと残るものがない
-          if (seconds == null && weekdays == null) return;
+          final weekdayTimes = _storedWeekdayTimes(routine.weekdayTimes);
+          // 時刻も曜日も曜日ごとの時刻も無い行は作らない。すべての曜日は null なので、時計が無いと残るものがない
+          if (seconds == null && weekdays == null && weekdayTimes == null) {
+            return;
+          }
           await driftDb.into(driftDb.routines).insert(
                 drift_schema.RoutinesCompanion.insert(
                   memId: memId,
                   timeOfDaySeconds: drift.Value(seconds),
                   weekdays: drift.Value(weekdays),
+                  weekdayTimes: drift.Value(weekdayTimes),
                   createdAt: DateTime.now(),
                 ),
               );
@@ -59,6 +85,7 @@ mixin MemRepositoryRoutines on DriftRepository {
         final routine = Routine.of(
           timeOfDay: _timeOfDay(row.timeOfDaySeconds),
           weekdays: _weekdaysFrom(row.weekdays),
+          weekdayTimes: _weekdayTimesFrom(row.weekdayTimes),
         );
         if (routine == null) continue;
         out[row.memId] = routine;
@@ -86,25 +113,28 @@ mixin MemRepositoryRoutines on DriftRepository {
   TimeOfDay? _timeOfDay(int? seconds) =>
       seconds == null ? null : TimeOfDayExt.fromSeconds(seconds);
 
-  // 空もすべての曜日も、Routine があるときのすべての日
-  String? _storedWeekdays(Set<int> days) {
-    if (days.isEmpty || _isEveryDay(days)) return null;
-    return (days.toList()..sort()).join(_weekdaySeparator);
+  // 曜日と秒。無い曜日は既定の時刻
+  static const _weekdayTimeSeparator = ':';
+
+  String? _storedWeekdayTimes(Map<int, TimeOfDay> times) {
+    if (times.isEmpty) return null;
+    final days = times.keys.toList()..sort();
+    return [
+      for (final day in days)
+        '$day$_weekdayTimeSeparator${_timeOfDaySeconds(times[day])}',
+    ].join(_weekdaySeparator);
   }
 
-  Set<int> _weekdaysFrom(String? text) {
+  Map<int, TimeOfDay> _weekdayTimesFrom(String? text) {
     if (text == null || text.isEmpty) return const {};
-    return {
-      for (final part in text.split(_weekdaySeparator))
-        if (part.isNotEmpty) int.parse(part),
-    };
-  }
-
-  bool _isEveryDay(Set<int> days) {
-    if (days.length != DateTime.daysPerWeek) return false;
-    for (var day = DateTime.monday; day <= DateTime.sunday; day++) {
-      if (!days.contains(day)) return false;
+    final times = <int, TimeOfDay>{};
+    for (final part in text.split(_weekdaySeparator)) {
+      if (part.isEmpty) continue;
+      final bits = part.split(_weekdayTimeSeparator);
+      final time = _timeOfDay(int.parse(bits[1]));
+      if (time == null) continue;
+      times[int.parse(bits[0])] = time;
     }
-    return true;
+    return times;
   }
 }

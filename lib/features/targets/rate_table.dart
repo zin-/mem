@@ -9,5 +9,6 @@ class Rates extends Table with BaseColumns {
   TextColumn get unit => text()();
   IntColumn get amount => integer()();
   TextColumn get periodUnit => text().nullable()();
+  TextColumn get weekdays => text().nullable()();
   IntColumn get memId => integer().references(Mems, #id)();
 }

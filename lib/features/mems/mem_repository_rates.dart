@@ -25,6 +25,7 @@ mixin MemRepositoryRates on DriftRepository {
               amount: amount ?? rate.periodUnitCount,
               periodUnitCount: rate.periodUnitCount,
               periodUnit: rate.periodUnit.name,
+              weekdays: _storedWeekdays(rate.weekdays),
             );
           }
         }),
@@ -41,6 +42,7 @@ mixin MemRepositoryRates on DriftRepository {
     required int amount,
     required int? periodUnitCount,
     required String? periodUnit,
+    required String? weekdays,
   }) =>
       driftDb.into(driftDb.rates).insert(
             drift_schema.RatesCompanion.insert(
@@ -50,6 +52,7 @@ mixin MemRepositoryRates on DriftRepository {
               amount: amount,
               periodUnitCount: drift.Value(periodUnitCount),
               periodUnit: drift.Value(periodUnit),
+              weekdays: drift.Value(weekdays),
               createdAt: DateTime.now(),
             ),
           );
@@ -82,6 +85,7 @@ mixin MemRepositoryRates on DriftRepository {
         unit: TargetUnit.values.byName(row.unit),
         amount: amount,
         periodUnit: periodUnit,
+        weekdays: _weekdaysFrom(row.weekdays),
       );
     }
 

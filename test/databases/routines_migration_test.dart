@@ -2,8 +2,8 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mem/databases/database.dart';
 import 'package:mem/databases/migrations/version_7.dart';
-import 'package:mem/databases/migrations/version_9.dart'
-    show schemaVersionWithoutRepeatedNotifications;
+import 'package:mem/databases/migrations/version_10.dart'
+    show schemaVersionWithWeekdaySchedule;
 import 'package:mem/features/mem_notifications/mem_notification.dart';
 import 'package:mem/features/targets/rate.dart' show PeriodUnit;
 import 'package:mem/features/targets/target.dart' show TargetType, TargetUnit;
@@ -16,7 +16,7 @@ void main() {
     final db = AppDatabase.memory();
     await Migrator(db).createAll();
     final info = await db.customSelect('PRAGMA table_info(routines)').get();
-    // BaseColumns と id は他の表と同じ位置。続けて時刻、曜日。mem_id は rates と同じく末尾
+    // BaseColumns と id は他の表と同じ位置。続けて時刻、曜日、曜日ごとの時刻。mem_id は rates と同じく末尾
     expect(
       info.map((row) => row.read<String>('name')),
       [
@@ -26,15 +26,17 @@ void main() {
         'id',
         'time_of_day_seconds',
         'weekdays',
+        'weekday_times',
         'mem_id',
       ],
     );
     int notNullOf(String name) => info
         .singleWhere((row) => row.read<String>('name') == name)
         .read<int>('notnull');
-    // 時刻が無い Routine と、すべての日は null
+    // 時刻が無い Routine と、すべての日と、曜日ごとの時刻が無い行は null
     expect(notNullOf('time_of_day_seconds'), 0);
     expect(notNullOf('weekdays'), 0);
+    expect(notNullOf('weekday_times'), 0);
     expect(notNullOf('mem_id'), 1);
 
     final createdAt = DateTime(2024, 6, 3, 12);
@@ -167,8 +169,8 @@ void main() {
 
       await _upgrade(db);
 
-      // アプリの schema は 9 まで進んでいる。この onUpgrade は 6→7 だけを呼ぶ
-      expect(db.schemaVersion, schemaVersionWithoutRepeatedNotifications);
+      // アプリの schema は 10 まで進んでいる。この onUpgrade は 6→7 だけを呼ぶ
+      expect(db.schemaVersion, schemaVersionWithWeekdaySchedule);
       final rows = await db.select(db.routines).get();
       expect(rows, hasLength(3));
       _expectRoutine(
