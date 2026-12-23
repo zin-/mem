@@ -30,10 +30,13 @@ class _TestConstants {
   static const int testMemId = 1;
   // 一覧の既定読み込み（未アーカイブ・未完了）には乗らない
   static const int archivedMemId = 2;
+  static const int doneMemId = 3;
 }
 
 // アーカイブ済みと分かる日時。候補対象に含めることの確認用
 final _archivedAt = DateTime(2024, 1, 1);
+// 完了済みと分かる日時。候補対象に含めることの確認用
+final _doneAt = DateTime(2024, 1, 2);
 
 Widget _createTestWidget({
   int? memId,
@@ -192,12 +195,13 @@ void main() {
       MemEntity listedMem({
         required int id,
         required String name,
+        DateTime? doneAt,
         DateTime? archivedAt,
       }) =>
           MemEntity(
             id,
             name,
-            null,
+            doneAt,
             null,
             null,
             DateTime.now(),
@@ -248,6 +252,54 @@ void main() {
         await tester.pump();
 
         expect(find.widgetWithText(ListTile, walkingName), findsNothing);
+      });
+
+      testWidgets('archived and done exact names after typing settles.',
+          (tester) async {
+        const matchName = 'Walk';
+        final archived = listedMem(
+          id: _TestConstants.archivedMemId,
+          name: matchName,
+          archivedAt: _archivedAt,
+        );
+        final done = listedMem(
+          id: _TestConstants.doneMemId,
+          name: matchName,
+          doneAt: _doneAt,
+        );
+        when(mockMemRepository.ship(
+          loadLatestAct: true,
+        )).thenAnswer((_) async => [archived, done]);
+
+        await openNewMemWith(tester, []);
+
+        await tester.enterText(find.byKey(keyMemName), matchName);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, matchName), findsNothing);
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+
+        await tester.pump(memNameSearchSettleDuration);
+        await tester.pump();
+
+        verify(mockMemRepository.ship(
+          loadLatestAct: true,
+        )).called(1);
+        expect(find.widgetWithText(ListTile, matchName), findsNWidgets(2));
+        expect(
+          tester
+              .widgetList<ListTile>(find.widgetWithText(ListTile, matchName))
+              .map((tile) => tile.tileColor),
+          contains(secondaryGreyColor),
+        );
+        expect(
+          tester
+              .widgetList<ListTile>(find.widgetWithText(ListTile, matchName))
+              .map((tile) => (tile.title as Text).style?.decoration),
+          contains(TextDecoration.lineThrough),
+        );
       });
 
       testWidgets('archived mems that match the typed name.', (tester) async {

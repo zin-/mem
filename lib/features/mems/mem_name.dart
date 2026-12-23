@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mem/framework/view/hero_view.dart';
@@ -7,6 +9,7 @@ import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mem.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_name_matches.dart';
+import 'package:mem/features/mems/mem_search.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
 import 'package:mem/features/mems/transitions.dart';
@@ -14,40 +17,68 @@ import 'package:mem/values/colors.dart';
 
 Key keyMemName = const Key("mem-name");
 
+// 打鍵の途中では全件を読まず、手が止まってから一覧検索と同じ読み込みを呼ぶ
+const memNameSearchSettleDuration = Duration(milliseconds: 300);
+
 String _memNameTag(int? memId) => heroTag('mem-name', memId);
 
-class MemNameTextFormField extends ConsumerWidget {
+class MemNameTextFormField extends ConsumerStatefulWidget {
   final int? _memId;
 
   const MemNameTextFormField(this._memId, {super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => v(
+  ConsumerState<MemNameTextFormField> createState() =>
+      _MemNameTextFormFieldState();
+}
+
+class _MemNameTextFormFieldState extends ConsumerState<MemNameTextFormField> {
+  Timer? _searchSettleTimer;
+
+  @override
+  void dispose() {
+    _searchSettleTimer?.cancel();
+    super.dispose();
+  }
+
+  void _loadSearchWhenSettled(String query) {
+    _searchSettleTimer?.cancel();
+    if (query.isEmpty) return;
+    _searchSettleTimer = Timer(memNameSearchSettleDuration, () {
+      if (!mounted) return;
+      loadMemsForSearch(ref.read(memEntitiesProvider.notifier));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => v(
         () {
-          final editingMem = ref.read(editingMemByMemIdProvider(_memId));
+          final memId = widget._memId;
+          final editingMem = ref.read(editingMemByMemIdProvider(memId));
           final query = ref.watch(
-            editingMemByMemIdProvider(_memId).select(
+            editingMemByMemIdProvider(memId).select(
               (mem) => mem.value.name,
             ),
           );
           final matches = MemNameMatches.of(
             query: query,
             mems: ref.watch(memEntitiesProvider),
-            excludingId: _memId,
+            excludingId: memId,
           );
 
           return Column(
             children: [
               _MemNameTextFormField(
-                _memId,
+                memId,
                 editingMem.value.name,
-                (value) => ref
-                    .read(editingMemByMemIdProvider(_memId).notifier)
-                    .updatedBy(
-                      editingMem.updatedWith(
-                        (mem) => Mem(mem.id, value, mem.doneAt, mem.period),
-                      ),
-                    ),
+                (value) {
+                  ref.read(editingMemByMemIdProvider(memId).notifier).updatedBy(
+                        editingMem.updatedWith(
+                          (mem) => Mem(mem.id, value, mem.doneAt, mem.period),
+                        ),
+                      );
+                  _loadSearchWhenSettled(value);
+                },
               ),
               for (final mem in matches.mems)
                 _MemNameMatchTile(
@@ -58,7 +89,7 @@ class MemNameTextFormField extends ConsumerWidget {
           );
         },
         {
-          '_memId': _memId,
+          '_memId': widget._memId,
         },
       );
 }
