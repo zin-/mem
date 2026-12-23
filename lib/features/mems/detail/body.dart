@@ -10,7 +10,6 @@ import 'package:mem/features/mems/mem_done_checkbox.dart';
 import 'package:mem/features/mems/mem_done_edit.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_name.dart';
-import 'package:mem/features/mems/mem_name_candidates.dart';
 import 'package:mem/features/mems/mem_period.dart';
 import 'package:mem/features/mems/mem_view_data.dart';
 import 'package:mem/features/mems/mems_state.dart';
@@ -90,7 +89,6 @@ class _MemDetailBodyComponent extends StatelessWidget {
                   child: Column(
                     children: [
                       MemNameTextFormField(_memId),
-                      MemNameCandidates(_memId),
                       MemDoneCheckbox(
                         _mem.value,
                         _onMemDoneChanged,

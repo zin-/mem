@@ -187,7 +187,7 @@ void main() {
       const walkingName = 'Walking';
       const unmatchedName = 'Run';
       const archivedName = 'Walk archive';
-      const typedQuery = 'Walk';
+      const partialQuery = 'Walk';
 
       MemEntity listedMem({
         required int id,
@@ -221,18 +221,33 @@ void main() {
         );
       }
 
-      testWidgets('matching names while typing a new mem name.',
+      testWidgets('exact names from cache while typing a new mem name.',
           (tester) async {
         await openNewMemWith(tester, [
           listedMem(id: walkingMemId, name: walkingName),
           listedMem(id: unmatchedMemId, name: unmatchedName),
         ]);
 
-        await tester.enterText(find.byKey(keyMemName), typedQuery);
-        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(keyMemName), walkingName);
+        await tester.pump();
 
         expect(find.widgetWithText(ListTile, walkingName), findsOneWidget);
         expect(find.widgetWithText(ListTile, unmatchedName), findsNothing);
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+      });
+
+      testWidgets('no partial names while typing a new mem name.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), partialQuery);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, walkingName), findsNothing);
       });
 
       testWidgets('archived mems that match the typed name.', (tester) async {
@@ -244,8 +259,8 @@ void main() {
           ),
         ]);
 
-        await tester.enterText(find.byKey(keyMemName), typedQuery);
-        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(keyMemName), archivedName);
+        await tester.pump();
 
         expect(find.widgetWithText(ListTile, archivedName), findsOneWidget);
         expect(
@@ -262,7 +277,7 @@ void main() {
           listedMem(id: walkingMemId, name: walkingName),
         ]);
 
-        await tester.enterText(find.byKey(keyMemName), typedQuery);
+        await tester.enterText(find.byKey(keyMemName), walkingName);
         await tester.pumpAndSettle();
 
         await tester.tap(find.widgetWithText(ListTile, walkingName));

@@ -17,7 +17,7 @@ class MemNameMatches {
     return MemNameMatches._(
       cachedMemsMatching(
         mems,
-        (mem) => mem.id != excludingId && mem.name.contains(query),
+        (mem) => mem.id != excludingId && mem.name == query,
       ),
     );
   }
