@@ -11,6 +11,7 @@ import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/settings/constants.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/preference/preference_key.dart';
 import 'package:mem/features/settings/states.dart';
@@ -452,8 +453,10 @@ void main() {
 
   group('providers', () {
     final providerNow = DateTime.now();
+    // 暦日の 0 時。繰り返しのない期限の section は暦日なので、実行時刻が一日の開始前でも今日に載る
+    final providerStartOfDay = defaultStartOfDay;
     final providerStartOfToday =
-        DateTimeExt.startOfToday(startOfDay, providerNow);
+        DateTimeExt.startOfToday(providerStartOfDay, providerNow);
     // 日。一日の開始から次の開始まで
     const logicalDay = Duration(days: 1);
     final endOfToday = DateTime(
@@ -504,7 +507,7 @@ void main() {
           loadMemListProvider.overrideWith((ref) async {}),
           memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
           preferenceProvider(startOfDayKey).overrideWith(
-            () => _FakeStartOfDay(startOfDay),
+            () => _FakeStartOfDay(providerStartOfDay),
           ),
           preferenceProvider(habitualMemsCountKey)
               .overrideWithValue(habitualShownCount),
