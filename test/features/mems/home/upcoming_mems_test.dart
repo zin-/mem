@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/acts/act.dart';
+import 'package:mem/features/mems/home/habitual_mems.dart';
 import 'package:mem/features/mems/home/mems_by_due_at.dart';
 import 'package:mem/features/mems/home/upcoming_mems.dart';
 import 'package:mem/features/mems/list/states.dart';
@@ -10,9 +11,13 @@ import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/framework/lazy.dart';
 import 'package:mem/features/routines/routine.dart';
+import 'package:mem/features/settings/preference/keys.dart';
+import 'package:mem/features/settings/preference/preference_key.dart';
+import 'package:mem/features/settings/states.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/date_time_ext.dart';
 import 'package:mem/framework/date_and_time/period.dart';
 
 import '../../../entity_factories.dart';
@@ -24,6 +29,15 @@ class _FakeMemEntities extends MemEntities {
 
   @override
   Iterable<MemEntity> build() => _initial;
+}
+
+class _FakeStartOfDay extends Preference<TimeOfDay> {
+  final TimeOfDay _startOfDay;
+
+  _FakeStartOfDay(this._startOfDay);
+
+  @override
+  TimeOfDay build(PreferenceKey<TimeOfDay> key) => _startOfDay;
 }
 
 void main() {
@@ -353,6 +367,21 @@ void main() {
       );
     });
 
+    test('drops mems without a computed dueAt', () {
+      expect(
+        upcomingMems(
+          [
+            plain(1),
+            // 時。now より後なので、これからに残る
+            at(2, DateTime(2024, 10, 12, 14)),
+          ],
+          now: now,
+          startOfDay: startOfDay,
+        ).map((mem) => mem.id).toList(),
+        [2],
+      );
+    });
+
     test('keeps the next calendar morning before start of day in today', () {
       // 時。一日の開始より前なので、翌日の暦日でも今日の section に残る
       const beforeStartHour = 8;
@@ -418,6 +447,129 @@ void main() {
 
       expect(ids(mems), isEmpty);
       expect(nextDayIds(mems), [3, 4, 5]);
+    });
+  });
+
+  group('providers', () {
+    final providerNow = DateTime.now();
+    final providerStartOfToday =
+        DateTimeExt.startOfToday(startOfDay, providerNow);
+    // 日。一日の開始から次の開始まで
+    const logicalDay = Duration(days: 1);
+    final endOfToday = DateTime(
+      providerStartOfToday.year,
+      providerStartOfToday.month,
+      providerStartOfToday.day,
+      providerStartOfToday.hour,
+      providerStartOfToday.minute,
+    ).add(logicalDay);
+    // 時間。一日の終わりのあとなので、今日の section ではない
+    const afterEndHours = 1;
+    // 件。習慣に出す上限。翌日の先頭だけを習慣が取る
+    const habitualShownCount = 1;
+
+    DateTime laterToday() {
+      // 時間。now より後で、一日の終わりより前に収める
+      const laterHours = 1;
+      final candidate = providerNow.add(const Duration(hours: laterHours));
+      if (candidate.isBefore(endOfToday)) return candidate;
+      // now と一日の終わりのあいだ。終わりまで laterHours 未満のときに使う
+      const half = 2;
+      return providerNow.add(endOfToday.difference(providerNow) ~/ half);
+    }
+
+    DateTime laterDay() => endOfToday.add(const Duration(hours: afterEndHours));
+
+    MemEntity providerAt(
+      int id,
+      DateTime when, {
+      Act? latestAct,
+    }) =>
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+          latestAct: latestAct,
+        ).withDueAt(providerStartOfToday);
+
+    ProviderContainer containerFor(
+      Iterable<MemEntity> mems, {
+      List<HabitualMem> habitual = const [],
+    }) {
+      final container = ProviderContainer(
+        overrides: [
+          loadMemListProvider.overrideWith((ref) async {}),
+          memEntitiesProvider.overrideWith(() => _FakeMemEntities(mems)),
+          preferenceProvider(startOfDayKey).overrideWith(
+            () => _FakeStartOfDay(startOfDay),
+          ),
+          preferenceProvider(habitualMemsCountKey)
+              .overrideWithValue(habitualShownCount),
+          habitualMemsProvider.overrideWith((ref) async => habitual),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    List<int> providerIds(ProviderContainer container) =>
+        container.read(upcomingMemsProvider).map((mem) => mem.id).toList();
+
+    test('returns today mems from the provider', () {
+      final container = containerFor([
+        providerAt(1, laterToday()),
+        providerAt(2, laterDay()),
+      ]);
+
+      expect(providerIds(container), [1]);
+    });
+
+    test('drops active mems from the provider', () {
+      final startedAt = DateAndTime.from(providerNow, timeOfDay: providerNow);
+      final container = containerFor([
+        providerAt(
+          1,
+          laterToday(),
+          latestAct: ActiveAct(1, startedAt),
+        ),
+        providerAt(2, laterToday()),
+      ]);
+
+      expect(providerIds(container), [2]);
+    });
+
+    test('drops shown habitual mems from nextDayMemsProvider', () async {
+      final habitualMem = providerAt(1, laterDay());
+      final remaining = providerAt(
+        2,
+        laterDay().add(const Duration(hours: afterEndHours)),
+      );
+      final container = containerFor(
+        [habitualMem, remaining],
+        habitual: [
+          HabitualMem.of(
+            habitualMem,
+            // 順位はこのテストでは使わない。HabitualMem を作る下限
+            HabitualRank.of(
+              sameWeekdayTime: const Duration(minutes: 1),
+              sameWeekdayCount: 1,
+              totalTime: const Duration(minutes: 1),
+              totalCount: 1,
+            ),
+          ),
+        ],
+      );
+
+      await container.read(habitualMemsProvider.future);
+
+      expect(providerIds(container), isEmpty);
+      expect(
+        container.read(nextDayMemsProvider).map((mem) => mem.id).toList(),
+        [2],
+      );
     });
   });
 }
