@@ -59,5 +59,36 @@ void main() {
       expect(routine?.includes(fridayMorning), isTrue);
       expect(routine?.includes(tuesdayMorning), isFalse);
     });
+
+    test('holds a clock for a weekday and uses the default on the others', () {
+      // 時。既定の 9:00 と違うので、火曜だけこの時刻になる
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: morningMinute);
+      final routine = Routine.of(
+        timeOfDay: morning,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(routine?.timeOfDay, morning);
+      expect(routine?.weekdayTimes, {DateTime.tuesday: tuesdayClock});
+      expect(routine?.timeOn(mondayMorning), morning);
+      expect(routine?.timeOn(tuesdayMorning), tuesdayClock);
+    });
+
+    test('is present when only a weekday clock is given', () {
+      // 時。既定の時計も対象曜日も無く、火曜の時刻だけで Routine になる
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: morningMinute);
+      final routine = Routine.of(
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(routine, isNotNull);
+      expect(routine?.timeOfDay, isNull);
+      expect(routine?.weekdays, isEmpty);
+      expect(routine?.timeOn(tuesdayMorning), tuesdayClock);
+      expect(routine?.timeOn(mondayMorning), isNull);
+    });
   });
 }

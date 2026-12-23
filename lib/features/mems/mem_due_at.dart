@@ -238,15 +238,23 @@ class MemDueAt {
     Routine? routine,
   ) {
     final startOfDay = TimeOfDay.fromDateTime(startOfToday);
-    final time = routine?.timeOfDay ?? startOfDay;
-    final day = DateAndTime.from(from, timeOfDay: from).logicalDay(startOfDay);
-    var slot = DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    if (slot.isBefore(from)) {
-      slot = DateAndTime.from(slot, timeOfDay: slot)
-          .shiftCalendarDays(minimumNaturalAmount);
+    var day = DateAndTime.from(from, timeOfDay: from).logicalDay(startOfDay);
+    var slot = _slotOn(day, startOfDay, routine);
+    while (
+        slot.isBefore(from) || (routine != null && !routine.includes(slot))) {
+      day = day.shiftCalendarDays(minimumNaturalAmount);
+      slot = _slotOn(day, startOfDay, routine);
     }
-    if (routine == null) return slot;
-    return _onIncludedDay(slot, routine);
+    return slot;
+  }
+
+  static DateTime _slotOn(
+    DateAndTime day,
+    TimeOfDay startOfDay,
+    Routine? routine,
+  ) {
+    final time = routine?.timeOn(day) ?? startOfDay;
+    return DateTime(day.year, day.month, day.day, time.hour, time.minute);
   }
 
   static ({DateTime at, bool exact})? _blockedUntil({
@@ -382,14 +390,6 @@ class MemDueAt {
     final start = act.period?.start;
     if (start == null || act.isSkipped) return false;
     return window.period.includesStart(start);
-  }
-
-  static DateTime _onIncludedDay(DateTime at, Routine routine) {
-    var notifyAt = at;
-    while (!routine.includes(notifyAt)) {
-      notifyAt = notifyAt.add(const Duration(days: 1));
-    }
-    return notifyAt;
   }
 
   static DateTime? _periodAtValue(

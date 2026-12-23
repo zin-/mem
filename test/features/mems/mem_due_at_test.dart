@@ -401,6 +401,69 @@ void main() {
         mondayAtStart,
       );
     });
+
+    test('uses each weekday clock as the next slot', () {
+      // 時。月曜の 9:00 と違うので、火曜の枠はこの時刻になる
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: 0);
+      final tuesdayAtTen = DateTime(2026, 12, 15, tuesdayHour);
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: routine,
+        )?.at,
+        mondayAtNine,
+      );
+      expect(
+        MemDueAt.of(
+          startOfToday: mondayAfterClock,
+          routine: routine,
+        )?.at,
+        tuesdayAtTen,
+      );
+      expect(
+        MemDueAt.of(
+          startOfToday: DateTime(2026, 12, 15),
+          routine: routine,
+        )?.at,
+        tuesdayAtTen,
+      );
+    });
+
+    test('after a skip, the next included day uses that weekday clock', () {
+      // 時。月曜の 9:00 と違うので、skip の次の火曜はこの時刻になる
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: 0);
+      final tuesdayAtTen = DateTime(2026, 12, 15, tuesdayHour);
+      final skipped = Act.by(
+        1,
+        startWhen: DateAndTime.from(
+          monday.subtract(const Duration(days: 1)),
+        ),
+        endWhen: DateAndTime.from(monday),
+        completionKind: ActKind.skipped,
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: Routine.of(
+            timeOfDay: routineClock,
+            weekdays: const {DateTime.monday, DateTime.tuesday},
+            weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+          ),
+          acts: [skipped],
+          latestAct: skipped,
+        )?.at,
+        tuesdayAtTen,
+      );
+    });
   });
 
   group('of from rates', () {
