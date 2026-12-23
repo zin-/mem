@@ -222,21 +222,15 @@ void main() {
           .widgetList<WeekdayScheduleRow>(find.byType(WeekdayScheduleRow))
           .map((row) => row.weekday),
       [
-        DateTime.sunday,
         DateTime.monday,
         DateTime.tuesday,
-        DateTime.wednesday,
-        DateTime.thursday,
-        DateTime.friday,
-        DateTime.saturday,
       ],
     );
     expect(timeOn(tester, DateTime.monday), _mondayClock);
     expect(timeOn(tester, DateTime.tuesday), _tuesdayClock);
-    expect(timeOn(tester, DateTime.wednesday), isNull);
+    expect(find.byKey(keyWeekdayScheduleRow(DateTime.wednesday)), findsNothing);
     expect(countOn(tester, DateTime.monday), '$_mondayCount');
     expect(countOn(tester, DateTime.tuesday), '$_tuesdayCount');
-    expect(countOn(tester, DateTime.wednesday), '0');
 
     expect(find.byType(TargetText), findsOneWidget);
     expect(find.byKey(keyRateRow(0)), findsOneWidget);
@@ -249,7 +243,27 @@ void main() {
     );
     expect(find.byKey(keyLifetimeRow), findsOneWidget);
     expect(find.byKey(keyMemAfterActStartedNotification), findsOneWidget);
-    expect(find.byType(TimeOfDayTextFormField), findsNWidgets(7));
+    expect(find.byType(TimeOfDayTextFormField), findsNWidgets(2));
+    expect(find.byKey(keyAddWeekday), findsOneWidget);
+  });
+
+  testWidgets('adds an unused weekday and can remove it', (tester) async {
+    final memId = await saveMondayTuesday();
+    await pumpPage(tester, memId);
+
+    await tester.tap(find.byKey(keyAddWeekday));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(keyAddWeekdayChoice(DateTime.wednesday)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(keyWeekdayScheduleRow(DateTime.wednesday)), findsOneWidget);
+    expect(timeOn(tester, DateTime.wednesday), isNull);
+    expect(countOn(tester, DateTime.wednesday), '0');
+
+    await tester.tap(find.byKey(keyDeleteWeekday(DateTime.wednesday)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(keyWeekdayScheduleRow(DateTime.wednesday)), findsNothing);
   });
 
   testWidgets(
@@ -276,6 +290,8 @@ void main() {
     expect(countOn(tester, DateTime.monday), '$_mondayCount');
     expect(countOn(tester, DateTime.tuesday), '$_mondayCount');
     expect(countOn(tester, DateTime.wednesday), '$_mondayCount');
+    expect(find.byType(WeekdayScheduleRow), findsNWidgets(7));
+    expect(find.byKey(keyAddWeekday), findsNothing);
   });
 
   testWidgets(

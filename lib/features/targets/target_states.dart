@@ -12,6 +12,7 @@ class RateEditing {
   final int nextRowId;
   final Map<int, int> dailyCounts;
   final TargetType dailyCountType;
+  final Set<int> addedWeekdays;
 
   const RateEditing({
     required this.rows,
@@ -19,12 +20,13 @@ class RateEditing {
     required this.nextRowId,
     this.dailyCounts = const {},
     this.dailyCountType = TargetType.equalTo,
+    this.addedWeekdays = const {},
   });
 
   factory RateEditing.initial() => RateEditing(
-        rows: [RateViewData.blankRemaining(0)],
+        rows: const [],
         lifetime: RateViewData.blankLifetime(),
-        nextRowId: 1,
+        nextRowId: 0,
       );
 
   factory RateEditing.fromRates(Iterable<Rate> rates) {
@@ -66,6 +68,7 @@ class RateEditing {
       nextRowId: rows.length,
       dailyCounts: Map<int, int>.unmodifiable(dailyCounts),
       dailyCountType: dailyCountType,
+      addedWeekdays: const {},
     );
   }
 
@@ -75,6 +78,7 @@ class RateEditing {
     int? nextRowId,
     Map<int, int>? dailyCounts,
     TargetType? dailyCountType,
+    Set<int>? addedWeekdays,
   }) =>
       RateEditing(
         rows: rows ?? this.rows,
@@ -82,6 +86,7 @@ class RateEditing {
         nextRowId: nextRowId ?? this.nextRowId,
         dailyCounts: dailyCounts ?? this.dailyCounts,
         dailyCountType: dailyCountType ?? this.dailyCountType,
+        addedWeekdays: addedWeekdays ?? this.addedWeekdays,
       );
 
   RateEditing addedRow() => copyWith(
@@ -109,6 +114,26 @@ class RateEditing {
           weekday: count,
         },
       );
+
+  RateEditing addedWeekday(int weekday) => copyWith(
+        addedWeekdays: {...addedWeekdays, weekday},
+      );
+
+  RateEditing removedWeekday(int weekday) => copyWith(
+        dailyCounts: {
+          ...dailyCounts,
+          weekday: 0,
+        },
+        addedWeekdays: {
+          for (final day in addedWeekdays)
+            if (day != weekday) day,
+        },
+      );
+
+  bool showsWeekday(int weekday, {required bool hasTime}) =>
+      hasTime ||
+      dailyCountOn(weekday) >= minimumNaturalAmount ||
+      addedWeekdays.contains(weekday);
 
   int dailyCountOn(int weekday) => dailyCounts[weekday] ?? 0;
 
@@ -183,5 +208,13 @@ class TargetState extends _$TargetState {
 
   void replacedDailyCount(int weekday, int count) {
     state = AsyncData(state.requireValue.replacedDailyCount(weekday, count));
+  }
+
+  void addedWeekday(int weekday) {
+    state = AsyncData(state.requireValue.addedWeekday(weekday));
+  }
+
+  void removedWeekday(int weekday) {
+    state = AsyncData(state.requireValue.removedWeekday(weekday));
   }
 }

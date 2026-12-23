@@ -130,9 +130,31 @@ void main() {
       );
     });
 
+    testWidgets('starts with no remaining rate row and adds one', (tester) async {
+      final container = await _pump(tester, RateEditing.initial());
+
+      expect(find.byKey(keyRateRow(0)), findsNothing);
+      expect(find.byKey(keyAddRate), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows,
+        isEmpty,
+      );
+
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(keyRateRow(0)), findsOneWidget);
+      expect(
+        container.read(targetStateProvider(1)).requireValue.rows,
+        hasLength(1),
+      );
+    });
+
     testWidgets('adds and removes a rate row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
 
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(keyAddRate));
       await tester.pumpAndSettle();
 
@@ -157,6 +179,9 @@ void main() {
     testWidgets('stores N and the period unit from the row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
 
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
+
       await tester.enterText(_field(keyRatePeriodUnitCount(0)), '$twoDays');
       await tester.pumpAndSettle();
 
@@ -173,6 +198,9 @@ void main() {
 
     testWidgets('stores the comparison chosen on the row', (tester) async {
       final container = await _pump(tester, RateEditing.initial());
+
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
 
       await tester.tap(_dropdownFinder<TargetType>(keyRateRow(0)));
       await tester.pumpAndSettle();
@@ -295,6 +323,9 @@ void main() {
     testWidgets('stores unit on rate row and comparison on lifetime row',
         (tester) async {
       final container = await _pump(tester, RateEditing.initial());
+
+      await tester.tap(find.byKey(keyAddRate));
+      await tester.pumpAndSettle();
 
       await tester.tap(_dropdownFinder<TargetUnit>(keyRateRow(0)));
       await tester.pumpAndSettle();
@@ -538,10 +569,9 @@ void main() {
 
       final editing = await container.read(targetStateProvider(null).future);
 
-      expect(editing.rows, hasLength(1));
-      expect(editing.rows.single.amount, 0);
+      expect(editing.rows, isEmpty);
       expect(editing.lifetime.amount, 0);
-      expect(editing.nextRowId, 1);
+      expect(editing.nextRowId, 0);
     });
 
     test('build loads saved rates for an existing memId', () async {

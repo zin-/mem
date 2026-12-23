@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/states.dart';
+import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/routines/routine_edits.dart';
 import 'package:mem/features/targets/target_states.dart';
 import 'package:mem/framework/date_and_time/time_of_day_view.dart';
@@ -16,6 +17,12 @@ Key keyWeekdayScheduleRow(int weekday) => Key('weekday-schedule-$weekday');
 Key keyWeekdayTime(int weekday) => Key('weekday-time-$weekday');
 
 Key keyWeekdayCount(int weekday) => Key('weekday-count-$weekday');
+
+Key keyDeleteWeekday(int weekday) => Key('weekday-delete-$weekday');
+
+Key keyAddWeekdayChoice(int weekday) => Key('weekday-add-$weekday');
+
+const keyAddWeekday = Key('weekday-add');
 
 // 回。回数の入力上限。Rate の入力と同じ
 const _maxCountAmount = 999999;
@@ -40,23 +47,14 @@ class WeekdayScheduleView extends ConsumerWidget {
           final l10n = buildL10n(context);
 
           return switch (editing) {
-            AsyncData(:final value) => Column(
-                children: [
-                  for (final weekday in weekdaysInLocalizedOrder(localizations))
-                    WeekdayScheduleRow(
-                      weekday: weekday,
-                      label: weekdayLabel(localizations, locale, weekday),
-                      time: routine?.clockOn(weekday),
-                      count: value.dailyCountOn(weekday),
-                      l10n: l10n,
-                      onTime: (picked) => ref
-                          .read(routineEditsProvider.notifier)
-                          .changeWeekdayTime(_memId, weekday, picked, saved),
-                      onCount: (count) => ref
-                          .read(targetStateProvider(_memId).notifier)
-                          .replacedDailyCount(weekday, count),
-                    ),
-                ],
+            AsyncData(:final value) => _WeekdayScheduleEditor(
+                memId: _memId,
+                routine: routine,
+                saved: saved,
+                editing: value,
+                localizations: localizations,
+                locale: locale,
+                l10n: l10n,
               ),
             AsyncError() => const Text('Oops, something unexpected happened'),
             _ => const CircularProgressIndicator(),
@@ -64,6 +62,104 @@ class WeekdayScheduleView extends ConsumerWidget {
         },
         {
           '_memId': _memId,
+        },
+      );
+}
+
+class _WeekdayScheduleEditor extends ConsumerWidget {
+  final int? _memId;
+  final Routine? _routine;
+  final Routine? _saved;
+  final RateEditing _editing;
+  final MaterialLocalizations _localizations;
+  final Locale _locale;
+  final AppLocalizations _l10n;
+
+  const _WeekdayScheduleEditor({
+    required int? memId,
+    required Routine? routine,
+    required Routine? saved,
+    required RateEditing editing,
+    required MaterialLocalizations localizations,
+    required Locale locale,
+    required AppLocalizations l10n,
+  })  : _memId = memId,
+        _routine = routine,
+        _saved = saved,
+        _editing = editing,
+        _localizations = localizations,
+        _locale = locale,
+        _l10n = l10n;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => v(
+        () {
+          final weekdays = weekdaysInLocalizedOrder(_localizations);
+          final shown = [
+            for (final weekday in weekdays)
+              if (_editing.showsWeekday(
+                weekday,
+                hasTime: _routine?.clockOn(weekday) != null,
+              ))
+                weekday,
+          ];
+          final unused = [
+            for (final weekday in weekdays)
+              if (!shown.contains(weekday)) weekday,
+          ];
+
+          return Column(
+            children: [
+              for (final weekday in shown)
+                WeekdayScheduleRow(
+                  weekday: weekday,
+                  label: weekdayLabel(_localizations, _locale, weekday),
+                  time: _routine?.clockOn(weekday),
+                  count: _editing.dailyCountOn(weekday),
+                  l10n: _l10n,
+                  onTime: (picked) => ref
+                      .read(routineEditsProvider.notifier)
+                      .changeWeekdayTime(_memId, weekday, picked, _saved),
+                  onCount: (count) => ref
+                      .read(targetStateProvider(_memId).notifier)
+                      .replacedDailyCount(weekday, count),
+                  onDelete: () {
+                    ref
+                        .read(routineEditsProvider.notifier)
+                        .changeWeekdayTime(_memId, weekday, null, _saved);
+                    ref
+                        .read(targetStateProvider(_memId).notifier)
+                        .removedWeekday(weekday);
+                  },
+                ),
+              if (unused.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: PopupMenuButton<int>(
+                    key: keyAddWeekday,
+                    icon: const Icon(Icons.add),
+                    onSelected: (weekday) => ref
+                        .read(targetStateProvider(_memId).notifier)
+                        .addedWeekday(weekday),
+                    itemBuilder: (context) => [
+                      for (final weekday in unused)
+                        PopupMenuItem(
+                          key: keyAddWeekdayChoice(weekday),
+                          value: weekday,
+                          child: Text(
+                            weekdayLabel(_localizations, _locale, weekday),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+        {
+          '_memId': _memId,
+          '_routine': _routine,
+          '_editing': _editing,
         },
       );
 }
@@ -76,6 +172,7 @@ class WeekdayScheduleRow extends StatelessWidget {
   final AppLocalizations _l10n;
   final void Function(TimeOfDay? picked) _onTime;
   final void Function(int count) _onCount;
+  final void Function() _onDelete;
 
   const WeekdayScheduleRow({
     required this.weekday,
@@ -85,13 +182,15 @@ class WeekdayScheduleRow extends StatelessWidget {
     required AppLocalizations l10n,
     required void Function(TimeOfDay? picked) onTime,
     required void Function(int count) onCount,
+    required void Function() onDelete,
     super.key,
   })  : _label = label,
         _time = time,
         _count = count,
         _l10n = l10n,
         _onTime = onTime,
-        _onCount = onCount;
+        _onCount = onCount,
+        _onDelete = onDelete;
 
   @override
   Widget build(BuildContext context) => v(
@@ -131,6 +230,11 @@ class WeekdayScheduleRow extends StatelessWidget {
                     _onCount(value);
                   },
                 ),
+              ),
+              IconButton(
+                key: keyDeleteWeekday(weekday),
+                onPressed: _onDelete,
+                icon: const Icon(Icons.delete),
               ),
             ],
           ),

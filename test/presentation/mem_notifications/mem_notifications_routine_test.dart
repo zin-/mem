@@ -141,10 +141,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(timeField(tester, DateTime.monday).timeOfDay, _morning);
-    expect(timeField(tester, DateTime.friday).timeOfDay, isNull);
+    expect(find.byKey(keyWeekdayScheduleRow(DateTime.friday)), findsNothing);
 
     timeField(tester, DateTime.monday).onChanged(null);
     await tester.pump();
+
+    await tester.tap(find.byKey(keyAddWeekday));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(keyAddWeekdayChoice(DateTime.friday)));
+    await tester.pumpAndSettle();
     timeField(tester, DateTime.friday).onChanged(_evening);
     await tester.pump();
 

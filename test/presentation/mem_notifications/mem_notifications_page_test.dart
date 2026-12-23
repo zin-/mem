@@ -57,7 +57,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(WeekdayScheduleView), findsOneWidget);
+    expect(find.byType(WeekdayScheduleRow), findsNothing);
+    expect(find.byKey(keyAddWeekday), findsOneWidget);
     expect(find.byType(TargetText), findsOneWidget);
+    expect(find.byKey(keyRateRow(0)), findsNothing);
     expect(find.byKey(keyMemAfterActStartedNotification), findsOneWidget);
     expect(
       find.byKey(const Key('mem-repeat-by-n-day-notification')),
