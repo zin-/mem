@@ -19,6 +19,7 @@ class OverdueMems extends _$OverdueMems {
           return [
             for (final mem in mems)
               if (!excludeMemIds.contains(mem.id) &&
+                  !mem.hasLessThanRate &&
                   (mem.computedDueAt?.at.isBefore(now) ?? false))
                 mem,
           ];

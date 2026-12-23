@@ -10,6 +10,7 @@ import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 
 import '../../../entity_factories.dart';
 
@@ -66,6 +67,51 @@ void main() {
           notifyOn: when,
           notifyAt: when,
           latestAct: latestAct,
+        ),
+      );
+
+  // 回。1 日の Rate として有効な下限
+  const dailyAmount = 1;
+
+  Rate dailyRate(TargetType type) => Rate(
+        type: type,
+        periodUnitCount: dailyAmount,
+        unit: TargetUnit.count,
+        amount: dailyAmount,
+        periodUnit: PeriodUnit.day,
+      );
+
+  MemEntity atRates(
+    int id,
+    DateTime when,
+    Iterable<Rate> rates,
+  ) =>
+      held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+        ).updatedWith(rates: () => rates),
+      );
+
+  MemEntity atLegacyLessThan(int id, DateTime when) => held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+          target: Target(
+            memId: id,
+            targetType: TargetType.lessThan,
+            targetUnit: TargetUnit.count,
+            value: dailyAmount,
+            period: Period.aDay,
+          ),
         ),
       );
 
@@ -184,6 +230,35 @@ void main() {
         );
       },
     );
+
+    test('drops overdue lessThan and keeps equalTo and no target', () {
+      expect(
+        ids([
+          atRates(1, overdueAt(11), [dailyRate(TargetType.lessThan)]),
+          atRates(2, overdueAt(12), [dailyRate(TargetType.equalTo)]),
+          at(3, overdueAt(13)),
+        ]),
+        [2, 3],
+      );
+    });
+
+    test('drops mixed lessThan rates and a legacy lessThan target', () {
+      expect(
+        ids([
+          atRates(
+            1,
+            overdueAt(11),
+            [
+              dailyRate(TargetType.lessThan),
+              dailyRate(TargetType.equalTo),
+            ],
+          ),
+          atLegacyLessThan(2, overdueAt(12)),
+          atRates(3, overdueAt(13), [dailyRate(TargetType.equalTo)]),
+        ]),
+        [3],
+      );
+    });
 
     test('drops mems whose latestAct is active or paused', () {
       final startedAt = stamp(overdueAt(8));
