@@ -130,6 +130,9 @@ class MemEntity implements Entity<int>, Identifiable<int> {
     return [rate];
   }
 
+  bool get hasLessThanRate =>
+      progressRates.any((rate) => rate.type == TargetType.lessThan);
+
   Act? get resolvedScheduleAnchor => scheduleAnchorForNotifications(
         latestAct: latestAct,
         scheduleAnchorAct: scheduleAnchorAct,

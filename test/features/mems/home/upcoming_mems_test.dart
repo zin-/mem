@@ -13,6 +13,7 @@ import 'package:mem/features/routines/routine.dart';
 import 'package:mem/features/targets/rate.dart';
 import 'package:mem/features/targets/target.dart';
 import 'package:mem/framework/date_and_time/date_and_time.dart';
+import 'package:mem/framework/date_and_time/period.dart';
 
 import '../../../entity_factories.dart';
 
@@ -56,6 +57,51 @@ void main() {
         name: 'Mem $id',
         createdAt: createdAt,
         updatedAt: createdAt,
+      );
+
+  // 回。1 日の Rate として有効な下限
+  const dailyAmount = 1;
+
+  Rate dailyRate(TargetType type) => Rate(
+        type: type,
+        periodUnitCount: dailyAmount,
+        unit: TargetUnit.count,
+        amount: dailyAmount,
+        periodUnit: PeriodUnit.day,
+      );
+
+  MemEntity atRates(
+    int id,
+    DateTime when,
+    Iterable<Rate> rates,
+  ) =>
+      held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+        ).updatedWith(rates: () => rates),
+      );
+
+  MemEntity atLegacyLessThan(int id, DateTime when) => held(
+        savedMem(
+          id: id,
+          name: 'Mem $id',
+          createdAt: createdAt,
+          updatedAt: createdAt,
+          notifyOn: when,
+          notifyAt: when,
+          target: Target(
+            memId: id,
+            targetType: TargetType.lessThan,
+            targetUnit: TargetUnit.count,
+            value: dailyAmount,
+            period: Period.aDay,
+          ),
+        ),
       );
 
   List<MemEntity> dueOrdered(Iterable<MemEntity> mems) {
@@ -251,6 +297,62 @@ void main() {
       );
     });
 
+    test('drops lessThan and keeps equalTo moreThan and no target', () {
+      expect(
+        ids([
+          atRates(
+              1, DateTime(2024, 10, 12, 13), [dailyRate(TargetType.lessThan)]),
+          atRates(
+              2, DateTime(2024, 10, 12, 14), [dailyRate(TargetType.equalTo)]),
+          atRates(
+              3, DateTime(2024, 10, 12, 15), [dailyRate(TargetType.moreThan)]),
+          at(4, DateTime(2024, 10, 12, 16)),
+        ]),
+        [2, 3, 4],
+      );
+    });
+
+    test('drops a mem that mixes lessThan with equalTo', () {
+      expect(
+        ids([
+          atRates(
+            1,
+            DateTime(2024, 10, 12, 13),
+            [
+              dailyRate(TargetType.lessThan),
+              dailyRate(TargetType.equalTo),
+            ],
+          ),
+          at(2, DateTime(2024, 10, 12, 14)),
+        ]),
+        [2],
+      );
+    });
+
+    test('drops a legacy lessThan target', () {
+      expect(
+        ids([
+          atLegacyLessThan(1, DateTime(2024, 10, 12, 13)),
+          at(2, DateTime(2024, 10, 12, 14)),
+        ]),
+        [2],
+      );
+    });
+
+    test('fills the three soonest after dropping lessThan', () {
+      expect(
+        ids([
+          atRates(
+              1, DateTime(2024, 10, 12, 13), [dailyRate(TargetType.lessThan)]),
+          at(2, DateTime(2024, 10, 12, 14)),
+          at(3, DateTime(2024, 10, 12, 15)),
+          at(4, DateTime(2024, 10, 12, 16)),
+          at(5, DateTime(2024, 10, 12, 17)),
+        ]),
+        [2, 3, 4],
+      );
+    });
+
     test('keeps the next calendar morning before start of day in today', () {
       // 時。一日の開始より前なので、翌日の暦日でも今日の section に残る
       const beforeStartHour = 8;
@@ -299,6 +401,23 @@ void main() {
 
       expect(ids(mems), isEmpty);
       expect(nextDayIds(mems), [6, 2, 4]);
+    });
+
+    test(
+        'returns after today when today is only lessThan and drops later lessThan',
+        () {
+      final mems = [
+        atRates(
+            1, DateTime(2024, 10, 12, 18), [dailyRate(TargetType.lessThan)]),
+        atRates(2, DateTime(2024, 10, 13, 9), [dailyRate(TargetType.lessThan)]),
+        at(3, DateTime(2024, 10, 13, 10)),
+        at(4, DateTime(2024, 10, 13, 11)),
+        at(5, DateTime(2024, 10, 13, 12)),
+        at(6, DateTime(2024, 10, 13, 13)),
+      ];
+
+      expect(ids(mems), isEmpty);
+      expect(nextDayIds(mems), [3, 4, 5]);
     });
   });
 }
