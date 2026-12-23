@@ -1131,4 +1131,76 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'keeps the new mem fab when scrolling further in the same direction',
+    (tester) async {
+      // 件。既定の画面高 600 より一覧が長く、下へスクロールできる
+      const scrollableMemCount = 20;
+      // px。tester.drag と同じく、先にこれだけ動かしてドラッグ認識を始める
+      const dragTouchSlop = 20.0;
+      // px。方向が reverse になる程度
+      const reverseDragDistance = 80.0;
+      // 一覧のこの割合を超えても、方向が同じなら FAB は組み直さない
+      const farScrollRatio = 0.8;
+      // px。同じ reverse のまま、farScrollRatio を超えるまで進める
+      const continueDragDistance = 80.0;
+      // 回。farScrollRatio に届かないまま回り続けない
+      const maxContinueDragCount = 40;
+
+      final mems = [
+        for (var id = 1; id <= scrollableMemCount; id++)
+          savedMem(
+            id: id,
+            name: 'Mem $id',
+            createdAt: createdAt,
+            updatedAt: createdAt,
+          ),
+      ];
+      final l10n = buildL10n();
+
+      await _pumpHome(tester, mems);
+
+      await tester.tap(find.text(l10n.memListDestinationLabel));
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(CustomScrollView)),
+      );
+      await gesture.moveBy(const Offset(0, -dragTouchSlop));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -reverseDragDistance));
+      await tester.pump();
+
+      final fabSlide = tester.widget<AnimatedSlide>(find.byType(AnimatedSlide));
+      final scrollPosition = tester
+          .widget<HomeScreen>(find.byType(HomeScreen))
+          .scrollController
+          .position;
+
+      var continueDragCount = 0;
+      while (scrollPosition.pixels <=
+              scrollPosition.maxScrollExtent * farScrollRatio &&
+          continueDragCount < maxContinueDragCount) {
+        await gesture.moveBy(const Offset(0, -continueDragDistance));
+        await tester.pump();
+        continueDragCount += 1;
+      }
+
+      expect(
+        scrollPosition.pixels,
+        greaterThan(scrollPosition.maxScrollExtent * farScrollRatio),
+      );
+      expect(
+        identical(
+          tester.widget<AnimatedSlide>(find.byType(AnimatedSlide)),
+          fabSlide,
+        ),
+        isTrue,
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
 }
