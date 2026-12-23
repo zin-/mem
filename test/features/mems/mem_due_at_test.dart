@@ -594,6 +594,248 @@ void main() {
       );
     });
 
+    test('a reached Monday count of one moves to Tuesday', () {
+      // 回。月曜は1回、火曜は2回
+      const mondayCount = 1;
+      const tuesdayCount = 2;
+      // 時。月曜の 9:00 と違うので、火曜の枠はこの時刻になる
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: 0);
+      final tuesdayAtTen = DateTime(2026, 12, 15, tuesdayHour);
+      final mondayActs = finishedTimes(mondayCount);
+      final rates = [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: mondayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.monday},
+        ),
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: tuesdayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.tuesday},
+        ),
+      ];
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          now: mondayAfterClock,
+          routine: routine,
+          rates: rates,
+          acts: mondayActs,
+          latestAct: mondayActs.last,
+        )?.at,
+        tuesdayAtTen,
+      );
+    });
+
+    test('Tuesday stays until that day count of two is reached', () {
+      // 回。火曜は2回までその日に残る
+      const mondayCount = 1;
+      const tuesdayCount = 2;
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: 0);
+      final tuesday = DateTime(2026, 12, 15);
+      final tuesdayAtTen = DateTime(2026, 12, 15, tuesdayHour);
+      final nextMondayAtNine = DateTime(2026, 12, 21, _routineHour);
+      final tuesdayOnce = [finishedAt(7, day: 15)];
+      final tuesdayTwice = [
+        finishedAt(7, day: 15),
+        finishedAt(8, day: 15),
+      ];
+      final rates = [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: mondayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.monday},
+        ),
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: tuesdayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.tuesday},
+        ),
+      ];
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: tuesday,
+          routine: routine,
+          rates: rates,
+          acts: tuesdayOnce,
+          latestAct: tuesdayOnce.last,
+        )?.at,
+        tuesdayAtTen,
+      );
+      expect(
+        MemDueAt.of(
+          startOfToday: tuesday,
+          now: tuesdayAtTen,
+          routine: routine,
+          rates: rates,
+          acts: tuesdayTwice,
+          latestAct: tuesdayTwice.last,
+        )?.at,
+        nextMondayAtNine,
+      );
+    });
+
+    test('an interval applies on Tuesday when that day count is two', () {
+      // 回。火曜は2回なので、その日だけ間隔が効く
+      const mondayCount = 1;
+      const tuesdayCount = 2;
+      const tuesdayHour = 10;
+      const tuesdayClock = TimeOfDay(hour: tuesdayHour, minute: 0);
+      final tuesday = DateTime(2026, 12, 15);
+      final endedAtTen = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 15, 9),
+        endWhen: DateAndTime(2026, 12, 15, 10),
+      );
+      final todayAtSixteen = DateTime(2026, 12, 15, 16);
+      // 時分。終了 10:00 のあと、間隔の 16:00 より前
+      final afterEnd = DateTime(2026, 12, 15, 10, 30);
+      final rates = [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: mondayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.monday},
+        ),
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: tuesdayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.tuesday},
+        ),
+        countRate(
+          amount: oneTime,
+          periodUnit: PeriodUnit.hour,
+          periodUnitCount: sixHours,
+        ),
+      ];
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+        weekdayTimes: const {DateTime.tuesday: tuesdayClock},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: tuesday,
+          now: afterEnd,
+          routine: routine,
+          rates: rates,
+          acts: [endedAtTen],
+          latestAct: endedAtTen,
+        )?.at,
+        todayAtSixteen,
+      );
+    });
+
+    test('a Tuesday daily count is a slot when the routine is Monday only', () {
+      // 回。火曜の1日回数。Routine の曜日に無くても対象の日になる
+      const tuesdayCount = 2;
+      final tuesday = DateTime(2026, 12, 15);
+      final rates = [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: tuesdayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.tuesday},
+        ),
+      ];
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: tuesday,
+          routine: routine,
+          rates: rates,
+        )?.at,
+        tuesdayAtNine,
+      );
+    });
+
+    test('an interval does not apply on Monday when that day count is one', () {
+      // 回。月曜は1回なので、間隔はその日には効かない
+      const mondayCount = 1;
+      const tuesdayCount = 2;
+      final endedSundayNight = Act.by(
+        1,
+        startWhen: DateAndTime(2026, 12, 13, 22),
+        endWhen: DateAndTime(2026, 12, 13, 23),
+      );
+      final rates = [
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: mondayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.monday},
+        ),
+        Rate(
+          type: TargetType.equalTo,
+          periodUnitCount: minimumNaturalAmount,
+          unit: TargetUnit.count,
+          amount: tuesdayCount,
+          periodUnit: PeriodUnit.day,
+          weekdays: const {DateTime.tuesday},
+        ),
+        countRate(
+          amount: oneTime,
+          periodUnit: PeriodUnit.hour,
+          periodUnitCount: sixHours,
+        ),
+      ];
+      final routine = Routine.of(
+        timeOfDay: routineClock,
+        weekdays: const {DateTime.monday, DateTime.tuesday},
+      );
+
+      expect(
+        MemDueAt.of(
+          startOfToday: monday,
+          routine: routine,
+          rates: rates,
+          acts: [endedSundayNight],
+          latestAct: endedSundayNight,
+        )?.at,
+        mondayAtNine,
+      );
+    });
+
     test('a reached count in two days moves to the end of that window', () {
       final anchor = finishedAt(7, day: 13);
       final acts = [anchor];

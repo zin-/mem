@@ -1657,6 +1657,63 @@ void main() {
         expect(find.text('m'), findsNothing);
       });
 
+      testWidgets('shows that weekday daily count and hides the other day',
+          (tester) async {
+        // 回。今日の1日回数。別の曜日の回数と分ける
+        const todayCountTarget = 2;
+        const otherDayCountTarget = 4;
+        const todayActs = 0;
+        final todayWeekday = DateTime.now().weekday;
+        final otherWeekday = todayWeekday == DateTime.monday
+            ? DateTime.tuesday
+            : DateTime.monday;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              memEntitiesProvider.overrideWith(
+                () => _FakeMemEntities([
+                  savedMemFromDomain(baseMem).updatedWith(
+                    rates: () => [
+                      Rate(
+                        type: TargetType.equalTo,
+                        periodUnitCount: minimumNaturalAmount,
+                        unit: TargetUnit.count,
+                        amount: todayCountTarget,
+                        periodUnit: PeriodUnit.day,
+                        weekdays: {todayWeekday},
+                      ),
+                      Rate(
+                        type: TargetType.equalTo,
+                        periodUnitCount: minimumNaturalAmount,
+                        unit: TargetUnit.count,
+                        amount: otherDayCountTarget,
+                        periodUnit: PeriodUnit.day,
+                        weekdays: {otherWeekday},
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+              preferenceProvider(startOfDayKey)
+                  .overrideWith(() => _FakeStartOfDay()),
+              listPeriodCountByMemIdProvider.overrideWith(
+                (ref) async => {memId: todayActs},
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MemListItemView(baseMem),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('$todayActs'), findsOneWidget);
+        expect(find.text('$todayCountTarget'), findsOneWidget);
+        expect(find.text('$otherDayCountTarget'), findsNothing);
+      });
+
       testWidgets('hides the count while the period count is still loading',
           (tester) async {
         final pending = Completer<Map<int, int>>();

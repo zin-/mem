@@ -60,6 +60,13 @@ class MemListItemView extends ConsumerWidget {
           );
           final startOfDay = ref.watch(preferenceProvider(startOfDayKey));
           final memId = _mem.id as int;
+          final now = DateTime.now();
+          final day =
+              DateAndTime.from(now, timeOfDay: now).logicalDay(startOfDay);
+          final shownRates = [
+            for (final rate in rates)
+              if (rate.appliesOn(day)) rate,
+          ];
           final periodCount = _periodCount(ref, memId);
           final periodActs = _periodActs(
             ref,
@@ -84,7 +91,7 @@ class MemListItemView extends ConsumerWidget {
             _mem.latestAct,
             status,
             target,
-            rates,
+            shownRates,
             (rate) => _countAmount(memId, rate, periodCount, periodActs),
             (_) => _durationAmount(memId, periodActs),
             dueAt,

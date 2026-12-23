@@ -15,6 +15,7 @@ class Rate {
   final TargetUnit unit;
   final int? amount;
   final PeriodUnit periodUnit;
+  final Set<int> weekdays;
 
   Rate({
     required this.type,
@@ -22,7 +23,9 @@ class Rate {
     required this.unit,
     required this.amount,
     required this.periodUnit,
-  })  : assert(
+    Iterable<int> weekdays = const [],
+  })  : weekdays = Set<int>.unmodifiable({...weekdays}),
+        assert(
           periodUnitCount >= minimumNaturalAmount &&
               (periodUnit == PeriodUnit.all ||
                   (amount != null && amount >= minimumNaturalAmount)),
@@ -61,6 +64,10 @@ class Rate {
       unit == TargetUnit.count &&
       periodUnit == PeriodUnit.day &&
       periodUnitCount == minimumNaturalAmount;
+
+  // 曜日が空なのは、1日の回数がすべての日だから。曜日は1日の回数だけ見る
+  bool appliesOn(DateTime day) =>
+      !isOneDayCount || weekdays.isEmpty || weekdays.contains(day.weekday);
 
   // 分。all は長さが無い。週・月・年は Period.fixedDays と同じ日数
   int? get lengthInMinutes => switch (periodUnit) {

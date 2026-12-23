@@ -57,6 +57,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -67,6 +68,7 @@ class RateViewData with EntityV1<Rate> {
           unit: unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -77,6 +79,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: rate.periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -87,6 +90,7 @@ class RateViewData with EntityV1<Rate> {
           unit: rate.unit,
           amount: rate.amount,
           periodUnit: periodUnit,
+          weekdays: rate.weekdays,
         ),
       );
 
@@ -102,6 +106,7 @@ class RateViewData with EntityV1<Rate> {
           unit: value.unit,
           amount: null,
           periodUnit: PeriodUnit.all,
+          weekdays: value.weekdays,
         ),
         id: id,
       );
@@ -113,6 +118,7 @@ class RateViewData with EntityV1<Rate> {
         unit: value.unit,
         amount: amount,
         periodUnit: value.periodUnit,
+        weekdays: value.weekdays,
       ),
       id: id,
     );
