@@ -5,6 +5,7 @@ import 'package:mem/features/mems/detail/states.dart';
 import 'package:mem/features/mems/mem_entity.dart';
 import 'package:mem/features/mems/mem_name_matches.dart';
 import 'package:mem/features/mems/mems_state.dart';
+import 'package:mem/features/mems/transitions.dart';
 import 'package:mem/values/colors.dart';
 
 class MemNameCandidates extends ConsumerWidget {
@@ -28,7 +29,11 @@ class MemNameCandidates extends ConsumerWidget {
 
           return Column(
             children: [
-              for (final mem in matches.mems) _MemNameCandidateTile(mem),
+              for (final mem in matches.mems)
+                _MemNameCandidateTile(
+                  mem,
+                  () => showMemDetailPage(context, ref, mem.id),
+                ),
             ],
           );
         },
@@ -38,8 +43,9 @@ class MemNameCandidates extends ConsumerWidget {
 
 class _MemNameCandidateTile extends StatelessWidget {
   final MemEntity _mem;
+  final VoidCallback _onTap;
 
-  const _MemNameCandidateTile(this._mem);
+  const _MemNameCandidateTile(this._mem, this._onTap);
 
   @override
   Widget build(BuildContext context) => v(
@@ -51,7 +57,11 @@ class _MemNameCandidateTile extends StatelessWidget {
                 : null,
           ),
           tileColor: _mem.isArchived ? secondaryGreyColor : null,
+          onTap: _onTap,
         ),
-        {'_mem': _mem},
+        {
+          '_mem': _mem,
+          '_onTap': _onTap,
+        },
       );
 }

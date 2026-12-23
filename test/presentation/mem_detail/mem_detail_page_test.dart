@@ -290,6 +290,25 @@ void main() {
           secondaryGreyColor,
         );
       });
+
+      testWidgets('opens the matching mem detail when a candidate is tapped.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), typedQuery);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(ListTile, walkingName));
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(TextFormField, walkingName), findsOneWidget);
+        expect(
+          tester.widget<AppBar>(find.byType(AppBar)).actions,
+          isNotNull,
+        );
+      });
     });
 
     group('should show', skip: true, () {
