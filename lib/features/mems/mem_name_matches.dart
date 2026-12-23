@@ -1,4 +1,5 @@
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mem_search.dart';
 
 class MemNameMatches {
   final List<MemEntity> mems;
@@ -13,9 +14,11 @@ class MemNameMatches {
     if (query.isEmpty) {
       return MemNameMatches._(const []);
     }
-    return MemNameMatches._([
-      for (final mem in mems)
-        if (mem.id != excludingId && mem.name.contains(query)) mem,
-    ]);
+    return MemNameMatches._(
+      cachedMemsMatching(
+        mems,
+        (mem) => mem.id != excludingId && mem.name.contains(query),
+      ),
+    );
   }
 }
