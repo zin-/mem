@@ -19,14 +19,24 @@ import 'package:mem/features/mem_items/mem_item_entity.dart';
 import 'package:mem/features/mem_items/mem_items_view.dart';
 import 'package:mem/l10n/l10n.dart';
 import 'package:mem/features/mems/detail/app_bar/remove_mem_action.dart';
+import 'package:mem/features/mems/mems_state.dart';
 import 'package:mem/features/mems/states.dart';
+import 'package:mem/values/colors.dart';
 import 'package:mem/values/durations.dart';
 
 import 'mem_detail_page_test.mocks.dart';
 
 class _TestConstants {
   static const int testMemId = 1;
+  // 一覧の既定読み込み（未アーカイブ・未完了）には乗らない
+  static const int archivedMemId = 2;
+  static const int doneMemId = 3;
 }
+
+// アーカイブ済みと分かる日時。候補対象に含めることの確認用
+final _archivedAt = DateTime(2024, 1, 1);
+// 完了済みと分かる日時。候補対象に含めることの確認用
+final _doneAt = DateTime(2024, 1, 2);
 
 Widget _createTestWidget({
   int? memId,
@@ -147,6 +157,229 @@ void main() {
 
         final appBar = tester.widget<AppBar>(appBarFinder);
         expect(appBar.actions, isNull);
+      });
+    });
+
+    group('should load', () {
+      testWidgets('no mem list when a new mem detail opens.', (tester) async {
+        await _pumpAndSettle(tester, memId: null);
+
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+      });
+
+      testWidgets(
+          'the opened mem, and no mem list, when an existing mem detail opens.',
+          (tester) async {
+        await _pumpAndSettle(tester, memId: _TestConstants.testMemId);
+
+        verify(mockMemRepository.ship(
+          id: _TestConstants.testMemId,
+          loadLatestAct: true,
+        )).called(greaterThan(0));
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+      });
+    });
+
+    group('should show name candidates', () {
+      const walkingMemId = 4;
+      const unmatchedMemId = 5;
+      const walkingName = 'Walking';
+      const unmatchedName = 'Run';
+      const archivedName = 'Walk archive';
+      const partialQuery = 'Walk';
+
+      MemEntity listedMem({
+        required int id,
+        required String name,
+        DateTime? doneAt,
+        DateTime? archivedAt,
+      }) =>
+          MemEntity(
+            id,
+            name,
+            doneAt,
+            null,
+            null,
+            DateTime.now(),
+            null,
+            archivedAt,
+            target: null,
+          );
+
+      Future<void> openNewMemWith(
+        WidgetTester tester,
+        List<MemEntity> mems,
+      ) async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        container.read(memEntitiesProvider.notifier).upsert(mems);
+
+        await _pumpAndSettle(
+          tester,
+          memId: null,
+          container: container,
+        );
+      }
+
+      testWidgets('exact names from cache while typing a new mem name.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+          listedMem(id: unmatchedMemId, name: unmatchedName),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), walkingName);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, walkingName), findsOneWidget);
+        expect(find.widgetWithText(ListTile, unmatchedName), findsNothing);
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+      });
+
+      testWidgets('no partial names while typing a new mem name.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), partialQuery);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, walkingName), findsNothing);
+      });
+
+      testWidgets('archived and done exact names after typing settles.',
+          (tester) async {
+        const matchName = 'Walk';
+        final archived = listedMem(
+          id: _TestConstants.archivedMemId,
+          name: matchName,
+          archivedAt: _archivedAt,
+        );
+        final done = listedMem(
+          id: _TestConstants.doneMemId,
+          name: matchName,
+          doneAt: _doneAt,
+        );
+        when(mockMemRepository.ship(
+          loadLatestAct: true,
+        )).thenAnswer((_) async => [archived, done]);
+
+        await openNewMemWith(tester, []);
+
+        await tester.enterText(find.byKey(keyMemName), matchName);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, matchName), findsNothing);
+        verifyNever(mockMemRepository.ship(
+          loadLatestAct: true,
+        ));
+
+        await tester.pump(memNameSearchSettleDuration);
+        await tester.pump();
+
+        verify(mockMemRepository.ship(
+          loadLatestAct: true,
+        )).called(1);
+        expect(find.widgetWithText(ListTile, matchName), findsNWidgets(2));
+        expect(
+          tester
+              .widgetList<ListTile>(find.widgetWithText(ListTile, matchName))
+              .map((tile) => tile.tileColor),
+          contains(secondaryGreyColor),
+        );
+        expect(
+          tester
+              .widgetList<ListTile>(find.widgetWithText(ListTile, matchName))
+              .map((tile) => (tile.title as Text).style?.decoration),
+          contains(TextDecoration.lineThrough),
+        );
+      });
+
+      testWidgets('archived mems that match the typed name.', (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(
+            id: _TestConstants.archivedMemId,
+            name: archivedName,
+            archivedAt: _archivedAt,
+          ),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), archivedName);
+        await tester.pump();
+
+        expect(find.widgetWithText(ListTile, archivedName), findsOneWidget);
+        expect(
+          tester
+              .widget<ListTile>(find.widgetWithText(ListTile, archivedName))
+              .tileColor,
+          secondaryGreyColor,
+        );
+      });
+
+      testWidgets('opens the matching mem detail when a candidate is tapped.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        await tester.enterText(find.byKey(keyMemName), walkingName);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(ListTile, walkingName));
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(TextFormField, walkingName), findsOneWidget);
+        expect(
+          tester.widget<AppBar>(find.byType(AppBar)).actions,
+          isNotNull,
+        );
+      });
+
+      testWidgets('saves a new mem even when the typed name already exists.',
+          (tester) async {
+        await openNewMemWith(tester, [
+          listedMem(id: walkingMemId, name: walkingName),
+        ]);
+
+        when(mockMemClient.save(
+          any,
+          any,
+          any,
+          any,
+          rates: anyNamed('rates'),
+        )).thenAnswer((_) async => (
+              (
+                <MemItemEntityV1>[],
+                null,
+                null,
+                listedMem(id: _TestConstants.testMemId, name: walkingName),
+              ),
+              null,
+            ));
+
+        await tester.enterText(find.byKey(keyMemName), walkingName);
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(ListTile, walkingName), findsOneWidget);
+
+        await tester.tap(find.byKey(keySaveMemFab));
+        await tester.pumpAndSettle();
+
+        verify(mockMemClient.save(
+          any,
+          any,
+          any,
+          any,
+          rates: anyNamed('rates'),
+        )).called(1);
+        expect(find.byType(SnackBar), findsOneWidget);
       });
     });
 

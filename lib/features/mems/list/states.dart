@@ -10,6 +10,7 @@ import 'package:mem/features/logger/log_service.dart';
 import 'package:mem/features/mems/list/filter_value.dart';
 import 'package:mem/features/mems/list/list_period_count.dart';
 import 'package:mem/features/mems/mem_entity.dart';
+import 'package:mem/features/mems/mem_search.dart';
 import 'package:mem/features/settings/preference/keys.dart';
 import 'package:mem/features/settings/states.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -49,12 +50,16 @@ class _FilteredMems extends _$FilteredMems {
           );
         }
 
-        return savedMemEntities.where((mem) {
-          if (searchText == null || searchText.isEmpty) {
-            return filter.matches(mem);
-          }
-          return matchesSearch(mem, searchText);
-        }).toList();
+        if (searchText == null || searchText.isEmpty) {
+          return [
+            for (final mem in savedMemEntities)
+              if (filter.matches(mem)) mem,
+          ];
+        }
+        return cachedMemsMatching(
+          savedMemEntities,
+          (mem) => matchesSearch(mem, searchText),
+        );
       });
 }
 
@@ -64,10 +69,16 @@ final loadMemListProvider = FutureProvider.autoDispose<void>((ref) {
       ref.watch(searchTextProvider.select((text) => text != null));
 
   return v(
-    () => ref.read(memEntitiesProvider.notifier).loadMemList(
-          archived: searchOpen ? null : filter.archived,
-          done: searchOpen ? null : filter.done,
-        ),
+    () {
+      final cache = ref.read(memEntitiesProvider.notifier);
+      if (searchOpen) {
+        return loadMemsForSearch(cache);
+      }
+      return cache.loadMemList(
+        archived: filter.archived,
+        done: filter.done,
+      );
+    },
     {
       'filter': filter,
       'searchOpen': searchOpen,
